@@ -96,6 +96,7 @@ button,div,span,em,p,strong{overflow-wrap:break-word}
 .tab{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;min-height:var(--nav-item-height);padding:4px 0;color:var(--scene-muted);border:1px solid transparent;font-size:var(--body-size);font-weight:700;line-height:1.2;white-space:nowrap}
 .tab .ico{--is:19px}
 .tab.on{background:var(--scene-accent);border-color:var(--scene-accent);box-shadow:inset 0 -2px var(--scene-accent-edge);color:var(--ink)}
+#frame[data-workshop-playing] .tab:disabled{opacity:var(--workshop-locked-opacity)}
 .tab:active:not(.on){background:var(--px-pine)}
 .portfolio{display:grid;grid-template-columns:1fr 1fr;background:var(--px-soft);border:2px solid var(--ink);box-shadow:var(--panel-shadow-offset) var(--px-shadow)}
 .portfolio>div{display:flex;flex-direction:column;gap:7px;padding:15px}

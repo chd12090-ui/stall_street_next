@@ -8,7 +8,7 @@ export function PetHand({className}){
   </svg>;
 }
 
-export function PetTarget({className,label,onPet}){
+export function PetTarget({id,className,label,onPet}){
   const stroke=useRef(null),stroked=useRef(false);
   function begin(event){
     if(!event.isPrimary||event.button!==0)return;
@@ -27,7 +27,7 @@ export function PetTarget({className,label,onPet}){
       onPet(event.currentTarget);
     }
   }
-  return <button type="button" className={className} aria-label={label} data-pet-target=""
+  return <button type="button" id={id} className={className} aria-label={label} data-pet-target=""
     onPointerDown={begin} onPointerMove={move} onLostPointerCapture={()=>{stroke.current=null;}}
     onClick={event=>{
       if(!stroked.current||event.detail===0)onPet(event.currentTarget);

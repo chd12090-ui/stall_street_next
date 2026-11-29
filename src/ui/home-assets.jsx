@@ -2,8 +2,10 @@ import React from 'react';
 import {clockText, dayLabel, usesKst} from '../game/clock-calendar.mjs';
 import {householdLedger, householdSnapshot, investmentReturn, gainTone, signed, ledgerIcons} from '../game/status.mjs';
 import {currencies, fmtMoney} from '../game/world.mjs';
-import {balance, dailyBonus} from '../game/market.mjs';
+import {workshopWages} from '../game/workshop-wages.mjs';
+import {balance} from '../game/market.mjs';
 import {dailySalary} from '../game/salary-negotiation.mjs';
+import {recordedPerformancePay} from '../game/living.mjs';
 import {Icon} from './controls.jsx';
 import {PixelArt} from './home-art.jsx';
 import {ShareButton} from './exchange-controls.jsx';
@@ -20,9 +22,8 @@ function AssetOverview({state}) {
   const loan=credit.loan;
   const investment=investmentReturn(state,securities);
   const earned=state.history.reduce((total,{bill})=>total+(Number.isFinite(bill?.income)?bill.income:0),0);
-  const bonus=state.phase==='closed'
-    ? state.history.findLast(({day})=>day===state.day)?.bill?.bonus??0
-    : dailyBonus(state);
+  const closedBill=state.phase==='closed'?state.history.findLast(({day})=>day===state.day)?.bill:null;
+  const performancePay=closedBill?recordedPerformancePay(closedBill):workshopWages(state);
   return <>
     <section className="st-statement" aria-label="자산 명세">
       <strong className="st-wealth-head">내 순자산</strong>
@@ -50,8 +51,8 @@ function AssetOverview({state}) {
     </section>
     <section className="st-detail-group"><h2>소득</h2>
       <dl className="st-data">
-        <Detail label="일급">{won(dailySalary(state))}</Detail>
-        <Detail label="보너스">{won(bonus)}</Detail>
+        <Detail label="고정급">{won(closedBill?.fixedPay??dailySalary(state))}</Detail>
+        <Detail label="성과급">{won(performancePay)}</Detail>
         <Detail label="누적급여">{won(earned)}</Detail>
       </dl>
     </section>

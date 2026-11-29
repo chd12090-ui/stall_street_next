@@ -8,9 +8,10 @@ const {MarketPage}=await loadJsx(new URL('../src/ui/exchange.jsx',import.meta.ur
 const {AtlasPage}=await loadJsx(new URL('../src/ui/atlas.jsx',import.meta.url));
 const atlasPage=state=>renderView(AtlasPage,{state});
 const {FinanceBody}=await loadJsx(new URL('../src/ui/finance.jsx',import.meta.url));
-import {ECON,dailyBonus,initial,nextDay,settle,stockValue,upgrade} from '../src/game/market.mjs';
+import {ECON,initial,nextDay,settle,stockValue,upgrade} from '../src/game/market.mjs';
 const {AssetsPage,SettlementSummary}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url));
 import {fmtMoney,symbolIndex} from '../src/game/world.mjs';
+import {recordWorkshopShift,workshopWages} from '../src/game/workshop-wages.mjs';
 import {householdSnapshot} from '../src/game/status.mjs';
 
 test('game dates agree across the map, quote screens and report archive',()=>{
@@ -61,27 +62,28 @@ test('game dates agree across the map, quote screens and report archive',()=>{
   assert.match(page('info'),/<time class="bk-filing-label" dateTime="\d{4}-\d{2}-\d{2}" aria-hidden="true">\d{2}\.\d{2}<\/time>/i);
 });
 
-test('the asset statement previews the same bonus that settlement pays and totals only credited wages',()=>{
+test('workshop income appears in the asset forecast and settles once, preserving old bonus payslips',()=>{
   const state={...initial(),day:2,history:[
     {day:0,bill:{income:114_286},dividends:[{amount:900,currency:'KRW'}]},
     {day:1,bill:{income:ECON.salary+45_000,bonus:45_000}},
   ]};
   const income=()=>renderView(AssetsPage,{state}).match(/<h2>소득<\/h2>(.*?)<\/section>/)?.[1];
-  const bonus=dailyBonus(state),bonusLine=value=>'<dt>보너스</dt><dd>'+fmtMoney(value)+'</dd>';
-  assert.ok(bonus>=ECON.salary*ECON.bonusMin&&bonus<=ECON.salary*ECON.bonusMax);
-  assert.equal(dailyBonus(upgrade(JSON.parse(JSON.stringify(state)))),bonus);
-  assert.match(income(),/<dt>일급<\/dt><dd>300,000원<\/dd>.*<dt>누적급여<\/dt><dd>459,286원<\/dd>/);
-  assert.ok(income().includes(bonusLine(bonus)));
+  const dailyPay=1_500,wageLine=value=>'<dt>성과급</dt><dd>'+fmtMoney(value)+'</dd>';
+  recordWorkshopShift(state,{id:'test-shift',time:Date.now(),chartId:'signal',pay:dailyPay,accuracy:80,endedEarly:true});
+  assert.equal(workshopWages(upgrade(JSON.parse(JSON.stringify(state)))),dailyPay);
+  assert.match(income(),/<dt>고정급<\/dt><dd>300,000원<\/dd>.*<dt>누적급여<\/dt><dd>459,286원<\/dd>/);
+  assert.ok(income().includes(wageLine(dailyPay)));
   settle(state);
-  assert.equal(state.history.at(-1).bill.bonus,bonus);
-  assert.ok(income().includes(bonusLine(bonus)));
-  assert.ok(income().includes('<dt>누적급여</dt><dd>'+fmtMoney(459_286+ECON.salary+bonus)+'</dd>'));
+  assert.equal(state.history.at(-1).bill.workshopPay,dailyPay);
+  assert.ok(income().includes(wageLine(dailyPay)));
+  assert.ok(income().includes('<dt>누적급여</dt><dd>'+fmtMoney(459_286+ECON.salary+dailyPay)+'</dd>'));
   nextDay(state);
-  assert.ok(income().includes(bonusLine(dailyBonus(state))));
+  assert.ok(income().includes(wageLine(0)));
   const report=day=>renderView(SettlementSummary,{state,day});
-  assert.doesNotMatch(report(0),/<dt>그중 보너스<\/dt>/);
-  assert.match(report(1),/<dt>그중 보너스<\/dt><dd>45,000원<\/dd>/);
-  assert.ok(report(2).includes('<dt>그중 보너스</dt><dd>'+fmtMoney(bonus)+'</dd>'));
+  assert.doesNotMatch(report(0),/<dt>그중 성과급<\/dt>/);
+  assert.match(report(1),/<dt>그중 성과급<\/dt><dd>45,000원<\/dd>/);
+  assert.ok(report(2).includes('<dt>성과급 입금</dt><dd>'+fmtMoney(dailyPay)+'</dd>'));
+  assert.match(renderView(AssetsPage,{state,view:'ledger'}),/고정급 및 성과급 입금/);
 });
 
 test('asset share totals reconcile even when a foreign balance sits just below half a won',()=>{

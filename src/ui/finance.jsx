@@ -191,7 +191,7 @@ function Repayment({details,id,inputId,rate}){
 function BankCriteria({status}){
   return <ul>
     <li>현재 순자산 {won(status.netWorth)}</li>
-    <li>순자산의 35%, 일급 21일분, 300만원 중 가장 작은 금액이 한도야.</li>
+    <li>순자산의 35%, 고정급 21일분, 300만원 중 가장 작은 금액이 한도야.</li>
     <li>신청액의 한도 대비 비율과 이전 투자 손실에 따라 금리 범위가 달라져.</li>
     <li>신청액 기준 예상 연 금리 {percent(status.aprMin)} ~ {percent(status.aprMax)}</li>
     <li>하루 한 번 금리 제안을 받고, 한 주에 대출 한 건을 받을 수 있어.</li>

@@ -1,4 +1,5 @@
-import {dailyBonus,dailySpendingEstimate,financialMood,grossAssets,netWealth,todayLiveSpending} from './market.mjs';
+import {dailySpendingEstimate,financialMood,grossAssets,netWealth,todayLiveSpending} from './market.mjs';
+import {workshopWages} from './workshop-wages.mjs';
 import {dailySalary} from './salary-negotiation.mjs';
 import {recordedBillPaid,recordedPurchase} from './living.mjs';
 import {householdLedger,householdLedgerTotals,rehabilitationIncomeOnDay} from './status.mjs';
@@ -70,7 +71,7 @@ export function reviewValues(state){
   const {day,mental}=state;
   const profit=financialMood(state)?.profit??0;
   const estimate=dailySpendingEstimate(state);
-  const salary=dailySalary(state),bonus=dailyBonus(state);
+  const salary=dailySalary(state),workshopPay=workshopWages(state);
   const rehabilitation=rehabilitationIncomeOnDay(state,day);
   const extras=ritualSpend(state,day)+glassesSpend(state,day)+sumOnDay(state.intimidationCharges,day,'cost')+sumOnDay(state.spyCharges,day,'cost')+
     sumOnDay(state.fxLog,day,'cost')+sumOnDay(state.credit?.ledger,day,'interest')+
@@ -81,8 +82,8 @@ export function reviewValues(state){
     extra:flow(-extras),
     estimate:flow(-estimate),
     income:flow(salary),
-    bonus:flow(bonus),
+    workshopPay:flow(workshopPay),
     rehabilitation:flow(rehabilitation),
-    net:flow(salary+bonus+rehabilitation-estimate-extras)
+    net:flow(salary+workshopPay+rehabilitation-estimate-extras)
   }};
 }

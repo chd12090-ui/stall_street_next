@@ -1,6 +1,7 @@
+import {lazy,Suspense,useCallback,useLayoutEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
-import {HomePage,AssetsPage,MentalBody,SpendingBody,DayReview,DaySlip,SettlementSummary} from './home.jsx';
+import {HomePage,WorkshopHud,AssetsPage,MentalBody,SpendingBody,DayReview,DaySlip,SettlementSummary} from './home.jsx';
 import {MarketPage,MarketSearchSheet,NewsPage,ChartSettings} from './exchange.jsx';
 import {FriendsPage,ElectionPage,FriendRanking,FriendProfileBody,ShareBody,InviteBody} from './social.jsx';
 import {BankPage,DeskPage,FinanceBody} from './finance.jsx';
@@ -21,6 +22,7 @@ import {deskRerollAdSeconds} from '../game/loan-desk.mjs';
 import {currencies} from '../game/world.mjs';
 import {getRoomSession} from '../game/room-session.mjs';
 
+const RhythmWorkshop=lazy(()=>import('./rhythm/RhythmWorkshop.jsx'));
 const roots=new WeakMap();
 function commit(host,element){
   let root=roots.get(host);
@@ -32,9 +34,30 @@ export function paintNavigation(host,tabs,selected,feed){
   commit(host,tabs.map(([id,name,label])=><button key={id} className={'tab '+(id===selected?'on':'')}
     data-act="tab" data-tab={id==='news'?'news/'+feed:id} aria-current={id===selected?'page':undefined}><Icon name={name}/><span>{label}</span></button>));
 }
-function GamePage({tab,state,options,assetsView,articleId,articleView,assetId,marketCalendar,leagueView,chatInvite}){
+function WorkshopHome({state,workshop}){
+  const [playing,setPlaying]=useState(false);
+  const {onPlayingChange}=workshop;
+  const updateControls=useCallback(locked=>{
+    setPlaying(locked);
+    onPlayingChange(locked);
+  },[onPlayingChange]);
+  const finishLoading=useCallback(()=>{
+    document.getElementById('frame')?.removeAttribute('data-workshop-loading');
+  },[]);
+  useLayoutEffect(()=>{
+    document.getElementById('frame')?.setAttribute('data-workshop-loading','');
+    return finishLoading;
+  },[finishLoading]);
+  return <Suspense fallback={null}>
+    <RhythmWorkshop {...workshop} onPlayingChange={updateControls} onReady={finishLoading}/>
+    <WorkshopHud state={state} playing={playing}/>
+  </Suspense>;
+}
+function GamePage({tab,state,options,workshop,assetsView,articleId,articleView,assetId,marketCalendar,leagueView,chatInvite}){
   switch(tab){
-    case 'home':return <HomePage state={state} options={options}/>;
+    case 'home':return workshop
+      ? <WorkshopHome key={workshop.scope} workshop={workshop} state={state}/>
+      : <HomePage state={state} options={options}/>;
     case 'assets':return <AssetsPage state={state} view={assetsView}/>;
     case 'market':return <MarketPage state={state} assetId={assetId} calendar={marketCalendar}/>;
     case 'news':case 'international':case 'ritual':return <NewsPage ritual={tab==='ritual'} state={state} world={tab==='international'} articleId={articleId} articleView={articleView}/>;

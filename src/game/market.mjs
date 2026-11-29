@@ -12,11 +12,12 @@ import {recoveryLimit} from './recovery-ad.mjs';
 import {dailySalary,startingDailySalary,validSalaryRecord} from './salary-negotiation.mjs';
 import {validRehabilitationSave} from './rehabilitation-record.mjs';
 import {validHomePetRecovery} from './home-pet-recovery.mjs';
+import {workshopWages,validWorkshopSave} from './workshop-wages.mjs';
 import {fortuneSymbols,bingoReduction,canDrawFortune,fortuneGridFor,isFortuneGrid,spinGrid} from './fortune-rules.mjs';
 import {missingMental,spendingInterval,spendingPerTick} from './mental-rules.mjs';
 export {stocks,days,historyClosePrices as prices};
 export {spendingBase,spendingInterval,spendingPerPoint,spendingPerTick,spendingWealthCharge,spendingWealthMaxRate,spendingWealthRate} from './mental-rules.mjs';
-export const ECON={initial:5000000,salary:startingDailySalary,bonusMin:.1,bonusMax:.5,coupon:30000,meal:80000};
+export const ECON={initial:5000000,salary:startingDailySalary,coupon:30000,meal:80000};
 export const buyFeeRates=Object.freeze({stock:.0015,etf:.0035});
 const zeroes=()=>stocks.map(()=>0),blanks=()=>stocks.map(()=>null),flags=()=>stocks.map(()=>false);
 const indexedDefaults={holdings:0,costs:0,costsKRW:0,basisEstimated:false,orders:0,ordered:false,orderPrices:null,orderFees:0,orderTime:null};
@@ -63,7 +64,8 @@ export function dailySpendingEstimate(s,wealth){
 }
 const gameHour=3_600_000;
 export const mentalDecayInterval=40*60_000;
-export const mentalConnectionReduction=.75;
+const legacyConnectionReduction=.75;
+export const mentalConnectionReduction=1.5;
 const baseDecayRate=gameHour/mentalDecayInterval;
 export const mentalBurdenCap=12;
 export const mentalDebtBurdenCap=16;
@@ -77,12 +79,13 @@ export function mentalRateBreakdown(s){
 export const mentalDecayRate=s=>storedDecayRate(s);
 function storedDecayRate(s,bingo=bingoReduction(s)){
   const book=s.mentalRates,connected=s.mentalConnectedAt!==undefined;
+  const reduction=connected?(s.mentalConnectionReduction??legacyConnectionReduction):0;
   if(Number.isFinite(book?.debtPoints)&&(!connected||s.mentalConnectionFlat)){
-    return decayRate(-book.investmentPoints-book.debtPoints,connected?mentalConnectionReduction:0,bingo);
+    return decayRate(-book.investmentPoints-book.debtPoints,reduction,bingo);
   }
   // Earlier deadlines applied the connection discount after fortune, or used a 75% multiplier.
   const rate=baseDecayRate*(100-bingo)/100;
-  return !connected?rate:s.mentalConnectionFlat?Math.max(0,rate-mentalConnectionReduction):rate*.75;
+  return !connected?rate:s.mentalConnectionFlat?Math.max(0,rate-reduction):rate*.75;
 }
 function decayInterval(s,bingo=bingoReduction(s)){
   // A paused clock stores its remaining progress at the base rate.
@@ -129,12 +132,17 @@ export function advanceMentalClock(s,gameAt,connectedSince=null){
   if(checkpoint!==undefined){
     if(gameAt<checkpoint)return false;
     const disconnected=connectedSince===null||connectedSince>checkpoint;
-    if(disconnected||!s.mentalConnectionFlat){
+    if(disconnected||!s.mentalConnectionFlat||s.mentalConnectionReduction!==mentalConnectionReduction){
+      // Use the rate that wrote the deadline before changing the connection bonus.
       const before=decayInterval(s);
       if(disconnected){
         delete s.mentalConnectedAt;
         delete s.mentalConnectionFlat;
-      }else s.mentalConnectionFlat=true;
+        delete s.mentalConnectionReduction;
+      }else{
+        s.mentalConnectionFlat=true;
+        s.mentalConnectionReduction=mentalConnectionReduction;
+      }
       rescaleDecayClock(s,checkpoint,before,decayInterval(s));
       changed=true;
     }
@@ -156,6 +164,7 @@ export function advanceMentalClock(s,gameAt,connectedSince=null){
     const before=decayInterval(s);
     s.mentalConnectedAt=connectedSince;
     s.mentalConnectionFlat=true;
+    s.mentalConnectionReduction=mentalConnectionReduction;
     rescaleDecayClock(s,connectedSince,before,decayInterval(s));
     changed=true;
   }
@@ -717,19 +726,11 @@ export function matchLiveOrders(s){
   matchStep(s,s.cursor,offset,false,pending);
   return s.fills.length-before;
 }
-export function dailyBonus(s){
-  // A run previews and pays the same bonus for a given game day, even after a reload.
-  const key=[s.day,s.openingDay??0,s.resetId??'',s.roomProgressId??''].join('/');
-  let seed=2166136261;
-  for(const character of key)seed=Math.imul(seed^character.charCodeAt(0),16777619);
-  const fraction=(seed>>>0)/0xffffffff;
-  return Math.round(dailySalary(s)*(ECON.bonusMin+fraction*(ECON.bonusMax-ECON.bonusMin)));
-}
 function payDailyWage(s){
-  const bonus=dailyBonus(s);
-  const income=dailySalary(s)+bonus;
+  const fixedPay=dailySalary(s),workshopPay=workshopWages(s);
+  const income=fixedPay+workshopPay;
   adjust(s,'KRW',income);
-  return {income,bonus,incomePeriod:'day',incomeSeq:cashSequence(s),due:0,debt:0};
+  return {income,fixedPay,workshopPay,incomePeriod:'day',incomeSeq:cashSequence(s),due:0,debt:0};
 }
 function payMonthlyDistributions(s){
   if(civilDate(s.day).slice(0,7)===civilDate(s.day+1).slice(0,7))return [];
@@ -802,7 +803,7 @@ export function loadable(s){
   const live=s?.version===3&&usesKst(s);
   if(!s||![1,2,3].includes(s.version)||!['open','closed'].includes(s.phase)||!Number.isSafeInteger(s.day)||(!live&&(s.day<0||s.day>=(s.version===1?5:7))))return false;
   const modern=s.version===3,n=s.version===1?4:s.version===2?22:s.holdings?.length;
-  if(!validSalaryRecord(s)||!validRehabilitationSave(s))return false;
+  if(!validSalaryRecord(s)||!validRehabilitationSave(s)||!validWorkshopSave(s))return false;
   if(s.fortuneRerollUsed!==undefined&&(s.fortuneRerollUsed!==true||s.luck!=='bingo'))return false;
   if(s.fortuneRerollReady!==undefined&&(s.fortuneRerollReady!==true||!s.luck||s.fortuneRerollUsed))return false;
   if(modern&&n!==stocks.length&&!previousListingCounts.includes(n))return false;
@@ -827,12 +828,14 @@ export function loadable(s){
   const validMentalRecovery=s.mentalRecoveryPending===undefined||(live&&s.mentalRecoveryPending===true);
   const validMentalConnection=s.mentalConnectedAt===undefined||(hasMentalClock&&
     Number.isSafeInteger(s.mentalConnectedAt)&&s.mentalConnectedAt>0&&s.mentalConnectedAt<s.mentalDecayAt);
+  const validConnectionReduction=s.mentalConnectionReduction===undefined||(live&&
+    finite(s.mentalConnectionReduction)&&s.mentalConnectionReduction>=0&&s.mentalConnectionReduction<=baseDecayRate);
   const validSpending=!spending||(live&&Number.isSafeInteger(spending.day)&&spending.day<=s.day&&Number.isSafeInteger(spending.at)&&
     Number.isSafeInteger(spending.total)&&spending.total>0&&Number.isSafeInteger(spending.count)&&spending.count>0&&
     Number.isInteger(spending.step)&&spending.step>=0&&spending.step<288&&Number.isSafeInteger(spending.seq)&&
     Array.isArray(spending.recent)&&spending.recent.length<=12&&spending.recent.every(r=>r&&Number.isSafeInteger(r.at)&&Number.isSafeInteger(r.amount)&&
       (r.gameAt===undefined||Number.isSafeInteger(r.gameAt)&&r.gameAt>=r.at)&&
       r.amount>0&&finite(r.mental)&&r.mental>=0&&r.mental<=100&&validSpendingAmount(r)));
-  return !modern||validHomePetRecovery(s)&&validSpending&&validActivity&&validMentalClock&&validMentalBuff&&validMentalRecovery&&validMentalConnection&&(!recovery||Number.isInteger(recovery.day)&&recovery.day<=s.day&&Number.isInteger(recovery.count)&&recovery.count>=0&&recovery.count<=recoveryLimit)&&
+  return !modern||validHomePetRecovery(s)&&validSpending&&validActivity&&validMentalClock&&validMentalBuff&&validMentalRecovery&&validMentalConnection&&validConnectionReduction&&(!recovery||Number.isInteger(recovery.day)&&recovery.day<=s.day&&Number.isInteger(recovery.count)&&recovery.count>=0&&recovery.count<=recoveryLimit)&&
     loadableCredit(s.credit,live)&&loadableLoanDesk(s.loanDesk)&&arr(s.costs,v=>finite(v)&&v>=0)&&arr(s.costsKRW,v=>finite(v)&&v>=0)&&arr(s.basisEstimated,v=>typeof v==='boolean')&&arr(s.ordered,v=>typeof v==='boolean');
 }

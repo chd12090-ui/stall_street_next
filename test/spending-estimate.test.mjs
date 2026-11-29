@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {chargeLiveSpending,dailyBonus,dailySpendingEstimate,estimateDailySpending,initial,loadable,nextDay,settle,spendingInterval,spendingPerTick,spendingWealthCharge,takeDeskLoan} from '../src/game/market.mjs';
+import {chargeLiveSpending,dailySpendingEstimate,estimateDailySpending,initial,loadable,nextDay,settle,spendingInterval,spendingPerTick,spendingWealthCharge,takeDeskLoan} from '../src/game/market.mjs';
 import {actualTimestamp,gameDayStart,gameTimestamp} from '../src/game/clock-calendar.mjs';
 import {startLive} from '../src/game/live-clock.mjs';
 import {rollDeskRate} from '../src/game/loan-desk.mjs';
@@ -14,10 +14,10 @@ import {householdLedger,householdLedgerTotals,householdSnapshot} from '../src/ga
 
 test('the history lists daily charges only once, at the close of their game day',()=>{
   const at=actualTimestamp(gameDayStart(9)),state=startLive(null,at);
-  const preview=dailyBonus(state),firstReport=renderView(SettlementSummary,{state});
+  const firstReport=renderView(SettlementSummary,{state});
   assert.match(firstReport,/Day 1/);
-  assert.match(firstReport,/<dt>일급 입금 예정<\/dt><dd>300,000원/);
-  assert.ok(firstReport.includes('<dt>보너스 입금 예정</dt><dd>'+fmtMoney(preview)+'</dd>'));
+  assert.match(firstReport,/<dt>고정급 입금 예정<\/dt><dd>300,000원/);
+  assert.ok(firstReport.includes('<dt>성과급 입금 예정</dt><dd>0원</dd>'));
   const total=chargeLiveSpending(state,at)+chargeLiveSpending(state,at+spendingInterval);
   assert.ok(total>0);
   assert.doesNotMatch(renderView(AssetsPage,{state,view:'ledger'}),/하루 소비 합계/);
@@ -29,20 +29,20 @@ test('the history lists daily charges only once, at the close of their game day'
   assert.equal(rows[0].legs[0].amount,-total);
   const html=renderView(AssetsPage,{state,view:'ledger'});
   assert.match(html,/하루 소비 합계<\/h3><div class="st-entry-meta">23:59<\/div>/);
-  assert.match(html,/일급 및 보너스 입금<\/h3><div class="st-entry-meta">23:59<\/div>/);
+  assert.match(html,/고정급 입금<\/h3><div class="st-entry-meta">23:59<\/div>/);
   assert.doesNotMatch(html,/마감|2회 결제 합계/);
   const bill=state.history[0].bill;
-  assert.equal(bill.bonus,preview);
-  assert.ok(bill.bonus>=30_000&&bill.bonus<=150_000);
-  assert.equal(bill.income,300_000+bill.bonus);
+  assert.equal(bill.workshopPay,0);
+  assert.equal(bill.fixedPay,300_000);
+  assert.equal(bill.income,bill.fixedPay);
   assert.equal(state.cash,before+bill.income);
   assert.deepEqual(replay.history[0].bill,bill);
   const wages=householdLedger(state).filter(row=>row.type==='salary');
   assert.equal(wages.length,1);
   assert.equal(wages[0].legs[0].amount,bill.income);
   const closedReport=renderView(SettlementSummary,{state,day:state.day});
-  assert.ok(closedReport.includes('<dt>일급 및 보너스 입금</dt><dd>'+fmtMoney(bill.income)+'</dd>'));
-  assert.ok(closedReport.includes('<dt>그중 보너스</dt><dd>'+fmtMoney(preview)+'</dd>'));
+  assert.ok(closedReport.includes('<dt>고정급 입금</dt><dd>'+fmtMoney(bill.income)+'</dd>'));
+  assert.ok(closedReport.includes('<dt>성과급 입금</dt><dd>0원</dd>'));
 });
 
 test('the forecast follows a full game day of actual payments at fixed mental and market values',()=>{

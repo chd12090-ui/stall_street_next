@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ECON,dailyBonus,estimateDailySpending,grossAssets,initial,netWealth,reconcileFinancialMood,takeDeskLoan} from '../src/game/market.mjs';
+import {ECON,estimateDailySpending,grossAssets,initial,netWealth,reconcileFinancialMood,takeDeskLoan} from '../src/game/market.mjs';
 import {rollDeskRate} from '../src/game/loan-desk.mjs';
 import {characterPoses,handOrigins,whenHomePoseReady,petDuration} from '../src/game/player-character.mjs';
 import {setBankDesk} from '../src/game/credit-view.mjs';
-import {negotiateSalary} from '../src/game/salary-negotiation.mjs';
 import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 const {BankPage,DeskPage,FinanceBody}=await loadJsx(new URL('../src/ui/finance.jsx',import.meta.url));
 const {HomePage,HomeCharacter,AssetsPage,MentalBody,DayReview}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url));
@@ -13,15 +12,11 @@ import {fmtMoney} from '../src/game/world.mjs';
 test('home updates headlines, day and fortune while keeping the same artwork and pet target',()=>{
   const state={...initial(),day:0,openingDay:0,mental:75}, options={latest:{id:'old',title:'이전 기사',category:'stock'}};
   const home=()=>renderView(HomePage,{state,options});
-  const salaryDue=/data-act="salary-negotiation"[^>]*data-today-action=""/;
   const fortuneDue=/data-act="fortune"[^>]*data-today-action=""/;
   const before=home();
-  assert.match(before,salaryDue);
   assert.match(before,fortuneDue);
-  assert.ok(negotiateSalary(state,10,()=>.99));
   state.luck='bingo';
   const completed=home();
-  assert.doesNotMatch(completed,salaryDue);
   assert.doesNotMatch(completed,fortuneDue);
   state.day++;state.luck=null;state.phase='closed';
   assert.doesNotMatch(home(),/data-today-action=""/);
@@ -29,7 +24,6 @@ test('home updates headlines, day and fortune while keeping the same artwork and
   assert.match(home(),fortuneDue);
   state.luck='bingo';options.latest={id:'next',title:'새 기사',category:'market'};
   const after=home();
-  assert.match(after,salaryDue);
   const figure=html=>html.match(/<figure class="pov-character-stage">.*?<\/figure>/)?.[0];
   assert.ok(figure(before)?.includes('data-act="pet-cat"'));
   assert.equal(figure(before),figure(after));
@@ -38,7 +32,8 @@ test('home updates headlines, day and fortune while keeping the same artwork and
   assert.match(after,/data-act="article" data-value="next"/);
   assert.match(after,/data-headline="">새 기사</);
   assert.match(after,/data-act="spending"[^>]*><span[^>]*><i[^>]+i-receipt[^>]*><\/i><b>오늘 소비<\/b>/);
-  assert.match(after,/<button[^>]+data-act="salary-negotiation"[^>]*><i[^>]+i-salary-raise[^>]*><\/i><span>연봉협상<\/span><\/button><button[^>]+data-tab="election"/);
+  assert.match(after,/data-tab="home\/workshop"[^>]*>.*?class="home-switch-label">일하기</);
+  assert.doesNotMatch(after,/급여 협상/);
   assert.doesNotMatch(after,/analysis-archive|분석 메모/);
 });
 
@@ -55,7 +50,7 @@ test('the home widgets follow their column order and the net assets match the st
   assert.ok(netCard.includes('data-pov-net="">'+amount));
   assert.ok(assets.includes('data-status-net="">'+amount));
   assert.match(home,/class="pov-time".*?class="pov-budget-stack".*?data-tab="assets".*?data-act="spending"/);
-  assert.match(home,/data-act="settings".*?data-act="mental".*?data-act="salary-negotiation"/);
+  assert.match(home,/data-act="settings".*?data-act="mental".*?data-tab="election"/);
   const gauge=home.match(/<svg class="pov-mental-gauge"[^>]*>.*?<\/svg>/)[0];
   assert.equal(gauge.match(/<rect /g).length,15);
   assert.equal(gauge.match(/fill="currentColor"/g).length,11);
@@ -136,9 +131,11 @@ test('the mental sheet keeps the same controls as its live score, rate and recov
   }
   assert.match(slip,/id="mental-hint-investment"[^>]*>[^<]*최대 12p/);
   assert.match(slip,/id="mental-hint-debt"[^>]*>[^<]*최대 16p/);
+  assert.match(initialBody,/aria-label="시간당 1.5점 감소".*?>시간당 감소<.*?data-direction="down".*?data-mental-field="rate">−1.5p</);
   assert.equal(draw(),initialBody);
   state.mentalConnectedAt=1_700_000_000_000;
-  assert.match(draw(),/aria-label="게임 시간당 0.75점 감소".*?data-mental-field="rate">−0.75p</);
+  assert.match(draw(),/aria-label="시간당 변화 없음".*?data-mental-field="rate">0p</);
+  assert.doesNotMatch(draw(),/lab-rate-arrow/);
   reconcileFinancialMood(state);
   state.mental=18;
   state.realizedKRW=-500_000;
@@ -146,7 +143,8 @@ test('the mental sheet keeps the same controls as its live score, rate and recov
   state.luck='bingo';state.fortuneGrid=Array.from({length:3},()=>['meal','meal','meal']);
   const changed=draw();
   assert.match(changed,/data-mental-field="investment">−[0-9.]+p</);
-  for(const [field,value] of Object.entries({score:'18',mood:'지침',connection:'+0.75p',fortune:'50% 속도 감소',remaining:'오늘 남은 횟수 0/5'}))
+  assert.match(changed,/data-direction="down".*?data-mental-field="rate">−0.075p</);
+  for(const [field,value] of Object.entries({score:'18',mood:'지침',connection:'+1.5p',fortune:'50% 속도 감소',remaining:'오늘 남은 횟수 0/5'}))
     assert.ok(changed.includes('data-mental-field="'+field+'">'+value+'<'));
   assert.match(changed,/data-act="watch-recovery" disabled=/);
   assert.match(changed,/class="gauge big low".*?aria-label="정신력 18퍼센트"/);
@@ -166,8 +164,8 @@ test('the mental sheet keeps the same controls as its live score, rate and recov
 
 test('the daily review updates running charges once without changing the arrangement of its fields',()=>{
   const state=initial(), draw=()=>renderView(DayReview,{state});
-  const before=draw(),estimate=estimateDailySpending(state.mental,state.cash,state.cash),bonus=dailyBonus(state);
-  assert.match(before,/<section class="day-midnight"[\s\S]*하루 예상 소비금액[\s\S]*일급 입금 예정[\s\S]*보너스 입금 예정[\s\S]*예상 합계/);
+  const before=draw(),estimate=estimateDailySpending(state.mental,state.cash,state.cash);
+  assert.match(before,/<section class="day-midnight"[\s\S]*하루 예상 소비금액[\s\S]*고정급 입금 예정[\s\S]*성과급 입금 예정[\s\S]*예상 합계/);
   assert.doesNotMatch(before,/자정 정산|예상 정산 합계|오늘 거래·입출금|종량제|장보기|day-breakdown/);
   assert.match(before,/data-day-extra="" hidden=""/);
   state.liveSpending={day:state.day,total:10_000};
@@ -181,8 +179,8 @@ test('the daily review updates running charges once without changing the arrange
   assert.deepEqual(Object.keys(updated).filter(key=>old[key]!==updated[key]),['extra','net']);
   assert.equal(updated.extra,'−120,000원');
   assert.equal(updated.estimate,fmtMoney(-estimate));
-  assert.equal(updated.bonus,'+'+fmtMoney(bonus));
-  const net=ECON.salary+bonus-estimate-120_000;
+  assert.equal(updated.workshopPay,fmtMoney(0));
+  const net=ECON.salary-estimate-120_000;
   assert.equal(updated.net,(net>0?'+':'')+fmtMoney(net));
   assert.match(after,/data-day-extra="">/);
 });

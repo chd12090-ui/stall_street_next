@@ -7,11 +7,15 @@ const signedPoints=value=>(value<0?'−':value>0?'+':'')+rateFormat.format(Math.
 export function sheetValues(state){
   const {base,investment,debt,connection,fortunePercent,rate}=mentalRateBreakdown(state);
   const {remaining,gain}=recoveryStatus(state);
+  const rateDirection=rate>0?'down':rate<0?'up':null;
+  const rateCaption=rateDirection==='up'?'시간당 증가':'시간당 감소';
   return {
     score:String(state.mental),
     mood:mood(state.mental),
     rate:signedPoints(-rate),
-    rateLabel:'게임 시간당 '+rateFormat.format(rate)+'점 감소',
+    rateCaption,
+    rateDirection,
+    rateLabel:rateDirection?'시간당 '+rateFormat.format(Math.abs(rate))+'점 '+(rate>0?'감소':'증가'):'시간당 변화 없음',
     base:signedPoints(base),
     investment:signedPoints(investment),
     debt:signedPoints(debt),

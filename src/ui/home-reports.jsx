@@ -1,10 +1,11 @@
 import React, {useLayoutEffect,useRef,useState} from 'react';
 import {dayLabel, realTime, clockText} from '../game/clock-calendar.mjs';
-import {mentalBurdenCap, mentalDebtBurdenCap, mentalConnectionReduction, todayLiveSpending, spendingBase, spendingPerPoint, spendingWealthMaxRate, creditStatus, dailyBonus} from '../game/market.mjs';
+import {mentalBurdenCap, mentalDebtBurdenCap, mentalConnectionReduction, todayLiveSpending, spendingBase, spendingPerPoint, spendingWealthMaxRate, creditStatus} from '../game/market.mjs';
 import {scoreLabel, sheetValues} from '../game/mental-sheet.mjs';
 import {bingoReductions} from '../game/fortune-rules.mjs';
 import {spendDetails, spendingPeriod, spendPercent} from '../game/home-desk.mjs';
 import {closedAmounts, reviewValues} from '../game/day-report.mjs';
+import {workshopWages} from '../game/workshop-wages.mjs';
 import {dailySalary} from '../game/salary-negotiation.mjs';
 import {activityValue} from '../game/investment-activity.mjs';
 import {deskLoanBalance} from '../game/loan-desk.mjs';
@@ -105,8 +106,11 @@ export function MentalBody({state}) {
               style={points>0&&points<10?{'--segment-fill':points*10+'%'}:undefined}/>;
           })}
         </span>
-        <div className="lab-rate" aria-label={values.rateLabel}>
-          <span><span className="lab-rate-clock">게임 </span>시간당 감소</span><b>{field('rate')}</b>
+        <div className="lab-rate" role="group" aria-label={values.rateLabel}>
+          <span>{values.rateCaption}</span><b>
+            {values.rateDirection&&<i className="lab-rate-arrow" data-direction={values.rateDirection} aria-hidden="true"/>}
+            {field('rate')}
+          </b>
         </div>
       </div>
     </div>
@@ -143,7 +147,7 @@ export function SpendingBody({state}) {
       <p className="fineprint">정신력 100점이면 분당 {spendingBase}원. 1점 낮을 때마다 {spendingPerPoint}원씩 늘고, 자산 합계의 최대 {spendPercent.format(spendingWealthMaxRate)}가 더해져.</p>
     </section>
     <section className="day-living"><h3 id="recent-payments-heading">최근 결제</h3><div className="recent-payment-scroll" data-spend-recent="" role="region" aria-labelledby="recent-payments-heading" tabIndex={0}><RecentPayments recent={spending?.recent}/></div></section>
-    <p className="fineprint">화면을 보는 동안 {spendingPeriod}마다 원화로 결제돼.<br/>예상액은 현재 정신력으로 종일 볼 때 기준이야.<br/>일급은 게임 시각 자정에 들어와.</p>
+    <p className="fineprint">화면을 보는 동안 {spendingPeriod}마다 원화로 결제돼.<br/>예상액은 현재 정신력으로 종일 볼 때 기준이야.<br/>고정급과 작업 성과급은 게임 시각 자정에 함께 들어와.</p>
   </div>;
 }
 
@@ -174,8 +178,8 @@ export function DayReview({state}) {
       <dl className="day-cash-flow"><Line label="하루 예상 소비금액">{field('estimate')}</Line>
         <Line data-day-extra="" hidden={!extras} label="기타 지출">{field('extra')}</Line>
         {rehabilitation>0&&<Line label="받은 회생 지원금">{field('rehabilitation')}</Line>}
-        <Line label="일급 입금 예정">{field('income')}</Line>
-        <Line label="보너스 입금 예정">{field('bonus')}</Line>
+        <Line label="고정급 입금 예정">{field('income')}</Line>
+        <Line label="성과급 입금 예정">{field('workshopPay')}</Line>
       </dl>
       <dl className="day-cash-flow day-net"><Line label="예상 합계">{field('net')}</Line></dl>
     </section>
@@ -205,8 +209,14 @@ function ClosedReport({row,amounts}) {
     repayment,bankInterest,deskInterest,exchangeCost,sales}=amounts;
   const bondInterest=(row.dividends??[]).reduce((sum,r)=>sum+(stocks[r.i]?.bond?r.amountKRW:0),0);
   const bank=row.credit,desk=row.loanDesk,conversions=bill?.conversions??[];
-  return <><ReportSection title="입금"><Line label={wageLabel(bill)+' 입금'}>{Number.isFinite(bill?.income)?won(bill.income):'기록 없음'}</Line>
-      {Number.isFinite(bill?.bonus)&&<Line label="그중 보너스">{won(bill.bonus)}</Line>}
+  return <><ReportSection title="입금">
+      {Number.isFinite(bill?.fixedPay)?<>
+        <Line label="고정급 입금">{won(bill.fixedPay)}</Line>
+        <Line label="성과급 입금">{won(bill.workshopPay)}</Line>
+      </>:<>
+        <Line label={wageLabel(bill)+' 입금'}>{Number.isFinite(bill?.income)?won(bill.income):'기록 없음'}</Line>
+        {Number.isFinite(bill?.bonus)&&<Line label="그중 성과급">{won(bill.bonus)}</Line>}
+      </>}
       {dividends>bondInterest&&<Line label="받은 배당금 (원화로)">{won(dividends-bondInterest)}</Line>}
       {bondInterest>0&&<Line label="받은 채권 이자 (원화로)">{won(bondInterest)}</Line>}
       {refund>0&&<Line label="식비 환급">{won(refund)}</Line>}
@@ -251,8 +261,8 @@ export function SettlementSummary({state,day,notices=[]}) {
       {row?<ClosedReport row={row} amounts={amounts}/>:<>
         <p className="settlement-first">아직 정산한 날이 없어. 첫 보고서는 게임 시각 자정에 나와.</p>
         <ReportSection title="오늘 내역">
-          <Line label="일급 입금 예정">{won(dailySalary(state))}</Line>
-          <Line label="보너스 입금 예정">{won(dailyBonus(state))}</Line>
+          <Line label="고정급 입금 예정">{won(dailySalary(state))}</Line>
+          <Line label="성과급 입금 예정">{won(workshopWages(state))}</Line>
           <Line label="실시간 소비">{won(todayLiveSpending(state)?.total??0)}</Line>
         </ReportSection>
         <ReportSection title="쌓인 대출 이자"><Line label="은행 창구">{won(creditStatus(state).loan?.interest??0)}</Line><Line label="대부 창구">{won(deskLoanBalance(state)?.interest??0)}</Line></ReportSection>

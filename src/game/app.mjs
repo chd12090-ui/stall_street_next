@@ -1,7 +1,7 @@
 import {paintDialog,paintFeedback,paintNavigation,paintNotice,paintScreen} from '../ui/game.jsx';
 import {activityNames} from './investment-activity.mjs';
 import {householdSnapshot} from './status.mjs';
-import {stocks,roll,projected,limit,orderAmounts,orderFeeRate,localRates,placeOrder,loadable,upgrade,exchangeable,exchange,netWealth,takeDeskLoan,repayDeskLoan,chargeLiveSpending,spendingInterval,todayLiveSpending,mentalDecayRate} from './market.mjs';
+import {stocks,roll,projected,limit,orderAmounts,orderFeeRate,localRates,placeOrder,loadable,upgrade,exchangeable,exchange,netWealth,takeDeskLoan,repayDeskLoan,chargeLiveSpending,spendingInterval,todayLiveSpending,mentalDecayRate,mentalConnectionReduction} from './market.mjs';
 import {quoteAt} from './tape.mjs';
 import * as terminal from './terminal.mjs';
 import {currencies,symbolIndex,quantityUnit,articleById,fmtMoney,snapPrice,quantityRound} from './world.mjs';
@@ -30,13 +30,15 @@ import {bindFortuneLever} from './fortune.mjs';
 import {canDrawFortune,canUnlockFortuneReroll,fortuneRerollAdSeconds,lineWins,unlockFortuneReroll} from './fortune-rules.mjs';
 import {muteGame,bindSelectionAudio,playGameSound,prepareGameAudio,preparePaperAudio,stopPaperAudio,stopFortuneAudio,prepareRitualAudio,playRitualAudio,stopRitualAudio} from './game-audio.mjs';
 import {mentalRecoveryDue,startLive,syncLiveClock} from './live-clock.mjs';
-import {gameClockRate,gameTime,gameTimestamp,usesKst} from './clock-calendar.mjs';
+import {dayLabel,gameClockRate,gameTime,gameTimestamp,usesKst} from './clock-calendar.mjs';
 import {amountFromText,applyAmountGrouping,groupAmount} from './number-entry.mjs';
 import {fxDebitFor,isExchangeCurrency} from './fx.mjs';
 import {recoveryStatus,grantRecovery,watchGameAd} from './recovery-ad.mjs';
-import {negotiateSalary,negotiationAdSeconds,salaryQuote,todaysNegotiation} from './salary-negotiation.mjs';
+import {assemblyPay,negotiateSalary,negotiationAdSeconds,salaryQuote,todaysNegotiation} from './salary-negotiation.mjs';
 import {applyForRehabilitation,leaveRehabilitationSession,rehabilitationView,startRehabilitationRound,stopRehabilitationRound} from './rehabilitation.mjs';
 import {afterHomePat} from './home-pet-recovery.mjs';
+import {recordWorkshopShift} from './workshop-wages.mjs';
+import {pendingShifts} from './rhythm/pending-shifts.js';
 import {buyGlasses,forecastWithGlasses,hasGlasses} from './ai-glasses.mjs';
 import {reserveRitual,localRitualResult,finishRitual,cancelRitual,ritualUsedToday} from './ritual.mjs';
 import {readRoomRituals,mergeRoomRituals,sendRoomRitual,sharedRituals} from './ritual-room.mjs';
@@ -102,6 +104,7 @@ const tabs = [
 ];
 let tab='home', lastFeed='paper', assetId=null, articleId=null, leagueView='', modal = null, returnFocus = null, toastTimer = 0;
 let assetsView='overview',marketCalendar=false;
+let workshopOpen=false;
 let chatInvite='',dialogSession=0;
 let deferredSettlementNotice=false,deferredDayReport=false,chartRenderPending=false;
 const spinTimers=[];
@@ -130,9 +133,15 @@ function save(value=state,{syncPortfolio=true}={}) {
 function beep(cue, detail) {
   if (state.sound) playGameSound(cue, detail);
 }
+function setWorkshopPlaying(playing){
+  const locked=workshopOpen&&playing;
+  frame.toggleAttribute('data-workshop-playing',locked);
+  for(const button of tabbar.querySelectorAll('.tab'))button.disabled=locked;
+}
 function renderNavigation() {
   const navSection=['credit','loan-desk'].includes(tab)?'assets':['international','ritual'].includes(tab)?'news':tab==='election'?'home':tab;
   if(frame.dataset.section!==tab)frame.dataset.section=tab;
+  frame.toggleAttribute('data-workshop',workshopOpen);
   const navKey=navSection+'/'+lastFeed;
   if(tabbar.dataset.route===navKey)return;
   tabbar.dataset.route=navKey;
@@ -153,8 +162,19 @@ function rotateHeadline(){
   renderScreen();
 }
 function renderScreen(rebuildHeadlines=false){
-  const options=tab==='home'?(rebuildHeadlines?homeOptions():{latest:homeNews[headlineIndex],characterPreview}):undefined;
-  paintScreen(screen,{tab,state,options,assetsView,articleId,articleView:articleViews.get(articleId),assetId,marketCalendar,leagueView,chatInvite});
+  const options=tab==='home'&&!workshopOpen?(rebuildHeadlines?homeOptions():{latest:homeNews[headlineIndex],characterPreview}):undefined;
+  const run=state.resetId;
+  const workshop=workshopOpen?{
+    scope:storeKey+':'+run, sound:state.sound, shifts:state.workshopShifts,
+    onReturn:returnToStall, onPayout:receipt=>saveWorkshopShift(run,receipt), onPlayingChange:setWorkshopPlaying,
+    onNegotiate:openWorkshopNegotiation, negotiationDue:state.phase==='open'&&!todaysNegotiation(state),
+    getAssemblyPay:()=>assemblyPay(state),
+    getWorkDayLabel:time=>{
+      const day=usesKst(state)?Math.max(state.day,gameTime(time).day):state.day;
+      return dayLabel(state,day).replace(/^Day /,'Day');
+    },
+  }:null;
+  paintScreen(screen,{tab,state,options,workshop,assetsView,articleId,articleView:articleViews.get(articleId),assetId,marketCalendar,leagueView,chatInvite});
 }
 function render(){
   chartRenderPending=false;
@@ -314,7 +334,9 @@ function route(path,write=false){
   if(viewingList)listPosition[tab]=screen.scrollTop;
   const returning=section===tab&&!viewingList;
   if(articleId&&(section!=='news'||item!==articleId))rememberArticleView();
+  const leavingWorkshop=workshopOpen;
   dismiss(false);tab=section;
+  workshopOpen=section==='home'&&second==='workshop';
   assetId=section==='market'&&Object.hasOwn(symbolIndex,item)?symbolIndex[item]:null;
   if(assetId!==null&&stocks[assetId].archiveOnly&&!state.holdings[assetId]&&!state.orders[assetId])assetId=null;
   marketCalendar=section==='market'&&item==='calendar';
@@ -354,8 +376,15 @@ function route(path,write=false){
   if(tab==='election')void electionPulse();
   if(tab==='ritual'||pendingArticle?.startsWith('ritual-'))void ritualPulse();
   if(viewingChat())void chatPulse();
+  if(leavingWorkshop&&!workshopOpen&&!modal&&(deferredDayReport||deferredSettlementNotice))showSettlementReport(!deferredDayReport);
 }
 function go(id){route(id,true);}
+function returnToStall(){go('home');}
+function openWorkshopNegotiation(button){
+  if(!workshopOpen||modal)return;
+  openModal('salary-negotiation');
+  returnFocus=button;
+}
 function syncAtlasRoute(action) {
   const path='news/world'+atlasRouteSuffix(), previous=location.hash.slice(1);
   if(path===previous)return;
@@ -587,12 +616,12 @@ function focusSalaryOutcome(){
   outcome?.focus({preventScroll:true});
   outcome?.parentElement.scrollIntoView({block:'nearest'});
 }
-function startSalaryAd(raise){
+function startSalaryAd(raise,target){
   const proposal=modal;
   if(proposal?.type!=='salary-negotiation'||proposal.stage||closed())return;
   if(todaysNegotiation(state)){updateModal();return;}
-  if(!Number.isSafeInteger(salaryQuote(state,raise)?.offeredSalary)){feedback('요청 인상률을 낮춰 줘.');return;}
-  Object.assign(proposal,{raise,day:state.day});
+  if(!salaryQuote(state,raise,target)?.canSubmit){feedback('요청 인상률을 낮춰 줘.');return;}
+  Object.assign(proposal,{raise,target,day:state.day});
   showSalarySubview('ad');
   proposal.stopAd=watchGameAd(overlay,()=>finishSalaryAd(proposal),negotiationAdSeconds);
 }
@@ -604,7 +633,7 @@ function finishSalaryAd(proposal){
     if(modal!==proposal)return;
     if(proposal.day!==state.day){renderDayChange();return;}
     const next={...state};
-    const attempted=negotiateSalary(next,proposal.raise,()=>proposal.roll??=Math.random());
+    const attempted=negotiateSalary(next,proposal.raise,()=>proposal.roll??=Math.random(),proposal.target);
     if(attempted&&!save(next,{syncPortfolio:false})){
       proposal.stage='retry';updateModal();
       overlay.querySelector('[data-act="salary-save"]')?.focus();
@@ -748,6 +777,11 @@ function openFunding(draft,needed){
 }
 function showSettlementReport(onlyForNotice=false){
   if(onlyForNotice&&!intimidationReportNotices(state).length){deferredSettlementNotice=false;return;}
+  if(workshopOpen){
+    if(onlyForNotice)deferredSettlementNotice=true;
+    else deferredDayReport=true;
+    return;
+  }
   if(onlyForNotice&&modal&&(modal.type!=='settlement-report'||modal.day!==undefined)){deferredSettlementNotice=true;return;}
   deferredSettlementNotice=false;
   if(!onlyForNotice)deferredDayReport=false;
@@ -870,6 +904,23 @@ function stillCurrentGame(resetId){
 function withSaveLock(action){
   return navigator.locks ? navigator.locks.request(storeKey+':credit',action) : action();
 }
+async function saveWorkshopShift(run,receipt){
+  let rolled=false;
+  const saved=await withSaveLock(()=>{
+    if(!stillCurrentGame(run))return false;
+    rolled=syncAndSave().rolled;
+    const next={...state};
+    if(!recordWorkshopShift(next,receipt)||!save(next,{syncPortfolio:false}))return false;
+    state=next;
+    return true;
+  });
+  if(rolled)renderDayChange();
+  else if(saved){
+    if(workshopOpen||tab==='assets')renderScreen();
+    if(modal?.type==='day-summary')updateModal();
+  }
+  return saved;
+}
 function syncAndSave(spend=false,now=Date.now(),checkpoint=false){
   const previousConnection=state.mentalConnectedAt;
   const tick=syncLiveClock(state,now,connectedSince);
@@ -938,7 +989,8 @@ async function clockPulse(checkpoint=false){
   const quoteChanged=Math.floor(wall.second/5)!==Math.floor(state.wallSecond/5);
   const markHoldings=state.holdings.some(Boolean)&&quoteChanged;
   const repriceRitual=tab==='ritual'&&(quoteChanged||wall.minute!==state.wallMinute);
-  if(!checkpoint&&state.mentalConnectedAt!==undefined&&!markHoldings&&wall.day===state.day&&wall.cursor===state.cursor&&!mentalDue&&!intimidationDue&&!state.orders.some(Boolean)){
+  if(!checkpoint&&state.mentalConnectedAt!==undefined&&state.mentalConnectionFlat&&state.mentalConnectionReduction===mentalConnectionReduction&&
+     !markHoldings&&wall.day===state.day&&wall.cursor===state.cursor&&!mentalDue&&!intimidationDue&&!state.orders.some(Boolean)){
     const minuteChanged=wall.minute!==state.wallMinute;
     state.wallMinute=wall.minute;state.wallSecond=wall.second;
     publishClock({minuteChanged,clockOnly:true,repriceRitual});return;
@@ -1624,8 +1676,8 @@ function act(name, el) {
       const buttons=[...overlay.querySelectorAll('[data-act="activity-day"]:enabled')];
       (buttons.find(b=>b.getAttribute('aria-label')===el.getAttribute('aria-label'))??buttons[0])?.focus({preventScroll:true});
     }break;
-    case 'settings':case 'wallet':case 'mental':case 'spending':case 'salary-negotiation':case 'tutorial-replay':openModal(name);break;
-    case 'salary-watch':startSalaryAd(Number(v));break;
+    case 'settings':case 'wallet':case 'mental':case 'spending':case 'tutorial-replay':openModal(name);break;
+    case 'salary-watch':startSalaryAd(Number(v),el.dataset.target);break;
     case 'salary-history':if(modal?.type==='salary-negotiation'&&!modal.stage)showSalarySubview('history');break;
     case 'salary-back':returnToSalaryOffer();break;
     case 'salary-save':if(modal?.type==='salary-negotiation'&&modal.stage==='retry')finishSalaryAd(modal);break;
@@ -1866,6 +1918,7 @@ window.addEventListener('storage', e => {
       previous.fortuneRerollUsed!==state.fortuneRerollUsed)){
     render();updateModal();
   }else if(modal?.type==='salary-negotiation'&&modal.recordDay!==state.salaryNegotiation?.day){
+    if(workshopOpen)renderScreen();
     if(modal.stage==='history'){
       updateModal();
       overlay.querySelector('#salary-history-title')?.focus({preventScroll:true});
@@ -1884,7 +1937,7 @@ window.addEventListener('storage', e => {
   else if(['desk-loan','bank-loan','bank-repay'].includes(modal?.type))refreshFinancialView(overlay,state);
   else if(!modal||modal.type==='activity'){
     const clockOnly=Object.keys(state).every(key=>
-      ['mentalDecayAt','mentalConnectedAt','mentalConnectionFlat','wallMinute','wallSecond','petRecovery'].includes(key)||JSON.stringify(state[key])===JSON.stringify(previous[key]));
+      ['mentalDecayAt','mentalConnectedAt','mentalConnectionFlat','mentalConnectionReduction','wallMinute','wallSecond','petRecovery'].includes(key)||JSON.stringify(state[key])===JSON.stringify(previous[key]));
     if(!clockOnly){
       if(terminal.interacting())chartRenderPending=true;
       else render();
@@ -1922,6 +1975,9 @@ muteGame(!state.sound);
 if(state.sound)preparePaperAudio();
 const initialHash=location.hash.slice(1), legacyElection=new URLSearchParams(location.search).has('election');
 route(validSection(initialHash.split('/')[0])?initialHash:legacyElection?'election':'home');
+// A previous tab may have closed while a finished shift was waiting for the save lock.
+const openingRun=state.resetId;
+void pendingShifts(storeKey+':'+openingRun,receipt=>saveWorkshopShift(openingRun,receipt),()=>state.workshopShifts??[]).flush();
 if(state.history.length||deferredSettlementNotice||state.intimidationInbox?.length)showSettlementReport();
 void electionPulse();
 void intimidationPulse();

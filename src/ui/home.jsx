@@ -5,7 +5,6 @@ import {netWealth,todayLiveSpending} from '../game/market.mjs';
 import {fmtMoney} from '../game/world.mjs';
 import {characterPose, floorBleed, handOrigins, petDuration, whenHomePoseReady} from '../game/player-character.mjs';
 import {shortcutState} from '../game/election.mjs';
-import {todaysNegotiation} from '../game/salary-negotiation.mjs';
 import {Icon} from './controls.jsx';
 import {MentalBrain, MentalGauge, PixelArt} from './home-art.jsx';
 import {newsCategories} from '../game/news-category.mjs';
@@ -47,9 +46,9 @@ export const HomeCharacter=memo(function HomeCharacter({pose}) {
   </span>;
 });
 
-function HomeInvestment({state}) {
+function HomeInvestment({state,disabled=false}) {
   const {held,value,profit}=investmentSummary(state);
-  return <button type="button" className="pov-investment" data-pov-investment="" data-act="tab" data-tab="market">
+  return <button type="button" className="pov-investment" data-pov-investment="" data-act="tab" data-tab="market" disabled={disabled}>
     <span className="pov-widget-title"><Icon name="market"/><b>내 투자 현황</b></span>
     <span className="pov-investment-metrics" data-pov-invest-metrics="" hidden={!held}>
       <span>가치 <b data-pov-invest-value="">{panelMoney(value)}</b></span>
@@ -112,11 +111,18 @@ function HomeTime({initial}){
     </span></div>;
 }
 
+export function WorkshopHud({state,playing=false}){
+  return <div className="workshop-hud" inert={playing}>
+    <HomeTime initial={state}/>
+    <HomeInvestment state={state} disabled={playing}/>
+  </div>;
+}
+
 export function HomePage({state,options}) {
   const value=state.mental;
   const dayOpen=state.phase==='open';
   const {latest,characterPreview}=options;
-  return <section className="pov-stage" aria-labelledby="pov-title">
+  return <><section className="pov-stage" aria-labelledby="pov-title">
     <h1 id="pov-title" className="pov-sr">변기투자</h1>
     <span id="home-today-action" hidden>오늘 할 일</span>
     <div className="pov-art-plane">
@@ -142,8 +148,6 @@ export function HomePage({state,options}) {
           <MentalBrain value={value}/>
           <MentalGauge value={value}/>
         </button>
-        <button type="button" className="pov-action pov-salary" data-act="salary-negotiation" aria-haspopup="dialog"
-          {...todayAction(dayOpen&&!todaysNegotiation(state))}><Icon name="salary-raise"/><span>연봉협상</span></button>
         <ElectionShortcut/>
       </div>
     </div>
@@ -154,5 +158,10 @@ export function HomePage({state,options}) {
         <button type="button" className="scene-action ui-control" data-act="shop" aria-haspopup="dialog"><Icon name="news-stock"/>쇼핑하기</button>
       </div>
     </div>
-  </section>;
+  </section>
+    <button type="button" className="pov-workshop-link" data-act="tab" data-tab="home/workshop">
+      <span className="home-switch-arrow"><Icon name="down"/></span>
+      <span className="home-switch-label">일하기</span>
+    </button>
+  </>;
 }

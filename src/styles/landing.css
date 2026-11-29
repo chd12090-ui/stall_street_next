@@ -5,7 +5,13 @@
 #frame[data-room-gate=loading]>#room-root{display:none!important}
 #frame:is([data-room-gate=lobby],[data-room-gate=tutorial])>#room-root{height:100%;min-height:0}
 #room-loading{display:none}
-#frame[data-room-gate=loading]>#room-loading{display:grid;justify-items:center;gap:12px;font-weight:700}
+#frame:is([data-room-gate=loading],[data-workshop-loading])>#room-loading{
+  display:grid;justify-items:center;gap:12px;font-weight:700
+}
+#frame[data-workshop-loading]>#room-loading{
+  position:absolute;inset:0;z-index:8;place-content:center;background:var(--px-night);color:var(--px-sheet)
+}
+#frame[data-workshop-loading]>:is(#screen,#tabbar){visibility:hidden}
 #room-loading svg{display:block;width:clamp(124px,calc(52 * var(--game-vw)),196px);height:auto}
 .room-loader-grid{fill:none;stroke:currentColor;opacity:.16}
 .room-loader-up{fill:#dc876c}

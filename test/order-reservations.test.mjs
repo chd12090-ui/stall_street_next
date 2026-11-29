@@ -155,7 +155,8 @@ test('midnight credits the wage without charging retired bills or liquidating re
   assert.equal(tick.filled,0);
   assert.equal(s.orders[i],-2);
   assert.equal(s.holdings[i],2);
-  assert.equal(s.cash,ECON.salary+s.history[0].bill.bonus);
+  assert.equal(s.cash,ECON.salary);
+  assert.equal(s.history[0].bill.workshopPay,0);
   assert.equal(s.history[0].bill.due,0);
   assert.equal(s.history[0].expired.length,0);
 });
