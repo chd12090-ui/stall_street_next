@@ -3,7 +3,7 @@ import { BEAT_CHARTS, SEAT_CHART, nextChart, waitingFrame } from './score.js';
 import { drawStage, loadStageArt, projectSceneArea, workshopCamera, workshopCatAreas } from './stage.js';
 import { pendingShifts } from './pending-shifts.js';
 import { playGameSound, prepareGameAudio } from '../game-audio.mjs';
-import { petDuration } from '../player-character.mjs';
+import { petCharacter, petDuration } from '../player-character.mjs';
 
 function petPressure(stroke, now) {
   if (!stroke) return 0;
@@ -29,7 +29,10 @@ export function mountRhythmGame(root, {
   const gameScreen = $('game-screen');
   const returnHome = $('return-home');
   const field = $('field');
+  const host = root.getRootNode().host;
   const petTargets = {beam:$('pet-beam'),worker:$('pet-worker')};
+  const petHands = Object.fromEntries([...host.querySelectorAll('[data-workshop-cat]')]
+    .map(hand=>[hand.dataset.workshopCat,hand]));
   const catStrokes = {};
   const musicToggle = $('music-toggle');
   const pauseButton = $('pause');
@@ -148,6 +151,7 @@ export function mountRhythmGame(root, {
     pauseButton.hidden=!locked;
     negotiationButton.disabled=locked;
     for (const target of Object.values(petTargets)) target.hidden=locked;
+    for (const hand of Object.values(petHands)) hand.hidden=locked;
     if (locked) setPicker(false);
     onPlayingChange(locked);
   }
@@ -459,10 +463,10 @@ export function mountRhythmGame(root, {
   function petCat(cat) {
     if (!painted || controlsLocked || modal.open || leaving) return;
     const now = performance.now();
+    if (!petCharacter(petHands[cat],now)) return;
     const prior = catStrokes[cat];
-    if (prior && now-prior.at<18) return;
     const continuing = prior && now-prior.startedAt<petDuration;
-    catStrokes[cat] = {at:now,startedAt:now-(continuing ? petDuration*.29 : 0)};
+    catStrokes[cat] = {startedAt:now-(continuing ? petDuration*.29 : 0)};
     previousFrame=-Infinity;
     if (!workshopMuted()) {
       prepareGameAudio();
@@ -484,6 +488,9 @@ export function mountRhythmGame(root, {
           width:target.width+'px',
           height:target.height+'px',
         });
+        const [x,y]=area.crown;
+        const hand=projectSceneArea({x:x-13,y:y-10,width:22,height:14},camera,width,height);
+        Object.assign(petHands[cat].style,{left:hand.left+'px',top:hand.top+'px',width:hand.width+'px'});
       }
       // World y=0 is around the cat's ears. Leave room for its jump.
       const comboBottom = Math.round((camera.y-8)*height/camera.height);
@@ -525,7 +532,7 @@ export function mountRhythmGame(root, {
       nextTrack.style.opacity=still ? '1' : String(Math.min(1,state.transitionElapsed/.16,state.nextRemaining/.11));
     }
   }
-  const hostScreen=root.getRootNode().host?.closest('#screen');
+  const hostScreen=host.closest('#screen');
   function suspendBehindSheet() {
     if (!hostScreen?.inert) return;
     closeDialog();

@@ -16,6 +16,7 @@
 /* Animate only fur and paws. The pose supplies its weight-bearing point in SVG units. */
 .pov-pet-body{transform-box:view-box;transform-origin:var(--cat-support);animation:character-rest 2700ms steps(1) infinite}
 .pov-pet-body{--pet-compress-x:.987;--pet-compress-y:.977;--pet-release-x:1.006}
+.pov-pet-sprite .pov-pet-body{--pet-compress-x:1.10;--pet-compress-y:.86;--pet-release-x:.96;--pet-release-y:1.05}
 /* Two quick dabs, four native SVG units (one drawn pixel) each. */
 @media(prefers-reduced-motion:no-preference){
   .pov-tissue-dab{animation:tissue-dab 4.8s steps(1,end) infinite}
@@ -46,6 +47,8 @@
   padding:0;border:0;background:transparent;box-shadow:none
 }
 .desk-pet-target:focus-visible{outline:2px dashed var(--px-lit);outline-offset:-3px}
+.workshop-pet-hand{position:absolute;z-index:1;width:0;pointer-events:none}
+.workshop-pet-hand svg{display:block;width:100%;height:auto;overflow:visible}
 .pov-pet-hand{opacity:0}
 .pov-pet-hand .pet-open{opacity:calc(1 - var(--fingers-closed,0))}
 .pov-pet-hand .pet-contact{opacity:var(--fingers-closed,0)}
@@ -66,13 +69,12 @@
 @keyframes pet-body-squeeze{
   0%,16%,100%{transform:scale(1)}
   38%{transform:scale(var(--pet-compress-x,.80),var(--pet-compress-y,.975))}
-  71%{transform:scale(var(--pet-release-x,1.035),1)}
+  71%{transform:scale(var(--pet-release-x,1.035),var(--pet-release-y,1))}
 }
 @media(prefers-reduced-motion:reduce){
   .pov-pet-body,.petting :is(.pov-pet-body,.desk-employee){animation:none}
-  .petting .pov-pet-hand{--fingers-closed:1;animation:pet-hand-still var(--pet-duration) linear both}
+  .petting .pov-pet-hand{--fingers-closed:1;opacity:1;animation:none}
 }
-@keyframes pet-hand-still{0%,100%{opacity:0}18%,78%{opacity:1}}
 .expression-scope{
   --scope-glass:#29483e;--scope-grid:#345248;
   overflow:hidden;border:2px solid var(--lab-edge);background:var(--scope-glass);

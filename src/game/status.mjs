@@ -2,7 +2,7 @@ import {ECON,balance,exchangeable,creditStatus,localRates,netWealth,stockValue} 
 import {currencies,stocks,symbolIndex} from './world.mjs';
 import {nativeRound} from './fx.mjs';
 import {weekdayIndex} from './clock-calendar.mjs';
-import {recordedBillPaid,recordedPurchase,wageLabel} from './living.mjs';
+import {recordedBillPaid,recordedPurchase,recordedWageDeposits} from './living.mjs';
 import {deskLoanBalance} from './loan-desk.mjs';
 import {dailyBankInterest} from './credit.mjs';
 import {glassesPurchases} from './ai-glasses.mjs';
@@ -63,7 +63,11 @@ export function householdLedger(s){
     addInterestEntry(records,h.day,'은행',bankInterest);
     addInterestEntry(records,h.day,'대부',h.loanDesk?.interestToday);
     if(!bill)continue;
-    if(bill.income)records.push(entry('wage-'+h.day,'salary','income',wageLabel(bill)+' 입금',h.day,288,[leg('KRW',bill.income)],bill.incomeSeq));
+    for(const {type,title,amount,seq} of recordedWageDeposits(bill)){
+      if(!amount)continue;
+      const id=(type==='salary'?'wage':type)+'-'+h.day;
+      records.push(entry(id,type,'income',title,h.day,288,[leg('KRW',amount)],seq));
+    }
     (bill.sales||[]).forEach((r,j)=>{
       const c=r.currency||stocks[r.i]?.currency||'KRW';
       records.push(entry('sale-'+h.day+'-'+j,'forced-sale','trade',(stocks[r.i]?.name||r.name||'보유 종목')+' 자동 판매',
@@ -138,9 +142,10 @@ export function householdLedger(s){
     }
     if(missing)records.push(entry('legacy-rebate','rebate','income','이전 식비 환급 합계',null,null,[leg('KRW',missing)]));
   }
-  const rows=records.filter(Boolean);
-  // Preserve real action order within one five-minute tick. Older records list their known clock time only.
-  return rows.map((r,k)=>({...r,k})).sort((a,b)=>Number(a.type==='opening')-Number(b.type==='opening')||(b.day??-1)-(a.day??-1)||(b.step??-1)-(a.step??-1)||(b.seq??-1)-(a.seq??-1)||b.k-a.k).map(({k,...r})=>r);
+  // Reverse insertion order breaks ties for older records that lack a cash sequence.
+  return records.filter(Boolean).reverse().sort((a,b)=>
+    Number(a.type==='opening')-Number(b.type==='opening')||
+    (b.day??-1)-(a.day??-1)||(b.step??-1)-(a.step??-1)||(b.seq??-1)-(a.seq??-1));
 }
 export function householdLedgerTotals(rows){
   let income=0,living=0;

@@ -210,7 +210,7 @@ function install() {
       const result = e.target.closest?.('.atlas-find-result');
       if ((!query && !result) || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && !(query && e.key === 'Enter')) return;
-      const items = [...this.panel.querySelectorAll('.atlas-find-result')].filter(showing);
+      const items = [...this.panel.querySelectorAll('.atlas-find-result:not(:disabled)')].filter(showing);
       if (!items.length) return;
       e.preventDefault();
       if (e.key === 'Enter') { items[0].click(); return; }

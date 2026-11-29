@@ -179,6 +179,6 @@
 .nr-article .nr-related h2{color:var(--px-ink)}
 .nr-line:focus-visible mark {outline:1px solid currentColor}
 @media(hover:hover){
-  .bk-listrow:hover,.atlas-pair:hover,.atlas-article:hover,.nr-line:hover {background-color:var(--px-hover)}
+  .bk-listrow:hover,.atlas-pair:enabled:hover,.atlas-article:hover,.nr-line:hover {background-color:var(--px-hover)}
   .broker .bk-filter button:not(.active):hover,.atlas-open-country:hover {background:var(--px-hover)}
 }

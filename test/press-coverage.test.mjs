@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {publishers} from '../src/game/press-data.mjs';
 import {articleById,events,tradeNewsLinks,visibleStories} from '../src/game/world.mjs';
 import {countries} from '../src/game/atlas-data.mjs';
-import {newsAction,newsChange,newsTime,newsDayLabel,publicationLabel,publicationMinute,isTranslated} from '../src/game/newsroom.mjs';
+import {newsAction,newsChange,newsTime,newsDayLabel,publicationLabel,publicationMinute} from '../src/game/newsroom.mjs';
 import {visibleWireStories,archivedBulletin,incidentImpacts,incidentStance} from '../src/game/press-wire.mjs';
 import {newsCategory} from '../src/game/news-category.mjs';
 import {relatedIndustryIds} from '../src/game/news-relations.mjs';
@@ -106,14 +106,14 @@ test('newspapers change Day at game midnight and the stand offers the topic filt
   assert.match(stand,/<header class="nr-header">.*id="edition-topic".*<\/header>/);
   assert.match(stand,/<h2>Day 2 신문<\/h2>.*<h2>Day 1 신문<\/h2>/);
   assert.doesNotMatch(stand,/news-pro|\d{2}\/\d{2} 신문/);
-  assert.match(stand,/<time class="nr-cover-date">Day 2\([^<]+ 전\)<\/time>/);
+  assert.match(stand,/<time class="nr-cover-date">\d+(분|시간) 전<\/time>/);
   assert.match(stand,/<time class="nr-cover-date">Day 1<\/time>/);
-  assert.match(kiosk({...after,openingDay:start+2}),/<time class="nr-cover-date">Day -1\([^<]+ 전\)<\/time>/);
+  assert.match(kiosk({...after,openingDay:start+2}),/<h2>Day -1 신문<\/h2>.*<time class="nr-cover-date">\d+(분|시간) 전<\/time>/);
   assert.equal(newsDayLabel(start-12,start),'Day -12');
   const article=visibleStories(after).findLast(s=>s.publishedAt>=midnight);
   const time='Day 2 00:'+String((article.publishedAt-midnight)*5).padStart(2,'0');
   assert.equal(newsTime(article,after),time);
-  assert.match(articlePage(after,article.id),/<div class="nr-paper-top"><time>Day 2\([^<]+ 전\)<\/time>/);
+  assert.match(articlePage(after,article.id),/<div class="nr-paper-top"><time>\d+(분|시간) 전<\/time>/);
 });
 
 test('the stand and reader show same-day age in game minutes and drop it at midnight',()=>{
@@ -122,7 +122,7 @@ test('the stand and reader show same-day age in game minutes and drop it at midn
   const state=stateAtMinute(9,410);
   const story=articleById(state,id);
   assert.equal(story.publishedAt,2560);
-  for(const [minute,date] of [[380,'Day 3(방금 전)'],[410,'Day 3(30분 전)'],[411,'Day 3(31분 전)'],[440,'Day 3(1시간 전)'],[1440,'Day 3']]){
+  for(const [minute,date] of [[380,'방금 전'],[389,'9분 전'],[410,'30분 전'],[411,'31분 전'],[440,'1시간 전'],[1440,'Day 3']]){
     const next=stateAtMinute(9+Math.floor(minute/1440),minute%1440);
     assert.equal(publicationLabel(story,publicationMinute(next),7),date);
     assert.ok(articlePage(next,id).includes('<time>'+date+'</time>'));
@@ -195,7 +195,7 @@ test('regional source records preserve diplomatic history while the public paper
   }
   const state=stateAt(2700),report=articlePage(state,'wire-africa-0');
   for(const id of ['azania','misran']){
-    assert.ok(report.includes('data-act="open-atlas" data-value="'+id+'"'));
+    assert.ok(report.includes('disabled="" data-value="'+id+'"'));
     assert.ok(report.includes(countries[id].name));
   }
   const election=articleById(state,'zelanda-election-0');
@@ -211,27 +211,18 @@ test('regional source records preserve diplomatic history while the public paper
   }
 });
 
-test('article reader preserves an open analysis panel when switching languages',()=>{
+test('the reader shows the Korean edition and keeps article analysis available',()=>{
   const state=stateAt(2700),id='dispatch-1058-0',article=articleById(state,id);
-  const translate=()=>newsAction('news-translation',{closest:()=>({dataset:{articleId:id}})},state);
-  const check=(language,translated)=>{
-    const html=articlePage(state,id,{impactOpen:true});
-    assert.ok(html.includes('data-act="news-translation" aria-pressed="'+translated+'"'));
-    assert.match(html,/aria-expanded="true" aria-controls="article-analysis">기사 분석/);
-    assert.match(html,/id="article-analysis" class="nr-evidence" open=""/);
-    assert.ok(html.includes('class="nr-copy" lang="'+language+'"'));
-  };
-  const initialMarkup=articlePage(state,id);
-  assert.match(initialMarkup,/role="group" aria-label="기사 읽기 설정".*?news-translation" aria-pressed="true".*?aria-controls="article-analysis"/s);
-  assert.doesNotMatch(initialMarkup,/Pro 옵션|nr-options/);
-  check('ko',true);
-  assert.match(articlePage(state,'dispatch-1059-0'),/disabled="">한국어 원문/);
-  try{
-    translate();
-    check('en',false);
-    translate();
-    check('ko',true);
-  }finally{
-    if(!isTranslated(article))translate();
+  assert.ok(article.en?.body.length);
+  const opened=articlePage(state,id,{impactOpen:true});
+  assert.match(opened,/aria-expanded="true" aria-controls="article-analysis">기사 분석/);
+  assert.match(opened,/id="article-analysis" class="nr-evidence" open=""/);
+  assert.ok(opened.includes(article.ko.body[0]));
+  assert.ok(!opened.includes(article.en.body[0]));
+  for(const articleId of [id,'dispatch-1059-0']){
+    const markup=articlePage(state,articleId);
+    assert.match(markup,/class="nr-copy" lang="ko"/);
+    assert.match(markup,/aria-expanded="false" aria-controls="article-analysis">기사 분석/);
+    assert.doesNotMatch(markup,/한국어 번역|한국어 원문|data-act="news-translation"/);
   }
 });

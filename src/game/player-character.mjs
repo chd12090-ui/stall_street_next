@@ -22,8 +22,9 @@ export function characterPose(mental, preview){
     ?? characterPoses.at(-1);
 }
 
-// Top left of the 52 × 34 hand when its palm touches the crown.
-export const handOrigins=Object.fromEntries(characterPoses.map(({id,crown:[x,y]})=>[id,[x-30,y-23]]));
+export const homeHandSize={width:72,height:47};
+// Keep the palm over the crown at the larger scale.
+export const handOrigins=Object.fromEntries(characterPoses.map(({id,crown:[x,y]})=>[id,[x-42,y-32]]));
 export const petDuration=240;
 const petCooldown=18;
 const strokes=new WeakMap();

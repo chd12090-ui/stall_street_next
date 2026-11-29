@@ -2,22 +2,16 @@
 .nr-kiosk,.nr-article{--nr-ink:#f4f5f8;--nr-sub:#abb3c1;--nr-rule:#303740;--nr-mint:#a3e2bf;--nr-paper:#f6f3e9;--nr-print:#202b2b;display:flex;flex-flow:column;gap:19px;min-width:0;background:#12171d;color:var(--nr-ink);font-family:var(--ui,system-ui,sans-serif)}
 .nr-line-meta,.nr-paper-top,.nr-chips{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .nr-reader-bar{display:flex;align-items:center;justify-content:space-between;min-height:44px}
-.nr-reading-toggles{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}
-.nr-reading-toggles button{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
-.nr-reading-toggles button[aria-pressed]::after{
-  content:'';width:21px;height:12px;border:2px solid currentColor;
-  background:linear-gradient(to right,currentColor 7px,transparent 7px)
-}
-.nr-reading-toggles button:is([aria-pressed=true],[aria-expanded=true]),.nr-controls nav button[aria-pressed=true]{
+.nr-analysis-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.nr-analysis-toggle[aria-expanded=true],.nr-controls nav button[aria-pressed=true]{
   --control-fill:var(--control-active);--control-text:var(--control-on-active);--control-edge:var(--control-active)
 }
-.nr-reading-toggles button[aria-pressed=true]::after{background:linear-gradient(to left,currentColor 7px,transparent 7px)}
-.nr-reading-toggles button[aria-expanded]::after{
+.nr-analysis-toggle::after{
   content:'';width:13px;height:13px;background:currentColor;
   -webkit-mask:var(--control-caret-dark) center / contain no-repeat;
   mask:var(--control-caret-dark) center / contain no-repeat
 }
-.nr-reading-toggles button[aria-expanded=true]::after{transform:rotate(180deg)}
+.nr-analysis-toggle[aria-expanded=true]::after{transform:rotate(180deg)}
 .nr-paper-top{padding-bottom:9px;border-bottom:2px solid var(--desk-accent);color:var(--desk-accent);font:650 var(--body-size)/1.25 var(--ui)}
 .nr-paper h1{font-family:Georgia,"AppleMyungjo","Noto Serif CJK KR","Malgun Gothic",serif;color:var(--nr-print);font-weight:800;letter-spacing:-.045em;word-break:keep-all;overflow-wrap:anywhere}
 .nr-related h2{font:700 var(--type-lead)/1.4 var(--ui,system-ui,sans-serif);color:#eef2f5;margin:0 0 7px}

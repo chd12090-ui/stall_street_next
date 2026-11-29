@@ -1,5 +1,5 @@
 """One-point perspective for a narrow public restroom stall behind the player."""
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 SIZE = (160, 320)
 DRIP_MS = (2280, 145, 75, 75, 180)
@@ -86,7 +86,9 @@ def draw_fixtures(art):
     poly(side_band(RIGHT, 137, 139, 1.75, 1.89), fill='#9d6354')
     line((project(RIGHT, 141, 1.63), project(RIGHT, 141, 1.82)), fill='#e0dfc6', width=2)
 
+def draw_water_supply(art):
     # Compact exposed supply behind the cistern without a separate basin.
+    line, box = art.line, art.rectangle
     line(((105, 156), (105, 173), (100, 173)), fill='#819588', width=3)
     line(((104, 156), (104, 172), (100, 172)), fill='#b9c2ad')
     box((102, 153, 107, 156), fill='#6b8071')
@@ -117,6 +119,9 @@ def stall_frames():
     draw_partition(art, LEFT, '#a7ae93', '#bac3a7', '#75897b', '#687d72')
     draw_partition(art, RIGHT, '#889e90', '#a8b6a5', '#637d70', '#566e65')
     draw_fixtures(art)
+    image = ImageOps.mirror(image)
+    # The supply pipe and falling water stay aligned with the unmirrored toilet.
+    draw_water_supply(ImageDraw.Draw(image))
 
     frames = [image]
     for y in (162, 173, 184):

@@ -8,8 +8,8 @@ const PRESS_BEAM_Y = 14;
 const beamCat = {x:STATION.x-30,y:PRESS_BEAM_Y};
 const workerCat = {x:123,y:60};
 export const workshopCatAreas = {
-  beam:{x:beamCat.x-1,y:beamCat.y-15,width:45,height:20},
-  worker:{x:workerCat.x-11,y:workerCat.y-17,width:25,height:32},
+  beam:{x:beamCat.x-1,y:beamCat.y-15,width:45,height:20,crown:[beamCat.x+8,beamCat.y-10]},
+  worker:{x:workerCat.x-11,y:workerCat.y-17,width:25,height:32,crown:[workerCat.x-2,workerCat.y-15]},
 };
 const frontBelt = {edge:'#ACBDA0',rail:'#7B9783',face:'#648370',clip:'#9CAE96',slot:'#506E5F',lip:'#879C86'};
 const rearBelt = {edge:'#849886',rail:'#708679',face:'#617769',clip:'#7B8F80',slot:'#586F62',lip:'#748A78'};

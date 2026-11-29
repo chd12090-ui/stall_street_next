@@ -3,7 +3,7 @@ import {dayLabel, gameClockRate} from '../game/clock-calendar.mjs';
 import {homeClock, investmentSummary, mentalLabel, panelMoney, panelProfit, profitSign} from '../game/home-desk.mjs';
 import {netWealth,todayLiveSpending} from '../game/market.mjs';
 import {fmtMoney} from '../game/world.mjs';
-import {characterPose, floorBleed, handOrigins, petDuration, whenHomePoseReady} from '../game/player-character.mjs';
+import {characterPose, floorBleed, handOrigins, homeHandSize, petDuration, whenHomePoseReady} from '../game/player-character.mjs';
 import {shortcutState} from '../game/election.mjs';
 import {Icon} from './controls.jsx';
 import {MentalBrain, MentalGauge, PixelArt} from './home-art.jsx';
@@ -35,12 +35,12 @@ export const HomeCharacter=memo(function HomeCharacter({pose}) {
       <g className="pov-pet-body" style={{'--cat-support':`${drawing.support[0]}px ${drawing.support[1]}px`}}>
         <use href={url+'#cat'}/>
         {drawing.id==='4' && <use className="pov-tissue-dab" href={url+'#wipe'}/>}
+        <g transform={`translate(${handX} ${handY})`}><g className="pov-pet-hand">
+          <use className="pet-open" href="/art/player/petting-hand.svg#open" {...homeHandSize}/>
+          <use className="pet-contact" href="/art/player/petting-hand.svg#contact" {...homeHandSize}/>
+        </g></g>
       </g>
       {drawing.phoneOnSeat && <use href={url+'#phone'}/>}
-      <g transform={`translate(${handX} ${handY})`}><g className="pov-pet-hand">
-        <use className="pet-open" href="/art/player/petting-hand.svg#open" width="52" height="34"/>
-        <use className="pet-contact" href="/art/player/petting-hand.svg#contact" width="52" height="34"/>
-      </g></g>
     </svg>
     <button className="pov-pet-target" style={hitArea} type="button" data-act="pet-cat" aria-label="고양이 쓰다듬기" aria-description={drawing.alt}/>
   </span>;

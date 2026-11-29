@@ -82,16 +82,14 @@ test('a returning v74 player reopens the pinned room with its muted game, debts,
   assert.deepEqual(threadRows('bot-bid',savedAt),[message]);
 });
 
-test('the chart, reader and watchlist restore v74 selections and write updates into the same keys', async t => {
+test('the chart and watchlist restore v74 selections and write updates into the same keys', async t => {
   const chartKey = 'stall-street:chart-settings:1';
-  const newsKey = 'stall-street:newsroom:1';
   const watchKey = 'stall-street:watchlist:1';
   const drawing = {tool:'trend',points:[{key:430,v:43000},{key:540,v:44500}]};
   const preset = {calendar:2,priceScale:3,bitcoinCurrency:'USD',indicatorLayout:2,
     detailed:false,stock:1,tf:'W',intradayFrame:'10',count:65,studies:{sma:{n:45,on:true}},drawings:{'1/W':[drawing]}};
   const store = memoryStorage(t,'localStorage',{
     [chartKey]:JSON.stringify(preset),
-    [newsKey]:JSON.stringify({interpretationOn:false,translateByDefault:true,translationExceptions:[articleId]}),
     [watchKey]:JSON.stringify(['MOON','VOLT']),
   });
   const state = JSON.parse(oldGame);
@@ -102,29 +100,27 @@ test('the chart, reader and watchlist restore v74 selections and write updates i
   for (const k of ['stock','tf','intradayFrame','count','drawings']) assert.deepEqual(saved[k],preset[k]);
   assert.deepEqual(saved.studies.sma,preset.studies.sma);
   assert.equal(saved.detailed,true);
-  const reader = await import('../src/game/newsroom.mjs?v74=reader');
-  const article = articleById(state,articleId);
-  assert.equal(reader.language(article),'en');
-  reader.newsAction('news-translation',{closest:()=>({dataset:{articleId}})},state);
-  assert.equal(reader.language(article),'ko');
-  assert.deepEqual(JSON.parse(store.getItem(newsKey)),{translateByDefault:true,translationExceptions:[]});
   const discovery = await import('../src/game/discovery.mjs?v74=watchlist');
   assert.deepEqual([...discovery.watch],['MOON','VOLT']);
   discovery.toggleWatch('MOON');
   assert.deepEqual(JSON.parse(store.getItem(watchKey)),['VOLT']);
 });
 
-test('old per-article translations keep their original language selection', async t => {
-  const store = memoryStorage(t,'localStorage',{
-    'stall-street:newsroom:1':JSON.stringify({pro:false,translated:[articleId]}),
-  });
+test('legacy reader settings do not switch Korean articles back to English', async t => {
+  const key='stall-street:newsroom:1',store=memoryStorage(t,'localStorage');
   const state = JSON.parse(oldGame);
-  const reader = await import('../src/game/newsroom.mjs?v74=old-reader');
-  assert.equal(reader.language(articleById(state,articleId)),'ko');
-  assert.equal(reader.language(articleById(state,'w2-gas-storage-2')),'en');
-  reader.newsAction('news-translation',{closest:()=>({dataset:{articleId}})},state);
-  assert.equal(reader.language(articleById(state,articleId)),'en');
-  assert.deepEqual(JSON.parse(store.getItem('stall-street:newsroom:1')),{
-    translateByDefault:false,translationExceptions:[],
-  });
+  for(const [version,prefs] of [
+    ['exceptions',{translateByDefault:true,translationExceptions:[articleId]}],
+    ['opt-in',{pro:false,translated:[articleId]}],
+  ]){
+    store.setItem(key,JSON.stringify(prefs));
+    const reader=await import('../src/game/newsroom.mjs?v74=reader-'+version);
+    for(const id of [articleId,'w2-gas-storage-2']){
+      const article=articleById(state,id);
+      assert.ok(article.en?.body.length,id);
+      assert.equal(reader.headline(article),article.ko.title);
+      assert.equal(reader.articleBody(article)[0],article.ko.body[0]);
+    }
+    assert.deepEqual(JSON.parse(store.getItem(key)),prefs);
+  }
 });

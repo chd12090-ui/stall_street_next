@@ -12,7 +12,7 @@ import {ECON,initial,nextDay,settle,stockValue,upgrade} from '../src/game/market
 const {AssetsPage,SettlementSummary}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url));
 import {fmtMoney,symbolIndex} from '../src/game/world.mjs';
 import {recordWorkshopShift,workshopWages} from '../src/game/workshop-wages.mjs';
-import {householdSnapshot} from '../src/game/status.mjs';
+import {householdLedger,householdLedgerTotals,householdSnapshot} from '../src/game/status.mjs';
 
 test('game dates agree across the map, quote screens and report archive',()=>{
   const state={...initial(),day:8,cursor:182,openingDay:5};
@@ -80,10 +80,20 @@ test('workshop income appears in the asset forecast and settles once, preserving
   nextDay(state);
   assert.ok(income().includes(wageLine(0)));
   const report=day=>renderView(SettlementSummary,{state,day});
-  assert.doesNotMatch(report(0),/<dt>그중 성과급<\/dt>/);
-  assert.match(report(1),/<dt>그중 성과급<\/dt><dd>45,000원<\/dd>/);
+  assert.match(report(0),/<dt>이전 급여 정산 입금<\/dt><dd>114,286원<\/dd>/);
+  assert.match(report(1),/<dt>고정급 입금<\/dt><dd>300,000원<\/dd><\/div><div><dt>성과급 입금<\/dt><dd>45,000원<\/dd>/);
   assert.ok(report(2).includes('<dt>성과급 입금</dt><dd>'+fmtMoney(dailyPay)+'</dd>'));
-  assert.match(renderView(AssetsPage,{state,view:'ledger'}),/고정급 및 성과급 입금/);
+  const payRows=householdLedger(state).filter(row=>row.type==='salary'||row.type==='performance-pay');
+  assert.deepEqual(payRows.map(({day,title,legs})=>[day,title,legs[0].amount]),[
+    [2,'성과급 입금',dailyPay],[2,'고정급 입금',ECON.salary],
+    [1,'성과급 입금',45_000],[1,'고정급 입금',ECON.salary],
+    [0,'이전 급여 정산 입금',114_286],
+  ]);
+  assert.ok(payRows[0].seq>payRows[1].seq);
+  assert.equal(householdLedgerTotals(payRows).income,459_286+ECON.salary+dailyPay);
+  const ledger=renderView(AssetsPage,{state,view:'ledger'});
+  assert.match(ledger,/<h3>성과급 입금<\/h3>.*<h3>고정급 입금<\/h3>/);
+  assert.doesNotMatch(ledger,/고정급 및 성과급 입금/);
 });
 
 test('asset share totals reconcile even when a foreign balance sits just below half a won',()=>{

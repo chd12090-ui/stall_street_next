@@ -728,9 +728,13 @@ export function matchLiveOrders(s){
 }
 function payDailyWage(s){
   const fixedPay=dailySalary(s),workshopPay=workshopWages(s);
-  const income=fixedPay+workshopPay;
-  adjust(s,'KRW',income);
-  return {income,fixedPay,workshopPay,incomePeriod:'day',incomeSeq:cashSequence(s),due:0,debt:0};
+  adjust(s,'KRW',fixedPay);
+  const bill={income:fixedPay+workshopPay,fixedPay,workshopPay,incomePeriod:'day',incomeSeq:cashSequence(s),due:0,debt:0};
+  if(workshopPay>0){
+    adjust(s,'KRW',workshopPay);
+    bill.workshopPaySeq=cashSequence(s);
+  }
+  return bill;
 }
 function payMonthlyDistributions(s){
   if(civilDate(s.day).slice(0,7)===civilDate(s.day+1).slice(0,7))return [];

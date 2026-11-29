@@ -1,10 +1,19 @@
 export const recordedPerformancePay=bill=>bill?.workshopPay??bill?.bonus??0;
 
-export function wageLabel(bill){
-  if(Number.isFinite(bill?.fixedPay)||Number.isFinite(bill?.bonus)){
-    return recordedPerformancePay(bill)>0?'고정급 및 성과급':'고정급';
+export function recordedWageDeposits(bill){
+  if(!Number.isFinite(bill?.income))return [];
+  const {income,incomeSeq}=bill;
+  const performance=recordedPerformancePay(bill);
+  const fixed=bill.fixedPay??income-performance;
+  const hasBreakdown=[bill.fixedPay,bill.workshopPay,bill.bonus].some(Number.isFinite);
+  if(hasBreakdown&&fixed>=0&&performance>=0&&fixed+performance===income){
+    return [
+      {type:'salary',title:'고정급 입금',amount:fixed,seq:incomeSeq},
+      {type:'performance-pay',title:'성과급 입금',amount:performance,seq:bill.workshopPaySeq??incomeSeq},
+    ];
   }
-  return bill?.income&&bill.incomePeriod!=='day'?'이전 급여 정산':'고정급';
+  const title=bill.incomePeriod==='day'?'고정급 입금':'이전 급여 정산 입금';
+  return [{type:'salary',title,amount:income,seq:incomeSeq}];
 }
 export const recordedBillPaid=bill=>Math.max(0,(bill?.due??0)-(bill?.debt??0));
 

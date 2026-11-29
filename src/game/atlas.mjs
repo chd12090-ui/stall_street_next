@@ -7,6 +7,7 @@ import {diplomaticAgenda,electedAt} from './election-policy.mjs';
 import {stocks} from './world.mjs';
 
 const allCountries=Object.values(countries);
+export const canOpenAtlasCountry=id=>id==='mora'||id==='arden';
 const searchAliases={mora:['한국'],chai:['동아시아연합','East Asian Union']};
 const view={country:'mora',region:'world',kind:'all',stance:'all',partner:null,zoom:1,center:null,more:false,panel:null,section:'profile',viaCountry:false};
 const mapSize={width:380,height:560};
@@ -20,14 +21,14 @@ export function atlasRouteSuffix(){
 export function openAtlasRoute(item){
   if(!item){view.panel=null;view.partner=null;return;}
   const [from,to]=String(item).split('~').map(canonicalCountry);
-  if(!from){view.panel=null;view.partner=null;return;}
+  if(!canOpenAtlasCountry(from)){view.panel=null;view.partner=null;return;}
   const same=view.country===from;
   if(!same){view.region='world';view.center=null;view.zoom=1;view.section='profile';}
   const [lon,lat]=point(countries[from]),[x,y,w,h]=mapBox();
   const nearest=lon+360*Math.round((x+w/2-lon)/360);
   if(nearest<x||nearest>x+w||lat<y||lat>y+h)view.center=[lon,lat];
   view.country=from;view.partner=null;view.panel='country';
-  if(to&&byCountry(from).some(r=>other(r,from).id===to)){view.partner=to;view.panel='pair';view.viaCountry=false;}
+  if(canOpenAtlasCountry(to)&&byCountry(from).some(r=>other(r,from).id===to)){view.partner=to;view.panel='pair';view.viaCountry=false;}
 }
 const byCountry=id=>relations.filter(r=>r.a===id||r.b===id);
 const other=(r,id)=>countries[r.a===id?r.b:r.a];
@@ -158,14 +159,17 @@ function zoomAround(delta){
 export function handleAtlas(name,el,state){
   if(!name.startsWith('atlas-'))return false;
   const value=el.dataset.value??el.value;
-  if(name==='atlas-country'&&Object.hasOwn(countries,value)){
+  if(name==='atlas-country'&&canOpenAtlasCountry(value)){
     const previous=view.country,fromSearch=view.panel==='search';
     view.country=value;view.partner=null;view.more=false;view.section='profile';view.panel='country';view.kind='all';view.stance='all';
     if(view.region!=='world'&&countries[value].continent!==view.region){view.region=countries[value].continent;view.zoom=1;view.center=null;}
     if((fromSearch||previous!==value&&view.zoom>1)&&!el.closest?.('.atlas-map-svg'))view.center=point(countries[value]);
   }else if(name==='atlas-region'&&(value==='world'||Object.hasOwn(continents,value))){
     view.region=value;view.partner=null;view.panel=null;view.zoom=1;view.center=null;view.more=false;
-    if(value!=='world'&&countries[view.country].continent!==value)view.country=allCountries.find(c=>c.continent===value).id;
+    if(value!=='world'&&countries[view.country].continent!==value){
+      const country=allCountries.find(c=>c.continent===value&&canOpenAtlasCountry(c.id));
+      if(country)view.country=country.id;
+    }
   }else if(name==='atlas-layer'&&(value==='all'||Object.hasOwn(relationStances,value))){
     view.stance=value;view.partner=null;view.panel=null;
   }else if(name==='atlas-kind'&&(value==='all'||Object.hasOwn(relationKinds,value))){
@@ -176,10 +180,10 @@ export function handleAtlas(name,el,state){
   else if(name==='atlas-back'){view.panel='country';view.section='relations';view.partner=null;}
   else if(name==='atlas-edge'){
     const [a,b]=String(value).split('~');
-    if(!relations.some(r=>r.a===a&&r.b===b))return false;
+    if(!canOpenAtlasCountry(a)||!canOpenAtlasCountry(b)||!relations.some(r=>r.a===a&&r.b===b))return false;
     if(view.country===b){view.country=b;view.partner=a;}else{view.country=a;view.partner=b;}
     view.viaCountry=false;view.panel='pair';
-  }else if(name==='atlas-relation'&&byCountry(view.country).some(r=>other(r,view.country).id===value)){
+  }else if(name==='atlas-relation'&&canOpenAtlasCountry(value)&&byCountry(view.country).some(r=>other(r,view.country).id===value)){
     view.partner=value;view.viaCountry=true;view.panel='pair';
   }else if(name==='atlas-more')view.more=!view.more;
   else if(name==='atlas-zoom')zoomAround(Number(value));

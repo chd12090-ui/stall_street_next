@@ -1,5 +1,5 @@
 import React, {memo,useLayoutEffect,useReducer,useRef} from 'react';
-import {atlasView,allCountries,regionEntries,mapBox,mapSize,mapNorth,mapSouth,politicalTick,
+import {atlasView,allCountries,canOpenAtlasCountry,regionEntries,mapBox,mapSize,mapNorth,mapSouth,politicalTick,
   labelPositions,point,routeCurve,stance,dialogue,other,byCountry,nearestPin} from '../game/atlas.mjs';
 import {countries,relationStances} from '../game/atlas-data.mjs';
 import {territoryPaths} from '../game/atlas-map.mjs';
@@ -11,9 +11,14 @@ function RepeatWorld({children}){
   return [-360,0,360].map(offset=><g key={offset} transform={`translate(${offset} 0)`}>{children}</g>);
 }
 
+function mapAction(action,value,enabled){
+  return {'data-act':enabled?action:undefined,'data-value':value,'aria-disabled':enabled?undefined:true};
+}
+
 const MapLand=memo(function MapLand({country,partner}){
   return <RepeatWorld>{allCountries.map(c=><path key={c.id} className={'atlas-shape '+(c.id===country?'current':c.id===partner?'peer':'')}
-    data-region={c.continent} data-act="atlas-country" data-value={c.id} d={territoryPaths[c.id]}><title>{c.name}</title></path>)}</RepeatWorld>;
+    data-region={c.continent} {...mapAction('atlas-country',c.id,canOpenAtlasCountry(c.id))}
+    d={territoryPaths[c.id]}><title>{c.name}</title></path>)}</RepeatWorld>;
 });
 
 const MapRelations=memo(function MapRelations({country,partner,layer,tick}){
@@ -22,7 +27,9 @@ const MapRelations=memo(function MapRelations({country,partner,layer,tick}){
     const from=countries[relation.a],to=countries[relation.b],path=routeCurve(from,to);
     const tone=stance(relation,tick),kind=relationStances[tone],agenda=dialogue(relation,tick);
     const code=from.id+'~'+to.id;
-    return <g key={code} className="atlas-arc" data-stance={tone} data-cooperation={agenda?'expanded':undefined} data-act="atlas-edge" data-value={code}>
+    const enabled=canOpenAtlasCountry(from.id)&&canOpenAtlasCountry(to.id);
+    return <g key={code} className="atlas-arc" data-stance={tone} data-cooperation={agenda?'expanded':undefined}
+      {...mapAction('atlas-edge',code,enabled)}>
       <title>{from.name+' · '+to.name+' · '+kind.name+(agenda?' · '+agenda[0]:'')}</title>
       <path className="arc-under" d={path}/><path className="arc-line" d={path} stroke={kind.color}/><path className="arc-target" d={path}/>
     </g>;
@@ -33,7 +40,8 @@ const MapPins=memo(function MapPins({country,partner,scale}){
   return <RepeatWorld>{allCountries.map(c=>{
     const active=c.id===country,peer=c.id===partner,r=scale*2.7*(active?1.5:peer?1.25:1),[x,y]=point(c);
     const hit=Math.max(r*1.65,Math.min(scale*17,nearestPin[c.id]*.46));
-    return <g key={c.id} className="atlas-country-pin" data-act="atlas-country" data-value={c.id} transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`}>
+    return <g key={c.id} className="atlas-country-pin" {...mapAction('atlas-country',c.id,canOpenAtlasCountry(c.id))}
+      transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`}>
       <title>{c.name}</title>{active&&<circle className="atlas-halo" r={r*2.9}/>}
       <circle className={'atlas-dot '+(active?'current':peer?'peer':'')} r={r}/><circle className="atlas-hit" r={hit}/>
     </g>;
@@ -56,7 +64,7 @@ function WorldMap({state}){
       <MapPins country={country} partner={partner} scale={box[2]/mapSize.width}/>
       <g className="atlas-map-overlays">{labels.map(({country:c,x,y,width,height,scaleX,scaleY})=>
         <svg key={c.id} className={'atlas-geo-label '+(c.id===country?'current':'')} x={x} y={y} width={width*scaleX} height={height*scaleY}
-          viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" data-act="atlas-country" data-value={c.id}>
+          viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" {...mapAction('atlas-country',c.id,canOpenAtlasCountry(c.id))}>
           <rect x=".5" y=".5" width={width-1} height={height-1} rx="1"/><image href={flagPath(c.id)} x={4} y={6} width={15} height={10}/>
           <text x={22} y={16}>{c.name}</text></svg>)}</g>
     </svg>

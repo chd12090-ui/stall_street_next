@@ -7,6 +7,7 @@ import {industryLabels} from '../game/industries.mjs';
 import {firstGameDay} from '../game/clock-calendar.mjs';
 import {desks} from '../game/press-desks.mjs';
 import {countries} from '../game/atlas-data.mjs';
+import {canOpenAtlasCountry} from '../game/atlas.mjs';
 import {Flag,TopicBadge,StorefrontArt} from './news-marks.jsx';
 export {TopicBadge};
 import {localRates} from '../game/market.mjs';
@@ -81,11 +82,6 @@ function ArticleDate({story,state:initial}){
   const state=useViewUpdate(initial,newspaperUpdates);
   return <time>{news.publicationLabel(story,news.publicationMinute(state),firstGameDay(state))}</time>;
 }
-function ReadingOptions({article,impactOpen,toggleImpact}){
-  return <div className="nr-reading-toggles" role="group" aria-label="기사 읽기 설정">
-    {news.bilingual(article)?<button type="button" className="ui-control ui-compact" data-act="news-translation" aria-pressed={news.isTranslated(article)}>한국어 번역</button>:<button type="button" className="ui-control ui-compact" disabled>한국어 원문</button>}
-    <button type="button" className="ui-control ui-compact" aria-expanded={impactOpen} aria-controls="article-analysis" onClick={toggleImpact}>기사 분석</button></div>;
-}
 function RelatedStocks({state,title,codes}){
   const format=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2,minimumFractionDigits:2,signDisplay:'exceptZero'});
   return codes.length?<section className="nr-related"><h2>{title}</h2><div className="nr-quotes">{codes.map(c=>{
@@ -95,7 +91,7 @@ function RelatedStocks({state,title,codes}){
   })}</div></section>:null;
 }
 function ReadingCopy({article}){
-  return <div className="nr-copy" lang={news.language(article)}>
+  return <div className="nr-copy" lang="ko">
     {news.articleBody(article).map((text,i)=><p className="nr-body" key={i}>{text}</p>)}
   </div>;
 }
@@ -107,8 +103,11 @@ function RelatedMarkets({state,article,children}){
     <h2>관련 업종</h2><ul className="nr-chips nr-industries">{industries.map(id=>
       <li className="nr-industry" key={id} data-industry-id={id}>{industryLabels[id]}</li>)}</ul>
     </section>}
-    {ids.length>0&&<section className="nr-related"><h2>관련 국가·연합</h2><div className="nr-chips">{ids.map(id=>
-      <button className="ui-control ui-compact" key={id} data-act="open-atlas" data-value={id}><Flag nation={id}/>{countries[id].name}</button>)}</div></section>}
+    {ids.length>0&&<section className="nr-related"><h2>관련 국가·연합</h2><div className="nr-chips">{ids.map(id=>{
+      const enabled=canOpenAtlasCountry(id);
+      return <button className="ui-control ui-compact" key={id} disabled={!enabled}
+        data-act={enabled?'open-atlas':undefined} data-value={id}><Flag nation={id}/>{countries[id].name}</button>;
+    })}</div></section>}
     <RelatedStocks state={state} title="관련 종목" codes={direct}/><RelatedStocks state={state} title="간접 영향 종목" codes={indirect}/>
     {dollarRate!==null&&<section className="nr-related"><h2>관련 환율 <small>현재 원화 기준</small></h2><div className="nr-chips">
       <button className="ui-control ui-compact" data-act="fx">{'1달러 · '+dollarRate.toLocaleString('ko-KR',{maximumFractionDigits:2})+'원'}</button>
@@ -131,7 +130,8 @@ function Article({state,article:a,view}){
     setImpactOpen(!impactOpen);
   }
   return <div className="page nr-article" data-article-id={a.id}><header className="nr-reader-bar view-heading"><button className="detail-back" type="button" data-act="article-back" aria-label="뒤로가기"><i className="ico i-down" aria-hidden="true"/></button>
-    <ReadingOptions article={a} impactOpen={impactOpen} toggleImpact={toggleImpact}/></header><article className={'nr-paper nr-'+d.layout} lang="ko">
+    <button type="button" className="nr-analysis-toggle ui-control ui-compact" aria-expanded={impactOpen}
+      aria-controls="article-analysis" onClick={toggleImpact}>기사 분석</button></header><article className={'nr-paper nr-'+d.layout} lang="ko">
     <header><div className="nr-paper-top"><ArticleDate story={a} state={state}/><TopicBadge story={a}/></div>
       <h1>{news.headline(a)}</h1></header>
     <ReadingCopy article={a}/></article>

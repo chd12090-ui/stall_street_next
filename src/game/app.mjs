@@ -10,7 +10,7 @@ import * as broker from './broker.mjs';
 import {calendarDay} from './exchange-calendar.mjs';
 import * as news from './newsroom.mjs';
 import {newsCategory} from './news-category.mjs';
-import {handleAtlas,openAtlasRoute,atlasRouteSuffix} from './atlas.mjs';
+import {canOpenAtlasCountry,handleAtlas,openAtlasRoute,atlasRouteSuffix} from './atlas.mjs';
 import {creditAction,creditInput,setBankDesk,bankLoanContract} from './credit-view.mjs';
 import {loanDeskInput,loanDeskPreset,refreshLoanDesk,clearLoanDeskDraft,deskLoanDraftAmount,loanDeskNext,loanDeskStage,deskLoanContract,setLoanDeskToss,loanDiceTiming} from './loan-desk-view.mjs';
 import {deskLoanBalance,deskLoanRequestError,deskRerollAdSeconds,rollDeskRate} from './loan-desk.mjs';
@@ -958,7 +958,7 @@ function publishClock(tick){
   const kioskUpdated=tab==='news'&&!articleId&&(changed||chartRenderPending||tick.minuteChanged)&&news.refreshKiosk(screen,state);
   if(tab==='news'&&articleId&&(changed||tick.minuteChanged))newspaperUpdates.publish(state);
   if((changed||chartRenderPending)&&!kioskUpdated){
-    const focusedControl=screen.contains(document.activeElement)&&document.activeElement.matches('input,select,textarea,[data-pov-investment],.nr-reading-toggles button');
+    const focusedControl=screen.contains(document.activeElement)&&document.activeElement.matches('input,select,textarea,[data-pov-investment],.nr-analysis-toggle');
     if(terminal.interacting())chartRenderPending=true;
     else if(tab!=='loan-desk'&&(tab==='home'||!focusedControl)){
       render();
@@ -1623,7 +1623,7 @@ function act(name, el) {
   }
   if(creditWrites.has(name)){void changeCredit(name,el);return;}
   if(creditAction(name,el,state,creditContext()))return;
-  if(broker.handleBroker(name,el)||news.newsAction(name,el,state)||handleAtlas(name,el,state)){
+  if(broker.handleBroker(name,el)||news.newsAction(name,el)||handleAtlas(name,el,state)){
     if(tab==='international'&&name.startsWith('atlas-'))syncAtlasRoute(name);
     render();if(modal)updateModal();return;
   }
@@ -1728,7 +1728,7 @@ function act(name, el) {
       if(articleId&&history.state?.openedArticle===articleId)history.back();
       else route('news/paper');
       break;
-    case 'open-atlas':go('news/world/'+v);break;
+    case 'open-atlas':if(canOpenAtlasCountry(v))go('news/world/'+v);break;
     case 'favorite':discover.toggleWatch(v);render();if(modal)updateModal();break;
     case 'fx':case 'order-fx':{
       if(v&&!isExchangeCurrency(v))break;

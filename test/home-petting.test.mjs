@@ -22,7 +22,7 @@ test('anger sits between weeping and exhaustion in automatic and manual previews
   assert.match(choices,/data-value="4"[^>]*><span>4번<\/span><b>울컥<\/b>.*?data-value="6"[^>]*><span>5번<\/span><b>분노<\/b>.*?data-value="5"[^>]*><span>6번<\/span><b>방전<\/b>/);
 });
 
-test('every home pose has an accessible pet target and independent cat, fixture and hand layers',()=>{
+test('every home pose has an accessible pet target and places the larger hand in the moving cat layer',()=>{
   for(const pose of characterPoses){
     const home=renderView(HomeCharacter,{pose});
     assert.ok(home.includes('aria-label="고양이 쓰다듬기"'));
@@ -34,7 +34,8 @@ test('every home pose has an accessible pet target and independent cat, fixture 
     assert.ok(home.includes('pose-'+pose.id+'.svg#fixture'));
     assert.ok(home.includes('pose-'+pose.id+'.svg#cat'));
     assert.equal(home.includes('.svg#wipe'),pose.id==='4',pose.label+' tissue layer');
-    assert.ok(home.includes('petting-hand.svg#contact')&&home.includes('petting-hand.svg#open'));
+    assert.match(home,/class="pov-pet-body"[^>]*>.*?class="pov-pet-hand"><use[^>]+petting-hand\.svg#open" width="72" height="47"/);
+    assert.match(home,/petting-hand\.svg#contact" width="72" height="47"/);
     assert.doesNotMatch(renderView(CharacterPreviewDialog,{state:initial(),characterPreview:pose.id}),/pet-cat|petting-hand/);
   }
 });
@@ -90,11 +91,11 @@ test('a tap can restart a single stroke before the prior animation finishes',asy
 test('rapid taps reuse visible animation tracks and refresh them when reduced motion changes',()=>{
   const classes=new Set(),hand={animationName:'pet-hand-pass',currentTime:0},fingers={animationName:'pet-fingers',currentTime:0};
   const body={animationName:'pet-body-squeeze',currentTime:0},idle={animationName:'character-rest',currentTime:91};
-  let tracks=[hand,fingers,body,idle],scans=0;
+  let tracks=[hand,fingers,body,idle],scans=0,reflows=0;
   const sprite={
     classList:{add:c=>classes.add(c),remove:c=>classes.delete(c)},
     getAnimations(options){assert.deepEqual(options,{subtree:true});scans++;return tracks;},
-    get offsetWidth(){assert.fail('replays should not force layout when CSS animation tracks are available');},
+    get offsetWidth(){reflows++;return 0;},
   };
   const button={closest:()=>sprite};
   assert.equal(petCharacter(button,0),true);
@@ -113,10 +114,10 @@ test('rapid taps reuse visible animation tracks and refresh them when reduced mo
   assert.equal(petCharacter(button,54),true);
   assert.equal(replayed,true);
   assert.equal(scans,1);
-  const still={animationName:'pet-hand-still',currentTime:0};
-  hand.playState='idle';tracks=[still];
+  assert.equal(reflows,0,'replays should reuse the running tracks');
+  hand.playState='idle';tracks=[];
   assert.equal(petCharacter(button,72),true);
-  assert.ok(still.currentTime>0);
+  assert.equal(reflows,1);
   assert.equal(scans,2);
   assert.equal(classes.has('petting'),true);
 });

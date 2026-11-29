@@ -1,4 +1,4 @@
-import {atlasView,allCountries,searchAliases,atlasSections,politicalTick,other,byCountry,stance,dialogue,
+import {atlasView,allCountries,canOpenAtlasCountry,searchAliases,atlasSections,politicalTick,other,byCountry,stance,dialogue,
   dayBadge,eventDay,electedPresident,latestUpdate,relatedSecurities} from '../game/atlas.mjs';
 import {continents,countries,relationStances,relationKinds} from '../game/atlas-data.mjs';
 import {countryAnimals} from '../game/country-animals.mjs';
@@ -91,11 +91,14 @@ function Relations({state,country,news}) {
     {rows.length?rows.map(r=>{
       const peer=other(r,country.id),tone=relationStances[stance(r,tick)],agenda=dialogue(r,tick);
       const selected=peer.id===atlasView.partner;
-      return <button key={peer.id} className={'atlas-pair '+(selected?'selected':'')} data-act="atlas-relation" data-value={peer.id} aria-expanded={selected}>
+      const enabled=canOpenAtlasCountry(peer.id);
+      return <button key={peer.id} className={'atlas-pair '+(selected?'selected':'')} disabled={!enabled}
+        data-act={enabled?'atlas-relation':undefined} data-value={peer.id} aria-expanded={enabled?selected:undefined}>
         <span className="atlas-edge-type" style={{'--edge':tone.color}}>{tone.name}</span>
         <span><b><Flag nation={peer.id}/>{peer.name}</b><small>{r.title}</small>
           {agenda&&<small className="atlas-cooperation-label">{agenda[0]}</small>}</span>
-        {latestUpdate(r,news)&&<i className="atlas-fresh" title="공개된 관계 뉴스"/>}<span className="atlas-disclose" aria-hidden="true"/>
+        {latestUpdate(r,news)&&<i className="atlas-fresh" title="공개된 관계 뉴스"/>}
+        {enabled&&<span className="atlas-disclose" aria-hidden="true"/>}
       </button>;
     }):<p className="atlas-empty">공개된 이 유형의 협정이나 분쟁이 없어.</p>}
   </section>;
@@ -146,12 +149,14 @@ function CountryContent({state,country,news}) {
 function Search() {
   return <>
     <label className="atlas-query-line"><span>국가명·대륙·통화</span>
-      <input type="search" autoComplete="off" className="atlas-query" placeholder="한국, 유럽연합, USD…"/></label>
+      <input type="search" autoComplete="off" className="atlas-query" placeholder="한국, 미국, USD…"/></label>
     <p className="atlas-find-counter" aria-live="polite" data-search-count="">{allCountries.length}개 국가·연합</p>
     <div className="atlas-find-list">{allCountries.map(c=>{
       const region=continents[c.continent].name;
       const keywords=[c.name,c.en,c.currency,c.currencyName,region,...(searchAliases[c.id]??[])];
-      return <button key={c.id} className="atlas-find-result" data-act="atlas-country" data-value={c.id} data-search={keywords.join(' ')}>
+      const enabled=canOpenAtlasCountry(c.id);
+      return <button key={c.id} className="atlas-find-result" disabled={!enabled}
+        data-act={enabled?'atlas-country':undefined} data-value={c.id} data-search={keywords.join(' ')}>
         <span><Flag nation={c.id}/><b>{c.name}</b> <span lang="en">{c.en}</span></span><small>{region}</small></button>;
     })}<p data-search-empty="" hidden>일치하는 국가가 없어.</p></div>
   </>;

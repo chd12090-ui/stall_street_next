@@ -9,7 +9,7 @@ import {workshopWages} from '../game/workshop-wages.mjs';
 import {dailySalary} from '../game/salary-negotiation.mjs';
 import {activityValue} from '../game/investment-activity.mjs';
 import {deskLoanBalance} from '../game/loan-desk.mjs';
-import {wageLabel} from '../game/living.mjs';
+import {recordedWageDeposits} from '../game/living.mjs';
 import {fmtMoney,stocks} from '../game/world.mjs';
 import {Icon,LabDialog} from './controls.jsx';
 import {Select} from './exchange-controls.jsx';
@@ -208,15 +208,10 @@ function ClosedReport({row,amounts}) {
   const {bill,paid,purchase,live,refund,intimidation,spy,ritual,glasses,dividends,rehabilitation,
     repayment,bankInterest,deskInterest,exchangeCost,sales}=amounts;
   const bondInterest=(row.dividends??[]).reduce((sum,r)=>sum+(stocks[r.i]?.bond?r.amountKRW:0),0);
-  const bank=row.credit,desk=row.loanDesk,conversions=bill?.conversions??[];
+  const bank=row.credit,desk=row.loanDesk,conversions=bill?.conversions??[],wages=recordedWageDeposits(bill);
   return <><ReportSection title="입금">
-      {Number.isFinite(bill?.fixedPay)?<>
-        <Line label="고정급 입금">{won(bill.fixedPay)}</Line>
-        <Line label="성과급 입금">{won(bill.workshopPay)}</Line>
-      </>:<>
-        <Line label={wageLabel(bill)+' 입금'}>{Number.isFinite(bill?.income)?won(bill.income):'기록 없음'}</Line>
-        {Number.isFinite(bill?.bonus)&&<Line label="그중 성과급">{won(bill.bonus)}</Line>}
-      </>}
+      {wages.length?wages.map(({type,title,amount})=><Line key={type} label={title}>{won(amount)}</Line>):
+        <Line label="급여 입금">기록 없음</Line>}
       {dividends>bondInterest&&<Line label="받은 배당금 (원화로)">{won(dividends-bondInterest)}</Line>}
       {bondInterest>0&&<Line label="받은 채권 이자 (원화로)">{won(bondInterest)}</Line>}
       {refund>0&&<Line label="식비 환급">{won(refund)}</Line>}

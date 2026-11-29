@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { mountRhythmGame } from '../../game/rhythm/controller.js';
 import { BEAT_CHARTS, SEAT_CHART } from '../../game/rhythm/score.js';
-import { PetTarget } from '../petting.jsx';
+import { petDuration } from '../../game/player-character.mjs';
+import { PetHand, PetTarget } from '../petting.jsx';
 
 function Icon({ name }) {
   return <i className={`ico ${name}-ico`} aria-hidden="true" />;
@@ -119,6 +120,7 @@ function WorkshopField({ options, scope, sound, negotiationDue }) {
           <GameMenu negotiationDue={negotiationDue}/>
         </header>
         <GameField />
+        <slot name="pet-hands" />
         <PetTarget id="pet-beam" className="workshop-pet-target" label="프레스 위 고양이 쓰다듬기" onPet={()=>controller.current?.pet('beam')}/>
         <PetTarget id="pet-worker" className="workshop-pet-target" label="작업대 고양이 쓰다듬기" onPet={()=>controller.current?.pet('worker')}/>
         <p id="combo" className="combo-count" hidden />
@@ -169,9 +171,14 @@ export default function RhythmWorkshop({
     setShadow(host.current.shadowRoot || host.current.attachShadow({mode: 'open'}));
   }, []);
   return <>
-    <link rel="stylesheet" href="/rhythm/fonts.css"/>
     <div ref={host} className="rhythm-workshop" role="region" aria-label="리듬 조립공장"
-      style={{display:'block',height:'100%',width:'100%'}} />
+      style={{display:'block',height:'100%',width:'100%'}}>
+      {/* The slot keeps the hands in the scene while using the same animation styles as home. */}
+      {['beam','worker'].map(cat=><div key={cat} slot="pet-hands" className="workshop-pet-hand"
+        data-workshop-cat={cat} data-pet-stage="" style={{'--pet-duration':petDuration+'ms'}}>
+        <PetHand/>
+      </div>)}
+    </div>
     {shadow && createPortal(<>
       <link rel="stylesheet" href="/rhythm/workshop.css" onLoad={()=>setStylesReady(true)} onError={onReturn}/>
       {stylesReady&&<WorkshopField options={latest} scope={scope} sound={sound} negotiationDue={negotiationDue}/>}

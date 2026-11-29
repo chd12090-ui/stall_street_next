@@ -1,8 +1,8 @@
 :host{
-  --pine:#20372d;--ink:#243b30;--muted:#536951;--paper:#f7f6eb;--sage:#e7ecda;--cream:#fff5dc;
+  --pine:#20372d;--ink:#243b30;--muted:#536951;--sage:#e7ecda;
   --scene-accent:#edf2e2;--scene-accent-ink:#233d2e;
   --control-edge:var(--control-border);--control-divider:#c3ccb5;--control-focus:#1e74ad;
-  --orange:#f5ad68;--pixel:WorkshopPixel,WorkshopSans,sans-serif;--body:WorkshopSans,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --orange:#f5ad68;--body:var(--ui);
   --label-size:14px;
   color-scheme:light;-webkit-text-size-adjust:100%
 }

@@ -86,7 +86,7 @@ test('instrument information uses metric tiles and period switches, and the char
   assert.equal(inverse?.impact,'positive');
   const today={...state,openingDay:7,clockMode:'kst',day:9,cursor:82,wallMinute:410};
   const todayChart=renderView(MarketPage,{state:today,assetId:index});
-  assert.match(todayChart,/data-value="dispatch-2555-0">(?:(?!<\/button>).)*<small>Day 3\(30분 전\)<\/small>/);
+  assert.match(todayChart,/data-value="dispatch-2555-0">(?:(?!<\/button>).)*<small>30분 전<\/small>/);
   assert.match(todayChart,/data-value="f3-payrolls-0">(?:(?!<\/button>).)*<small>Day -2<\/small>/);
 
   for(const code of ['USL2','USI2','AMIDX']){

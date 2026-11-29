@@ -2,7 +2,6 @@ import {roomStorageKey} from './room-session.mjs';
 import {bindBotThreads} from './friend-threads.mjs';
 import {bindWatchlist,watch} from './discovery.mjs';
 import {bindChartDrawings,chartDrawings,convertOldCoinDrawings} from './terminal.mjs';
-import {bindArticleTranslations,articleTranslationChoices} from './newsroom.mjs';
 import {bindBankChoice,bankOfferChoice} from './credit-view.mjs';
 
 const base='stall-street:personal-records:1';
@@ -16,17 +15,10 @@ function read(key){
 function removeLegacyRecords(){
   localStorage.removeItem('stall-street:watchlist:1');
   localStorage.removeItem('stall-street:credit-offer-choice:1');
-  const chartKey='stall-street:chart-settings:1',readerKey='stall-street:newsroom:1';
-  const chart=read(chartKey),reader=read(readerKey);
+  const chartKey='stall-street:chart-settings:1',chart=read(chartKey);
   if(chart&&Object.hasOwn(chart,'drawings')){
     delete chart.drawings;
     localStorage.setItem(chartKey,JSON.stringify(chart));
-  }
-  if(reader&&(Object.hasOwn(reader,'translated')||Object.hasOwn(reader,'translationExceptions'))){
-    reader.translateByDefault??=!Array.isArray(reader.translated);
-    delete reader.translated;
-    delete reader.translationExceptions;
-    localStorage.setItem(readerKey,JSON.stringify(reader));
   }
 }
 
@@ -47,7 +39,7 @@ export function bindPersonalRecords(state){
         migrate=true;
       }
     }catch{}
-    records=migrate?{run,nyangUnits:true,watch:[...watch],drawings:chartDrawings(),translations:articleTranslationChoices(),bankChoice:bankOfferChoice()}:{run,nyangUnits:true};
+    records=migrate?{run,nyangUnits:true,watch:[...watch],drawings:chartDrawings(),bankChoice:bankOfferChoice()}:{run,nyangUnits:true};
     try{
       localStorage.setItem(key,JSON.stringify(records));
       if(migrate)removeLegacyRecords();
@@ -67,7 +59,6 @@ export function bindPersonalRecords(state){
   };
   bindWatchlist(records,saveField('watch'));
   bindChartDrawings(records,saveField('drawings'));
-  bindArticleTranslations(records,saveField('translations'));
   bindBankChoice(records,saveField('bankChoice'));
   bindBotThreads(state);
 }
