@@ -42,10 +42,11 @@ import {pendingShifts} from './rhythm/pending-shifts.js';
 import {buyGlasses,forecastWithGlasses,hasGlasses} from './ai-glasses.mjs';
 import {reserveRitual,localRitualResult,finishRitual,cancelRitual,ritualUsedToday} from './ritual.mjs';
 import {readRoomRituals,mergeRoomRituals,sendRoomRitual,sharedRituals} from './ritual-room.mjs';
-import {getRoomSession,migrateLegacyGame,resetRoomProgress,setRoomProgressId,getConfirmedRoomProgressId,repairRoomRitual,roomFetch,gameSaveBase} from './room-session.mjs';
+import {getRoomSession,migrateLegacyGame,resetRoomProgress,setRoomProgressId,getConfirmedRoomProgressId,repairRoomRitual,roomFetch,gameSaveBase,saveRoomProfile} from './room-session.mjs';
 import {acknowledgeProgressReset,adoptRoomProgress,legacyRitualOrphan,repairGuestRitual,restartProgress,sharedRitualRepairDue} from './game-progress.mjs';
 import {bindPersonalRecords} from './personal-records.mjs';
 import {homeClockUpdates,newspaperUpdates} from './exchange-events.mjs';
+import {trackGameAlerts} from './game-alerts.mjs';
 
 
 
@@ -62,6 +63,7 @@ if(openingState.resetId!==savedGame?.resetId){intimidationView=null;openingRitua
 mergeRoomRituals(openingState,openingRituals);
 if(intimidationView)queueIntimidations(openingState,intimidationView.incoming);
 let state=startLive(openingState,connectedSince,connectedSince);
+const readGameAlerts=trackGameAlerts(state);
 bindElectionCalendar(state);
 setRoomProgressId(state.roomProgressId??'');
 bindPersonalRecords(state);
@@ -133,13 +135,24 @@ function save(value=state,{syncPortfolio=true}={}) {
 function beep(cue, detail) {
   if (state.sound) playGameSound(cue, detail);
 }
+function presentGameAlerts(){
+  if(!document.hidden&&frame.hasAttribute('data-workshop-playing'))return;
+  const alert=readGameAlerts(state,getRoomSession(),!document.hidden);
+  if(!alert)return;
+  if(alert.filled)beep('fill');
+  feedback(alert.message);
+}
 function setWorkshopPlaying(playing){
   const locked=workshopOpen&&playing;
+  const finished=!locked&&frame.hasAttribute('data-workshop-playing');
   frame.toggleAttribute('data-workshop-playing',locked);
   for(const button of tabbar.querySelectorAll('.tab'))button.disabled=locked;
+  if(finished)queueMicrotask(presentGameAlerts);
 }
 function renderNavigation() {
   const navSection=['credit','loan-desk'].includes(tab)?'assets':['international','ritual'].includes(tab)?'news':tab==='election'?'home':tab;
+  const avatar=String(getRoomSession()?.avatar??0);
+  if(frame.dataset.playerAvatar!==avatar)frame.dataset.playerAvatar=avatar;
   if(frame.dataset.section!==tab)frame.dataset.section=tab;
   frame.toggleAttribute('data-workshop',workshopOpen);
   const navKey=navSection+'/'+lastFeed;
@@ -193,9 +206,29 @@ function showChatUpdate(update){
   if(!paintChat(screen,chatInvite,{...update,reset:update.roomChanged}))render();
 }
 async function chatPulse(){
-  if(document.hidden||tab!=='league')return;
-  if(!leagueView||testFriend(leagueView))refreshPresence();
-  if(viewingChat())showChatUpdate(await refreshChat());
+  if(document.hidden)return;
+  if(tab==='league'&&(!leagueView||testFriend(leagueView)))refreshPresence();
+  const room=getRoomSession();
+  const chatAlerts=room?.mode==='multiplayer'&&room.chatAlerts!==false;
+  if(!viewingChat()&&!chatAlerts)return;
+  const update=await refreshChat();
+  showChatUpdate(update);
+  if(chatAlerts&&update.incoming&&getRoomSession()?.chatAlerts!==false&&!document.hidden&&
+    !(tab==='league'&&leagueView==='chat')&&!frame.hasAttribute('data-workshop-playing')){
+    feedback((update.incoming.senderName||'친구')+'님이 친구방에 메시지를 보냈어.');
+  }
+}
+
+async function saveFriendSettings(profile){
+  const active=modal;
+  await saveRoomProfile(profile);
+  if(modal===active){
+    beep('menu');
+    dismiss();
+    feedback('설정을 저장했어.');
+  }
+  render();
+  void chatPulse();
 }
 async function chatAction(action,value){
   const update=await changeChat(action,value);
@@ -372,7 +405,10 @@ function route(path,write=false){
   if(investmentSection)screen.querySelector('[data-status-investment]')?.scrollIntoView({block:'start'});
   if(bankEntry)openModal(bankEntry==='rehabilitation'?bankEntry:'bank-'+bankEntry);
   if(rankEntry||returningFromRank)screen.querySelector('[data-act="friend-rank"]')?.focus({preventScroll:true});
-  if(rankEntry)openModal('friend-rank');
+  if(rankEntry){
+    openModal('friend-rank');
+    if(history.state?.rankProfileKey)showRankProfile(history.state.rankProfileKey);
+  }
   if(tab==='election')void electionPulse();
   if(tab==='ritual'||pendingArticle?.startsWith('ritual-'))void ritualPulse();
   if(viewingChat())void chatPulse();
@@ -401,16 +437,31 @@ function openLoanPaper(title,lender,body,theme){
 function openRepaymentPaper(row,remaining,theme){
   openLoanPaper(remaining?'상환 확인서':'완납 확인서',row.bank,loanRepaymentBody(state,row,remaining),theme);
 }
+function showRankProfile(key,trigger){
+  if(modal?.type!=='friend-rank'||(modal.profileKey??null)===key)return;
+  if(key&&!findFriendProfile(state,key))return;
+  const previous=modal.profileKey;
+  // The profile is a second layer on the same ranking page. Back closes just this layer.
+  if(trigger){
+    try{history.pushState({...history.state,rankProfileKey:key},'');}catch{}
+  }
+  if(key)modal.profileTrigger=trigger??overlay.querySelector('[data-act="friend-profile"][data-value="'+key+'"]');
+  modal.profileKey=key;
+  updateModal();
+  if(key){
+    overlay.querySelector('.rank-profile-overlay [data-act="dismiss"]')?.focus({preventScroll:true});
+  }else{
+    const target=modal.profileTrigger?.isConnected?modal.profileTrigger:overlay.querySelector('[data-act="friend-profile"][data-value="'+previous+'"]');
+    (target??overlay.querySelector('.friend-ranking [data-act="dismiss"]'))?.focus({preventScroll:true});
+    delete modal.profileTrigger;
+  }
+}
 function openModal(type, data={}) {
   const bankContract=type==='bank-loan'?bankLoanContract(state):null;
   if(bankContract)return openLoanPaper('대출 계약서',bankContract.lender,loanContractBody(bankContract),'bank-loan-popup');
   if(type==='bank-repay'&&!state.credit?.loan){
     const payment=state.credit?.ledger.at(-1);
     if(payment&&payment.type!=='borrow')return openRepaymentPaper(payment,0,'bank-loan-popup');
-  }
-  if(modal?.type==='friend-rank'&&['friend','day-summary'].includes(type)){
-    const sheet=overlay.querySelector('.friend-ranking');
-    data={...data,rankScroll:sheet.scrollTop,rankPage:Number(sheet.dataset.witnessPage)||0};
   }
   if (!modal) returnFocus=document.activeElement;
   if (modal?.type==='fortune') stopFortuneAudio();
@@ -420,7 +471,7 @@ function openModal(type, data={}) {
   overlay.dataset.dialog=type;
   overlay.hidden=false; screen.inert=true; tabbar.inert=true;
   updateModal();
-  if(data.rankScroll!==undefined||['settlement-report','day-summary','market-calendar-day'].includes(type))overlay.querySelector('.sheet').scrollTop=0;
+  if(['settlement-report','day-summary','market-calendar-day'].includes(type))overlay.querySelector('.sheet').scrollTop=0;
   const focusTarget=type==='fortune'?'.fortune-sheet':
     type==='tutorial-replay'?'#guide-step-title':
     type==='reset-save'?'[data-act="reset-cancel"]':
@@ -446,17 +497,16 @@ function dismiss(restore=true) {
   }
   if(modal.type==='fortune') stopFortuneAudio();
   if(restore&&modal.type==='friend-rank'){
-    if(history.state?.openedRank)history.back();
+    if(modal.profileKey){
+      if(history.state?.rankProfileKey)history.back();
+      else showRankProfile(null);
+    }else if(history.state?.openedRank)history.back();
     else route('league');
     return;
   }
   if(restore&&location.hash==='#league/rank'){
-    const {key,rankScroll=0,rankPage=0}=modal;
     if(modal.type==='settlement-report')acknowledgeSettlement(modal);
-    openModal('friend-rank',{rankPage});
-    overlay.querySelector('.sheet').scrollTop=rankScroll;
-    const selector=key?'[data-act="friend-profile"][data-value="'+key+'"]':'[data-act="day-summary"]';
-    overlay.querySelector(selector)?.focus({preventScroll:true});return;
+    openModal('friend-rank');return;
   }
   if(restore&&modal.type==='character-test'){openModal('mental');overlay.querySelector('[data-act="character-test"]')?.focus({preventScroll:true});return;}
   if(restore&&modal.type==='fx'&&modal.returning){openModal('trade',modal.returning);return;}
@@ -486,14 +536,13 @@ function updateModal() {
   const key=focused?.dataset.act, val=focused?.dataset.value;
   const notices=modal.type==='settlement-report'&&modal.day===undefined?intimidationReportNotices(state):[];
   if(modal.type==='settlement-report')modal.noticeIds=notices.map(notice=>notice.id);
-  paintDialog(overlay,{state,modal,session:dialogSession,characterPreview,notices,intimidationView,closeGuide:()=>go('home'),
+  paintDialog(overlay,{state,modal,session:dialogSession,characterPreview,notices,intimidationView,saveFriendSettings,closeGuide:()=>go('home'),
     math:modal.type==='trade'?orderMath():undefined});
   const sheet=overlay.querySelector('.sheet');
   if(sheet.scrollTop!==y)sheet.scrollTop=y;
   if(!focused||focused.isConnected)return;
   if(key) [...overlay.querySelectorAll('[data-act]')].find(el=>el.dataset.act===key && (val===undefined || el.dataset.value===val) && !el.disabled)?.focus({preventScroll:true});
-  if(focused?.id==='spy-target')overlay.querySelector('#spy-target')?.focus({preventScroll:true});
-  else if(focused?.id==='intimidation-target')overlay.querySelector('#intimidation-target')?.focus({preventScroll:true});
+  if(focused?.matches('.dropdown-trigger[id]'))document.getElementById(focused.id)?.focus({preventScroll:true});
   else if(focused?.id==='dialog-title'&&(modal.type==='settlement-report'||modal.type==='loan-paper'))overlay.querySelector('#dialog-title')?.focus({preventScroll:true});
 }
 function clearSpinTimers(){
@@ -782,7 +831,7 @@ function openFunding(draft,needed){
 }
 function showSettlementReport(onlyForNotice=false){
   if(onlyForNotice&&!intimidationReportNotices(state).length){deferredSettlementNotice=false;return;}
-  if(workshopOpen){
+  if(workshopOpen||modal?.type==='friend-rank'){
     if(onlyForNotice)deferredSettlementNotice=true;
     else deferredDayReport=true;
     return;
@@ -930,8 +979,10 @@ function syncAndSave(spend=false,now=Date.now(),checkpoint=false){
   const previousConnection=state.mentalConnectedAt;
   const tick=syncLiveClock(state,now,connectedSince);
   tick.spent=spend?chargeLiveSpending(state,now):0;
-  if(tick.financeChanged||tick.mentalClockChanged||tick.intimidationsChanged||tick.advanced||tick.filled||tick.expired||tick.spent)save();
-  else if(checkpoint&&state.mentalConnectedAt!==previousConnection)save(state,{syncPortfolio:false});
+  const changed=tick.financeChanged||tick.mentalClockChanged||tick.intimidationsChanged||tick.advanced||tick.filled||tick.expired||tick.spent;
+  if(changed&&!save())return tick;
+  if(!changed&&checkpoint&&state.mentalConnectedAt!==previousConnection)save(state,{syncPortfolio:false});
+  queueMicrotask(presentGameAlerts);
   return tick;
 }
 function renderDayChange(){
@@ -955,7 +1006,6 @@ function paintLive(clockOnly=false){
 }
 function publishClock(tick){
   if(tick.rolled){renderDayChange();void electionPulse();beep('morning');return;}
-  if(tick.filled)beep('fill');
   // Home headlines follow market slots. The live paint handles minute and second changes.
   const changed=tick.advanced||tick.filled||tick.expired;
   const summaryChanged=changed||tick.minuteChanged&&tab==='home';
@@ -963,7 +1013,7 @@ function publishClock(tick){
   const kioskUpdated=tab==='news'&&!articleId&&(changed||chartRenderPending||tick.minuteChanged)&&news.refreshKiosk(screen,state);
   if(tab==='news'&&articleId&&(changed||tick.minuteChanged))newspaperUpdates.publish(state);
   if((changed||chartRenderPending)&&!kioskUpdated){
-    const focusedControl=screen.contains(document.activeElement)&&document.activeElement.matches('input,select,textarea,[data-pov-investment],.nr-analysis-toggle');
+    const focusedControl=screen.contains(document.activeElement)&&document.activeElement.matches('input,select,textarea,.dropdown-trigger,[data-pov-investment],.nr-analysis-toggle');
     if(terminal.interacting())chartRenderPending=true;
     else if(tab!=='loan-desk'&&(tab==='home'||!focusedControl)){
       render();
@@ -1428,7 +1478,7 @@ async function submitIntimidation(form){
         beep('money');feedback(bot.name+'에게 협박을 전했어.');
       }
       updateModal();
-      if(botResult)overlay.querySelector('#intimidation-target')?.focus({preventScroll:true});
+      if(botResult)overlay.querySelector('#intimidation-target-trigger')?.focus({preventScroll:true});
     });
   }finally{active.pending=false;}
   if(!bot)void intimidationPulse();
@@ -1643,7 +1693,7 @@ function act(name, el) {
     case 'reset-cancel':if(modal?.type==='reset-save')openModal('settings');break;
     case 'reset-confirm':void resetGame();break;
     case 'election-repair':void repairOldBallot();break;
-    case 'chat-invite':openModal(name);break;
+    case 'chat-invite':case 'friend-settings':openModal(name);break;
     case 'chat-join':if(chatCode(v)){void chatAction('join',v);}break;
     case 'chat-earlier':void chatAction('earlier');break;
     case 'chat-copy':{
@@ -1665,7 +1715,9 @@ function act(name, el) {
     }
     case 'chat-send-share':void sendChatShare();break;
     case 'friend-rank':go('league/rank');break;
-    case 'friend-profile':if(findFriendProfile(state,v))openModal('friend',{key:v});break;
+    case 'friend-profile':
+      showRankProfile(v,el);
+      break;
     case 'friend-reaction':void sendReactionTo(el.dataset.room,v);break;
     case 'sound':void writeToday(()=>{
       state.sound=!state.sound;muteGame(!state.sound);save();beep('soundOn');if(modal?.type==='settings'||modal?.type==='fortune')updateModal();
@@ -1714,7 +1766,7 @@ function act(name, el) {
     case 'shop-glasses-buy':void purchaseGlasses(Number(v));break;
     case 'ai-forecast':void openGlassesForecast(i);break;
     case 'settlement-history':
-      if(modal?.type==='day-summary')openModal('settlement-report',{day:state.history.at(-1)?.day,rankScroll:modal.rankScroll});
+      if(modal?.type==='day-summary')openModal('settlement-report',{day:state.history.at(-1)?.day});
       break;
     case 'spin':void pullFortune();break;
     case 'watch-recovery':startRecovery();break;
@@ -1815,7 +1867,7 @@ function act(name, el) {
   }
 }
 document.addEventListener('click', e => {
-  if(e.target===overlay){dismiss();return;}
+  if(e.target===overlay||e.target.classList?.contains('rank-profile-overlay')){dismiss();return;}
   const button=e.target.closest('button[data-act], svg [data-act]');
   if(button){if(!button.disabled)act(button.dataset.act,button);return;}
   if(e.target.closest('summary, button:not(:disabled):not([type="submit"])')&&
@@ -1825,6 +1877,9 @@ document.addEventListener('click', e => {
   }
 });
 bindFortuneLever(overlay,pullFortune);
+window.addEventListener('popstate',()=>{
+  if(location.hash==='#league/rank'&&modal?.type==='friend-rank')showRankProfile(history.state?.rankProfileKey??null);
+});
 window.addEventListener('hashchange',()=>route(location.hash.slice(1)||'home'));
 document.addEventListener('input',e=>{
   if(e.target.id==='friend-chat-input'){setChatDraft(e.target.value,leagueView);return;}
@@ -1882,10 +1937,10 @@ document.addEventListener('change', e => {
     modal.recipient=testFriend(e.target.value)?e.target.value:'';return;
   }
   if(e.target.id==='chart-detailed'){terminal.setChartDetail(e.target.checked);render();$('#chart-detailed')?.focus({preventScroll:true});return;}
-  if(e.target.id==='chart-intraday'){terminal.adjust('interval',e.target.value);render();$('#chart-intraday')?.focus({preventScroll:true});return;}
+  if(e.target.id==='chart-intraday'){terminal.adjust('interval',e.target.value);render();$('#chart-intraday-trigger')?.focus({preventScroll:true});return;}
   if(news.newsChange(e.target)){news.refreshKiosk(screen,state);return;}
   if(broker.brokerChange(e.target,state)){
-    render();if(e.target.id==='bk-sector')$('#bk-sector')?.focus({preventScroll:true});return;
+    render();if(e.target.id==='bk-sector')$('#bk-sector-trigger')?.focus({preventScroll:true});return;
   }
   if(e.target.id==='atlas-country-select'||e.target.id==='atlas-continent-select'){
     const action=e.target.id==='atlas-country-select'?'atlas-country':'atlas-region';handleAtlas(action,e.target,state);syncAtlasRoute(action);render();return;
@@ -1910,6 +1965,7 @@ window.addEventListener('storage', e => {
   if(previous.resetId!==updated.resetId){applyGameReset(updated);return;}
   const spent=(todayLiveSpending(updated)?.total??0)-(todayLiveSpending(previous)?.total??0);
   state=usesKst(updated)?updated:startLive(updated);muteGame(!state.sound);
+  queueMicrotask(presentGameAlerts);
   if(tab==='ritual'&&(previous.ritualPending?.id!==state.ritualPending?.id||previous.ritualLast?.id!==state.ritualLast?.id))renderScreen();
   if(state.sound!==previous.sound&&(modal?.type==='settings'||modal?.type==='fortune'))updateModal();
   if(modal?.type==='desk-spy'&&!modal.report&&
@@ -1992,6 +2048,7 @@ void pendingShifts(storeKey+':'+openingRun,receipt=>saveWorkshopShift(openingRun
 if(state.history.length||deferredSettlementNotice||state.intimidationInbox?.length)showSettlementReport();
 void electionPulse();
 void intimidationPulse();
+void chatPulse();
 setInterval(rotateHeadline,3000);
 setInterval(()=>{if(!document.hidden)void clockPulse();},1000/gameClockRate);
 setInterval(()=>{if(document.hidden)void clockPulse(true);},10_000);

@@ -31,7 +31,7 @@ function GameMenu({ negotiationDue }) {
         <button id="pause" type="button" aria-haspopup="dialog" aria-label="일시정지" title="일시정지" hidden>
           <Icon name="pause" />
         </button>
-        <div className="menu-panel" id="beat-picker" role="group" aria-label="곡 선택" hidden>
+        <div className="dropdown-panel" id="beat-picker" role="group" aria-label="곡 선택" inert>
           {BEAT_CHARTS.map((chart, index) => (
             <div className="beat-row" key={chart.id}>
               <button
@@ -99,6 +99,7 @@ function WorkshopField({ options, scope, negotiationDue }) {
       getShifts: () => options.current.shifts,
       getWorkDayLabel: time => options.current.getWorkDayLabel(time),
       getAssemblyPay: () => options.current.getAssemblyPay(),
+      getAvatar: () => options.current.avatar,
     });
     controller.current = game;
     return () => {
@@ -155,12 +156,12 @@ function WorkshopField({ options, scope, negotiationDue }) {
 // The arcade's canvas, keyboard controls and dialogs share the home frame;
 // its original artwork styles are isolated from the other game screens.
 export default function RhythmWorkshop({
-  onReady, onReturn, onPayout, onPlayingChange, onNegotiate, getWorkDayLabel, getAssemblyPay, negotiationDue, scope, shifts = [], children
+  onReady, onReturn, onPayout, onPlayingChange, onNegotiate, getWorkDayLabel, getAssemblyPay, negotiationDue, scope, avatar=0, shifts = [], children
 }) {
   const host = useRef(null);
   const [shadow, setShadow] = useState(null);
   const [stylesReady, setStylesReady] = useState(false);
-  const options = {onReady, onPayout, onPlayingChange, onNegotiate, getWorkDayLabel, getAssemblyPay, shifts};
+  const options = {onReady, onPayout, onPlayingChange, onNegotiate, getWorkDayLabel, getAssemblyPay, avatar, shifts};
   const latest = useRef(options);
   useLayoutEffect(() => { latest.current = options; });
   useLayoutEffect(() => {

@@ -42,7 +42,7 @@ class PaperShelves extends React.Component{
     if(!snapshot)return;
     const {screen,anchor,y,focused}=snapshot;
     if(anchor?.isConnected)screen.scrollTop+=anchor.getBoundingClientRect().top-y;
-    if(focused&&!focused.isConnected)(this.node.current.querySelector('.nr-cover')||screen.querySelector('#edition-topic'))?.focus({preventScroll:true});
+    if(focused&&!focused.isConnected)(this.node.current.querySelector('.nr-cover')||screen.querySelector('#edition-topic-trigger'))?.focus({preventScroll:true});
   }
   render(){
     const {groups,openingDay,minute,through,previous}=this.props;

@@ -14,8 +14,8 @@ function ServiceForm({offer}){
   const targetId=id+'-target';
   return <form id={id+'-form'} className="desk-service-form">
     <p className="desk-service-description">{description}</p>
-    <div className="desk-service-target"><label htmlFor={targetId}>대상 친구</label>
-      <Select id={targetId} name="target" value={selected}>{targets.map(({value,label})=><option key={value} value={value}>{label}</option>)}</Select>
+    <div className="desk-service-target"><label htmlFor={targetId+'-trigger'}>대상 친구</label>
+      <Select aria-label="대상 친구" id={targetId} name="target" value={selected}>{targets.map(({value,label})=><option key={value} value={value}>{label}</option>)}</Select>
     </div>
     <dl className="desk-service-cost">
       <div><dt>이용 비용</dt><dd>{fmtMoney(cost)}</dd></div>

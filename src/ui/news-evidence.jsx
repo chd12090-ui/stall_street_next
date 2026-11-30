@@ -1,6 +1,7 @@
 import React,{useState} from 'react';
 import {stocks,symbolIndex} from '../game/world.mjs';
 import {articleEvidence,publicNewsLinks} from '../game/news-analysis.mjs';
+import {Select} from './dropdown.jsx';
 
 function ImpactReading({state,story,codes,selected,select}) {
   const code=codes.includes(selected)?selected:codes[0];
@@ -8,9 +9,9 @@ function ImpactReading({state,story,codes,selected,select}) {
   if (!evidence) return <p>이 기사에서 영향받을 기업을 특정할 자료가 아직 없어. 적용 대상이 적힌 후속 보도를 기다려 봐.</p>;
   return <>
     <label className="nr-analysis-choice">살펴볼 종목
-      <select className="ui-control ui-select" aria-label="영향을 살펴볼 종목" value={code} onChange={e=>select(e.target.value)}>
+      <Select aria-label="영향을 살펴볼 종목" value={code} onValueChange={select}>
         {codes.map(value=><option key={value} value={value}>{stocks[symbolIndex[value]].name}</option>)}
-      </select>
+      </Select>
     </label>
     <dl className="nr-impact-steps">
       <div><dt>보도된 사건</dt><dd>{evidence.fact}<small>{evidence.source}</small></dd></div>

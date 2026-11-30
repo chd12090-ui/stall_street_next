@@ -16,7 +16,7 @@ test('the history lists daily charges only once, at the close of their game day'
   const at=actualTimestamp(gameDayStart(9)),state=startLive(null,at);
   const firstReport=renderView(SettlementSummary,{state});
   assert.match(firstReport,/Day 1/);
-  assert.match(firstReport,/<dt>고정급 입금 예정<\/dt><dd>300,000원/);
+  assert.match(firstReport,/<dt>고정급 입금 예정<\/dt><dd>500,000원/);
   assert.ok(firstReport.includes('<dt>성과급 입금 예정</dt><dd>0원</dd>'));
   const total=chargeLiveSpending(state,at)+chargeLiveSpending(state,at+spendingInterval);
   assert.ok(total>0);
@@ -33,7 +33,7 @@ test('the history lists daily charges only once, at the close of their game day'
   assert.doesNotMatch(html,/마감|2회 결제 합계/);
   const bill=state.history[0].bill;
   assert.equal(bill.workshopPay,0);
-  assert.equal(bill.fixedPay,300_000);
+  assert.equal(bill.fixedPay,500_000);
   assert.equal(bill.income,bill.fixedPay);
   assert.equal(state.cash,before+bill.income);
   assert.deepEqual(replay.history[0].bill,bill);
@@ -104,11 +104,14 @@ test('a loan updates the spending rate, same-day estimate and charge from the as
 });
 
 test('rehabilitation winnings fund the household and refresh its forecast without adding trading gains',()=>{
-  const at=actualTimestamp(gameDayStart(9)),state=startLive(null,at);
-  settle(state);nextDay(state);
+  const at=actualTimestamp(gameDayStart(3)),state=startLive(null,at);
+  for(let day=0;day<7;day++){settle(state);nextDay(state);}
   rollDeskRate(state,()=>.99);
   assert.equal(takeDeskLoan(state,50_000_000),'');
   const {assets:previousClose,profit:previousGain}=ranking(state).find(person=>person.me);
+  assert.equal(previousClose,state.history.at(-1).netAssets);
+  assert.ok(previousClose>0);
+  assert.equal(previousGain,0);
   assert.ok(dailySpendingEstimate(state)>0);
   const start=actualTimestamp(gameDayStart(state.day));
   assert.ok(applyForRehabilitation(state,null,start));

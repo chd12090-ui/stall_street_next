@@ -11,8 +11,6 @@
 #frame .broker :is(button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
 .broker h1,.broker h2,.broker h3,.broker dl,.broker dd,.broker dt,.broker p{margin:0}
 .broker h1,.broker h2,.broker h3{font-family:inherit;color:var(--bk-text);letter-spacing:-.045em}
-.broker select{max-width:100%}
-.broker select:focus{color:var(--bk-text)}
 .broker .bk-sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
 .broker .bk-up{color:var(--bk-pos)}.broker .bk-down{color:var(--bk-neg)}.broker .bk-flat{color:var(--bk-sub)}
 .bk-toolbar,.bk-detail-top,.bk-heading,.bk-panel-title,.bk-listcap,.bk-order-held{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -45,22 +43,29 @@
 @media(hover:hover){.bk-toolbar-button:hover{background:var(--px-hover)}}
 .bk-calendar,.bk-calendar-sheet{--calendar-text:max(14px,var(--body-size))}
 #frame .bk-calendar-top{justify-content:flex-start;margin-bottom:var(--page-gap)}
-.bk-calendar-month{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
-.bk-calendar-month h2{font-size:var(--section-title);font-variant-numeric:tabular-nums}
-.bk-calendar-prev .ico{transform:rotate(90deg)}.bk-calendar-next .ico{transform:rotate(-90deg)}
 .bk-calendar-legend{display:flex;flex-wrap:wrap;gap:5px 12px;list-style:none;padding:0;margin:0 0 12px;color:var(--px-muted);font-size:var(--calendar-text)}
 .bk-calendar-legend li,.bk-calendar-event-meta{display:flex;align-items:center;gap:5px}
 .bk-calendar-mark{display:inline-block;flex:none;width:6px;height:6px;background:#4b7189}
 .bk-calendar-mark[data-kind="listing"]{background:#4d7553}
 .bk-calendar-mark[data-kind="merger"]{background:var(--px-up)}
-.bk-calendar-week,.bk-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
-.bk-calendar-week{color:var(--px-muted);text-align:center;font-size:var(--calendar-text);padding-block:5px}
-.bk-calendar-grid{gap:1px;border:1px solid var(--px-rule);background:var(--px-rule)}
-.broker .bk-calendar-date{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:4px;
-  min-height:45px;padding:6px 0;background:var(--px-paper);color:var(--px-ink);font-size:var(--calendar-text);font-variant-numeric:tabular-nums}
-.broker .bk-calendar-date[aria-current=date]{background:var(--px-soft);box-shadow:inset 0 0 0 1px var(--px-pine);font-weight:750}
-.bk-calendar-blank{background:var(--px-soft);min-height:45px}
-.bk-calendar-marks{display:flex;gap:3px;justify-content:center;min-height:6px}
+.bk-calendar-days{display:grid;gap:7px;padding:0;margin:0;list-style:none}
+.broker .bk-calendar-date{
+  display:grid;grid-template-columns:minmax(4.2em,22%) minmax(0,1fr) 14px;gap:10px;align-items:center;
+  width:100%;min-height:57px;padding:8px 12px;border:1px solid var(--px-line);
+  background:var(--px-paper);color:var(--px-ink);font-size:var(--calendar-text);text-align:start;
+}
+.broker .bk-calendar-date[aria-current=date]{
+  border-color:var(--px-pine);background:var(--px-soft);box-shadow:inset 3px 0 var(--px-pine)
+}
+.bk-calendar-day-label{display:grid;gap:3px;overflow-wrap:anywhere}
+.bk-calendar-day-label strong{font:normal var(--section-title)/1.2 var(--pixel)}
+.bk-calendar-day-label small{color:var(--px-muted);font-size:var(--type-caption);font-weight:700}
+.bk-calendar-schedule{display:grid;gap:4px}
+.bk-calendar-summary{display:flex;gap:6px;align-items:baseline;overflow-wrap:anywhere;word-break:keep-all}
+.bk-calendar-summary .bk-calendar-mark{align-self:start;margin-block-start:.45em}
+.bk-calendar-no-events{color:var(--px-muted)}
+.bk-calendar-date>.ico{--is:12px;color:var(--px-muted);transform:rotate(-90deg)}
+.bk-calendar-more.ui-control{width:100%;margin-block:8px}
 .bk-calendar-sheet.sheet{max-height:min(72svh,100%);padding-bottom:var(--screen-bottom)}
 .sheet:is(.bk-calendar-sheet,.bk-search-sheet,.bk-activity-sheet,.chart-popup){background:var(--px-paper)}
 .bk-calendar-events{margin:0;padding:0;list-style:none}
@@ -113,7 +118,7 @@
 .bk-holdings>.bk-heading h2{white-space:nowrap}
 .bk-investment-controls{display:flex;align-items:center;gap:4px;min-width:0;margin-inline-start:auto}
 .bk-investment-controls .bk-currency{flex:none;width:clamp(90px,calc(27 * var(--game-vw)),106px)}
-.bk-hold-groups{--bk-list-value:clamp(108px,calc(31 * var(--game-vw)),120px);display:grid;gap:8px;margin-block-start:8px}
+.bk-hold-groups{display:grid;gap:8px;margin-block-start:8px}
 .broker .bk-hold-group .bk-listcap{min-height:25px;color:var(--bk-dim);font-weight:400}
 .bk-filter,.bk-detail-tabs{display:grid;gap:4px}
 .bk-filter{margin-block:6px}
@@ -123,7 +128,7 @@
 .bk-explore-heading{flex-wrap:nowrap;margin-block-end:8px}
 .bk-explore-heading h2{white-space:nowrap}
 .bk-selects{display:flex;gap:6px;margin-inline-start:auto;min-width:0}
-#frame .bk-selects select.ui-compact{inline-size:116px;min-inline-size:0}
+.bk-selects .dropdown{inline-size:116px;min-inline-size:0}
 .bk-category-strip{display:flex;gap:8px;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;
   scroll-snap-type:inline proximity;scrollbar-width:none}
 .broker .bk-category-strip button{display:flex;flex:0 0 72px;flex-direction:column;align-items:center;justify-content:center;
@@ -133,7 +138,7 @@
 .broker .bk-category-strip button[aria-pressed=true]{color:var(--control-on-active);background:var(--control-active)}
 @media(hover:hover){.broker .bk-category-strip button[aria-pressed=false]:hover{background:var(--px-hover)}}
 .bk-investment-controls .bk-currency{min-height:var(--control-compact)}
-.bk-listcap{min-height:37px;color:var(--bk-dim);font-size:var(--body-size)}.bk-listcap b{font-weight:660;color:#c8cdd4}.bk-listcap select{background-color:transparent;font-size:var(--body-size);min-height:27px}
+.bk-listcap{min-height:37px;color:var(--bk-dim);font-size:var(--body-size)}.bk-listcap b{font-weight:660;color:#c8cdd4}
 #bk-results>.bk-listcap{min-height:25px;margin-block-start:8px}
 .bk-choice-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--control-border);background:var(--control-paper);color:var(--control-ink)}
 .bk-choice-switch button{display:grid;place-items:center;min-width:0;padding:0;color:inherit;background:transparent;font-size:var(--body-size);font-weight:700}
@@ -146,7 +151,7 @@
   align-items:center;gap:5px;min-width:0;flex:1 1 0;min-height:46px;padding:8px 0;text-align:left;letter-spacing:-.02em
 }
 .broker .bk-instrument[data-live-holding]{
-  grid-template-columns:var(--bk-rank-size) var(--bk-mark-size) minmax(0,1fr) var(--bk-list-value)
+  grid-template-columns:var(--bk-rank-size) var(--bk-mark-size) minmax(0,1fr) max-content
 }
 .bk-symbol-art,.bk-instrument .bk-mark{width:var(--bk-mark-size);height:var(--bk-mark-size)}
 .bk-symbol-art{position:relative;display:grid;place-items:center}
@@ -167,6 +172,7 @@
 .bk-listrow .bk-last::before,.bk-listrow .bk-last b{grid-area:1 / 1}
 .bk-listrow .bk-last::before{content:"9,999,999원";visibility:hidden;font-size:var(--body-size);font-weight:690}
 .bk-listrow .bk-last :is(b,small){max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.bk-instrument[data-live-holding] .bk-last small{white-space:nowrap;overflow-wrap:normal}
 .bk-instrument-name small{max-width:100%;color:#9ba4ad}
 .bk-listrow .bk-instrument-name b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bk-listrow [data-etf] .bk-instrument-name b{white-space:normal;word-break:keep-all}
@@ -406,5 +412,5 @@
 
 /* Keep room for the selected label and chevron on narrow phones. */
 @container game-width (max-width:355px){
-  #frame .bk-selects select.ui-compact{--control-pad-start:5px;padding-inline-end:22px;background-position:right 4px center}
+  #frame .bk-selects .dropdown-trigger{--control-pad-start:5px;padding-inline-end:22px}
 }

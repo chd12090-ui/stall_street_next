@@ -42,10 +42,10 @@ test('the exchange opens all active listings with a calendar and two supported c
   assert.doesNotMatch(market,/bk-product-tabs|data-act="chat-share"|bk-wallet-exchange|<input[^>]*id="bk-search"|거래량순/);
   const calendar=renderView(MarketPage,{state,assetId:null,calendar:true});
   assert.match(calendar,/data-tab="market" aria-label="뒤로가기"/);
-  assert.match(calendar,/aria-label="이전 달".*aria-label="다음 달"/);
   assert.match(calendar,/상장공시.*합병공시.*실적발표/);
-  assert.ok(calendar.match(/data-act="calendar-day"/g).length>=28);
-  assert.doesNotMatch(calendar,/bk-search|bk-results|data-act="chat-share"/);
+  assert.match(calendar,/data-act="calendar-day"[^>]*aria-current="date"[^>]*>.*?<strong>Day1<\/strong><small>오늘<\/small>.*?<strong>Day2<\/strong>/);
+  assert.match(calendar,/이후 일정/);
+  assert.doesNotMatch(calendar,/이전 달|다음 달|\d+년 \d+월|bk-search|bk-results|data-act="chat-share"/);
   const firstRow=market.slice(market.indexOf('class="bk-listrow"'));
   assert.ok(firstRow.indexOf('class="bk-spark"')<firstRow.indexOf('data-live-price'));
   assert.match(firstRow,/class="bk-rank" aria-hidden="true">1<\/span><span class="bk-symbol-art"[^>]*>.*?class="country-flag"/);

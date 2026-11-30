@@ -85,6 +85,20 @@
       "when": 1795599562535,
       "tag": "0011_friend_asset_share_totals",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796040000000,
+      "tag": "0012_friend_profile",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796040000001,
+      "tag": "0013_news_and_market_alerts",
+      "breakpoints": true
     }
   ]
 }

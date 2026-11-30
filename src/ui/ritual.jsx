@@ -8,7 +8,7 @@ import {petCharacter} from '../game/player-character.mjs';
 import {legacyRitualOrphan,sharedRitualRepairDue} from '../game/game-progress.mjs';
 import {sharedRituals} from '../game/ritual-room.mjs';
 import {ritualQuote,ritualUsedToday} from '../game/ritual.mjs';
-import {CompanyMark} from './exchange-controls.jsx';
+import {CompanyMark,Select} from './exchange-controls.jsx';
 import {PetTarget} from './petting.jsx';
 
 const targets=stocks.filter(asset=>ritualTarget(asset.code));
@@ -171,11 +171,11 @@ export function RitualPage({state}){
       prepareDance={!showReceipt&&!offer.error} sound={state.sound}/>
     <section className="ritual-offering" aria-label="제단">
       <div className="ritual-order">
-        <label htmlFor="ritual-target">대상 종목</label>
+        <label htmlFor="ritual-target-trigger">대상 종목</label>
         <div className="ritual-target"><CompanyMark asset={target} size={28}/>
-          <select className="ui-control ui-select" id="ritual-target" value={target.code} disabled={Boolean(showReceipt)} onChange={e=>setCode(e.target.value)}>
+          <Select aria-label="대상 종목" id="ritual-target" value={target.code} disabled={Boolean(showReceipt)} onValueChange={setCode}>
             {showReceipt&&!ritualTarget(target.code)&&<option value={target.code}>{target.name}</option>}
-            {groups.map(group=><optgroup key={group.name} label={group.name}>{group.assets.map(a=><option key={a.code} value={a.code}>{a.name}</option>)}</optgroup>)}</select>
+            {groups.map(group=><optgroup key={group.name} label={group.name}>{group.assets.map(a=><option key={a.code} value={a.code}>{a.name}</option>)}</optgroup>)}</Select>
         </div>
       </div>
       <OfferingTerms key={showReceipt?record.id:'ready'} offer={offer} chance={ritualPercent(chance)} recorded={showReceipt}/>

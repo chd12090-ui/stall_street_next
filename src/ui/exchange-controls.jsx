@@ -3,13 +3,7 @@ import {isSpot} from '../game/securities-data.mjs';
 import {fundHistoryReady,loadFundHistory} from '../game/tape.mjs';
 import {Icon} from './controls.jsx';
 
-export function Select({value,children,className,...props}){
-  const ref=useRef(null);
-  useLayoutEffect(()=>{
-    if(ref.current.value!==String(value))ref.current.value=value;
-  });
-  return <select {...props} className={['ui-control','ui-select',className].filter(Boolean).join(' ')} ref={ref} defaultValue={value}>{children}</select>;
-}
+export {Select} from './dropdown.jsx';
 
 // A game tick may replace the saved game object while the player is typing or reading.
 export function useViewUpdate(initial,stream){

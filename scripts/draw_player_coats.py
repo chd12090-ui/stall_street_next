@@ -1,0 +1,128 @@
+"""Dress each registered player pose with the two coats from the profile portraits.
+
+Markings are drawn in whole pixels in the local coordinates of each moving part.
+Only fur is repainted, so tears, glasses, tissue, phone and porcelain keep their layers.
+"""
+from itertools import groupby
+from pathlib import Path
+import re
+from xml.etree import ElementTree as ET
+
+from PIL import Image, ImageChops, ImageDraw
+from draw_pixel_animals import GUIDE_CATS
+
+ART = Path(__file__).resolve().parents[1] / 'public/art/player'
+SVG = '{http://www.w3.org/2000/svg}'
+ET.register_namespace('', SVG[1:-1])
+
+# Inclusive rectangles aligned to the bridge of the nose in each expression.
+FACE_ORIGIN = {4: (4, 6), 6: (20, 11)}
+SMOKE_FACE = ((0,-2,3,3), (13,-2,20,3), (16,4,20,6), (17,8,21,13), (15,12,17,14))
+CALICO_LEFT = ((-2,-2,5,6), (-2,7,4,8), (-2,9,2,11), (0,12,3,13))
+CALICO_RIGHT = ((12,-2,22,4), (15,5,22,9), (16,10,22,12), (15,12,19,13))
+# Place the shoulder patch and the dark rump/tail patch on each body's own grid.
+CALICO_BODY = {
+    1: (((13,5,18,9), (14,10,20,11), (16,12,20,12)), ((19,15,23,18), (21,5,27,8))),
+    2: (((13,5,18,9), (14,10,20,11), (16,12,20,12)), ((19,15,23,18), (25,9,28,13))),
+    3: (((13,3,20,6), (14,7,18,8)), ((23,7,30,10), (25,11,30,13))),
+    4: (((4,24,10,29), (5,30,9,31)), ((0,31,5,35), (2,35,6,36))),
+    5: (((12,2,18,5), (14,6,19,7)), ((4,8,10,11), (3,12,8,13))),
+    6: (((11,5,18,10), (10,10,17,12), (12,13,15,14)), ((0,24,5,31), (0,30,4,33), (23,16,28,19))),
+}
+
+
+def silhouette(commands):
+    """Sample pixel centres, as SVG fills exclude the far edge of a rectangle."""
+    mask = Image.new('1', (96, 96))
+    draw = ImageDraw.Draw(mask)
+    x = y = 0
+    for op, args in re.findall(r'([mMhHvVzZ])([^mMhHvVzZ]*)', commands):
+        values = [int(n) for n in re.findall(r'-?\d+', args)]
+        if op.upper() == 'M':
+            x, y = values
+            points = []
+        elif op.upper() == 'H':
+            x = values[0] + (x if op == 'h' else 0)
+        elif op.upper() == 'V':
+            y = values[0] + (y if op == 'v' else 0)
+        else:
+            draw.polygon(points, fill=1)
+            continue
+        points.append((2*x, 2*y))
+    return mask.resize((48, 48), Image.Resampling.NEAREST)
+
+
+def patches(shape, rectangles, offset, color):
+    mask = Image.new('1', shape.size)
+    draw = ImageDraw.Draw(mask)
+    dx, dy = offset
+    for x1,y1,x2,y2 in rectangles:
+        draw.rectangle((x1+dx, y1+dy, x2+dx, y2+dy), fill=1)
+    mask = ImageChops.logical_and(mask, shape)
+    # Merge adjacent rows with the same run into one rectangular path.
+    runs = {}
+    for y in range(mask.height):
+        for _, pixels in groupby(enumerate(x for x in range(mask.width) if mask.getpixel((x,y))), lambda pair:pair[1]-pair[0]):
+            row = [x for _,x in pixels]
+            runs.setdefault((row[0],len(row)), []).append(y)
+    commands = []
+    for (x,width), rows in runs.items():
+        for _,chunk in groupby(enumerate(rows),lambda pair:pair[1]-pair[0]):
+            ys = [y for _,y in chunk]
+            commands.append(f'M{x} {ys[0]}h{width}v{len(ys)}h-{width}Z')
+    if commands:
+        return ET.Element(SVG+'path', {'fill':color, 'd':' '.join(commands)})
+
+
+def draw_pose(number, coat):
+    root = ET.parse(ART/f'pose-{number}.svg')
+    calico = coat.pattern == 'calico'
+    for part in root.iter(SVG+'g'):
+        name = part.get('data-part')
+        if name not in ('head', 'body', 'gripping-paw', 'wiping-paw'):
+            continue
+        muzzle = next((path for path in part if path.get('fill') == '#F1D4A2'),None)
+        for path in list(part):
+            fill = path.get('fill')
+            if fill == '#AC8059':
+                if name == 'head':
+                    part.remove(path)  # Cheeks and ears have coat-specific markings.
+                else:
+                    path.set('fill', coat.shade)
+            elif fill == '#F1D4A2':
+                tooth = name == 'head' and path is not muzzle
+                path.set('fill', '#f4e7d3' if calico or tooth else coat.muzzle)
+            elif fill == '#C3986B':
+                path.set('fill', '#c4ae96' if calico else '#70828d')
+            elif fill == '#DBB27E':
+                path.set('fill', coat.coat)
+                marks = []
+                origin = (0,0)
+                if name == 'head':
+                    origin = FACE_ORIGIN.get(number, (0,0))
+                    marks = [(CALICO_LEFT,coat.shade),(CALICO_RIGHT,coat.muzzle)] if calico else [(SMOKE_FACE,coat.shade)]
+                elif name == 'body' and calico:
+                    shoulder, rump = CALICO_BODY[number]
+                    marks = [(shoulder,coat.shade), (rump,coat.muzzle)]
+                elif name == 'gripping-paw' and calico:
+                    marks = [(((23,16,32,19),),coat.shade)]
+                if marks:
+                    shape = silhouette(path.get('d'))
+                    at = list(part).index(path)+1
+                    for rects, color in marks:
+                        mark = patches(shape, rects, origin, color)
+                        if mark is not None:
+                            part.insert(at,mark)
+                            at += 1
+    return root
+
+
+if __name__ == '__main__':
+    for ident in ('avatar-1','avatar-2'):
+        coat = GUIDE_CATS[ident]
+        out = ART/coat.pattern
+        out.mkdir(exist_ok=True)
+        for number in range(1,7):
+            root = draw_pose(number,coat)
+            ET.indent(root)
+            root.write(out/f'pose-{number}.svg', encoding='utf-8')

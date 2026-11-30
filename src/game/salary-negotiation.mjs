@@ -1,33 +1,66 @@
-export const startingDailySalary=300_000;
-export const startingAssemblyPay=Object.freeze({good:800,perfect:1_000});
-export const maxRaise=10;
+import {recordedFixedPay} from './living.mjs';
+
+export const startingDailySalary=500_000;
+export const startingAssemblyPay=Object.freeze({good:80,perfect:100});
+export const maxAssemblyPay=Object.freeze({good:1_600,perfect:2_000});
+export const maxRaise=20;
+const performanceMaxRaise=10;
+export const maxRaiseFor=target=>target==='performance'?performanceMaxRaise:maxRaise;
 export const negotiationAdSeconds=5;
 export const failureBonusPoints=2;
 
-const validRaise=raise=>Number.isInteger(raise)&&raise>=1&&raise<=maxRaise;
+const legacyDailySalary=300_000,legacyMaxRaise=10;
+const recordedLimit=(last,target=last.target)=>last.salaryBase===startingDailySalary?maxRaiseFor(target):legacyMaxRaise;
+const validRaise=(raise,limit)=>Number.isInteger(raise)&&raise>=1&&raise<=limit;
 const validTarget=target=>target==='salary'||target==='performance';
 const raisedWage=(salary,raise)=>salary+Math.round(salary*raise/100);
-const raisedAssemblyPay=(pay,raise)=>({good:raisedWage(pay.good,raise),perfect:raisedWage(pay.perfect,raise)});
-const validAssemblyPay=pay=>Number.isSafeInteger(pay?.good)&&pay.good>=startingAssemblyPay.good&&
-  Number.isSafeInteger(pay.perfect)&&pay.perfect>=startingAssemblyPay.perfect&&pay.perfect>=pay.good;
+const raisedAssemblyPay=(pay,raise)=>({
+  good:Math.min(maxAssemblyPay.good,raisedWage(pay.good,raise)),
+  perfect:Math.min(maxAssemblyPay.perfect,raisedWage(pay.perfect,raise)),
+});
+const assemblyPayVersion=2, legacyPayScale=10;
+function validAssemblyPay(pay,legacy=false){
+  const scale=legacy?legacyPayScale:1;
+  return Number.isSafeInteger(pay?.good)&&pay.good>=startingAssemblyPay.good*scale&&
+    Number.isSafeInteger(pay.perfect)&&pay.perfect>=startingAssemblyPay.perfect*scale&&pay.perfect>=pay.good&&
+    (legacy||pay.good<=maxAssemblyPay.good&&pay.perfect<=maxAssemblyPay.perfect);
+}
+
+function previousPerformancePay(record){
+  const pay=record?.previousAssemblyPay;
+  if(!pay)return startingAssemblyPay;
+  if(record.assemblyPayVersion===assemblyPayVersion)return pay;
+  // Carry forward past raises from the 800/1,000-won rates without changing earned receipts.
+  return {
+    good:Math.min(maxAssemblyPay.good,Math.round(pay.good/legacyPayScale)),
+    perfect:Math.min(maxAssemblyPay.perfect,Math.round(pay.perfect/legacyPayScale)),
+  };
+}
 
 export function dailySalary(state){
   const last=state.salaryNegotiation;
   if(!last)return startingDailySalary;
-  return last.success&&last.target!=='performance'?raisedWage(last.previousSalary,last.raise):last.previousSalary;
+  const previous=previousFixedSalary(last);
+  return last.success&&last.target!=='performance'?raisedWage(previous,last.raise):previous;
+}
+
+// Old offers stored an absolute wage negotiated from 300,000 won.
+function previousFixedSalary(last){
+  return last.salaryBase===startingDailySalary?last.previousSalary:
+    Math.round(last.previousSalary*(startingDailySalary/legacyDailySalary));
 }
 
 export function assemblyPay(state){
   const last=state.salaryNegotiation;
-  const previous=last?.previousAssemblyPay??startingAssemblyPay;
+  const previous=previousPerformancePay(last);
   return last?.success&&last.target==='performance'?raisedAssemblyPay(previous,last.raise):previous;
 }
 
-const baseOdds=raise=>(maxRaise+1-raise)*10;
+const baseOdds=(raise,limit)=>Math.round(100-90*(raise-1)/(limit-1));
 const correctedOdds=(base,correction)=>Math.min(100,base+correction);
 
-function terms(previousSalary,raise,priorFailures,target='salary',previousAssemblyPay=startingAssemblyPay){
-  const baseChance=baseOdds(raise);
+function terms(previousSalary,raise,priorFailures,target='salary',previousAssemblyPay=startingAssemblyPay,limit=maxRaiseFor(target)){
+  const baseChance=baseOdds(raise,limit);
   const correction=priorFailures*failureBonusPoints;
   const offeredSalary=target==='salary'?raisedWage(previousSalary,raise):previousSalary;
   const offeredAssemblyPay=target==='performance'?raisedAssemblyPay(previousAssemblyPay,raise):previousAssemblyPay;
@@ -37,29 +70,34 @@ function terms(previousSalary,raise,priorFailures,target='salary',previousAssemb
 }
 
 export function salaryQuote(state,raise,target='salary'){
-  if(!validRaise(raise)||!validTarget(target))return null;
+  if(!validTarget(target)||!validRaise(raise,maxRaiseFor(target)))return null;
   const last=state.salaryNegotiation;
   const failures=last&&!last.success?last.priorFailures+1:0;
-  return terms(dailySalary(state),raise,failures,target,assemblyPay(state));
+  const quote=terms(dailySalary(state),raise,failures,target,assemblyPay(state));
+  if(target==='performance'&&quote.previousAssemblyPay.good===maxAssemblyPay.good&&
+    quote.previousAssemblyPay.perfect===maxAssemblyPay.perfect)quote.canSubmit=false;
+  return quote;
 }
 
 export function todaysNegotiation(state){
   const last=state.salaryNegotiation;
-  return last?.day===state.day?
-    {...terms(last.previousSalary,last.raise,last.priorFailures,last.target,last.previousAssemblyPay),success:last.success}:null;
+  if(last?.day!==state.day)return null;
+  const offer=terms(previousFixedSalary(last),last.raise,last.priorFailures,last.target,previousPerformancePay(last),recordedLimit(last));
+  return {...offer,chance:last.chance??offer.chance,success:last.success};
 }
 
 // Older saves kept only the last offer. Two consecutive daily payslips can
 // also identify a successful raise exactly. Unchanged pay cannot prove a rejection.
 function raisesFromPayslips(state){
   const records=[];
-  let priorDay=(state.openingDay??0)-1,priorPay=startingDailySalary;
+  const last=state.salaryNegotiation,base=last.salaryBase??legacyDailySalary;
+  let priorDay=(state.openingDay??0)-1,priorPay=base;
   for(const {day,bill} of state.history??[]){
-    if(day>=state.salaryNegotiation.day)break;
-    const pay=bill?.incomePeriod==='day'?(bill.fixedPay??bill.income-bill.bonus):NaN;
-    if(day===priorDay+1&&Number.isSafeInteger(pay)&&priorPay>=startingDailySalary&&pay>priorPay){
+    if(day>=last.day)break;
+    const pay=bill?.incomePeriod==='day'?recordedFixedPay(bill):null;
+    if(day===priorDay+1&&Number.isSafeInteger(pay)&&priorPay>=base&&pay>priorPay){
       const raise=Math.round((pay-priorPay)*100/priorPay);
-      if(validRaise(raise)&&raisedWage(priorPay,raise)===pay)records.push({day,raise,success:true});
+      if(validRaise(raise,recordedLimit(last,'salary'))&&raisedWage(priorPay,raise)===pay)records.push({day,raise,success:true});
     }
     priorDay=day;
     priorPay=pay;
@@ -74,7 +112,7 @@ function historicalOffers(state,last){
   let day=(state.openingDay??0)-1,failures=0,complete=false;
   const offers=rows.map(row=>{
     if(!complete&&row.day>day+1)failures=null;
-    const base=baseOdds(row.raise);
+    const base=baseOdds(row.raise,recordedLimit(last,row.target??'salary'));
     const chance=row.chance!==undefined?row.chance:base===100?100:
       failures===null?null:correctedOdds(base,failures*failureBonusPoints);
     if(!row.success||row.chance!=null)complete=true;
@@ -89,7 +127,7 @@ function historicalOffers(state,last){
   if(offers.length-start===last.priorFailures){
     for(let i=start;i<offers.length;i++){
       const offer=offers[i];
-      if(offer.chance==null)offer.chance=correctedOdds(baseOdds(offer.raise),(i-start)*failureBonusPoints);
+      if(offer.chance==null)offer.chance=correctedOdds(baseOdds(offer.raise,recordedLimit(last,offer.target)),(i-start)*failureBonusPoints);
     }
   }
   return offers;
@@ -99,7 +137,7 @@ export function salaryHistory(state){
   const last=state.salaryNegotiation;
   if(!last)return [];
   const {day,raise,success,priorFailures,target='salary'}=last;
-  const chance=last.chance??correctedOdds(baseOdds(raise),priorFailures*failureBonusPoints);
+  const chance=last.chance??correctedOdds(baseOdds(raise,recordedLimit(last)),priorFailures*failureBonusPoints);
   return [...historicalOffers(state,last),{day,target,raise,chance,success}];
 }
 
@@ -111,7 +149,7 @@ export function negotiateSalary(state,raise,random=Math.random,target='salary'){
   const success=random()*100<quote.chance;
   state.salaryHistory=salaryHistory(state);
   state.salaryNegotiation={day:state.day,target,raise,previousSalary:quote.previousSalary,previousAssemblyPay:quote.previousAssemblyPay,
-    priorFailures:quote.priorFailures,chance:quote.chance,success};
+    salaryBase:startingDailySalary,assemblyPayVersion,priorFailures:quote.priorFailures,chance:quote.chance,success};
   return true;
 }
 
@@ -122,12 +160,14 @@ export function validSalaryRecord(state){
   if(archived!==undefined&&(!Array.isArray(archived)||!archived.every((row,index)=>
     Number.isSafeInteger(row?.day)&&row.day<last?.day&&(!index||row.day>archived[index-1].day)&&
     (row.target===undefined||validTarget(row.target))&&
-    validRaise(row.raise)&&(row.chance==null||validChance(row.chance))&&typeof row.success==='boolean')))return false;
+    validRaise(row.raise,recordedLimit(last,row.target??'salary'))&&(row.chance==null||validChance(row.chance))&&typeof row.success==='boolean')))return false;
   if(last===undefined)return true;
-  return !!last&&Number.isSafeInteger(last.day)&&last.day<=state.day&&validRaise(last.raise)&&
+  return !!last&&Number.isSafeInteger(last.day)&&last.day<=state.day&&validRaise(last.raise,recordedLimit(last))&&
     (last.target===undefined||validTarget(last.target))&&
-    Number.isSafeInteger(last.previousSalary)&&last.previousSalary>=startingDailySalary&&
-    (last.previousAssemblyPay===undefined?last.target!=='performance':validAssemblyPay(last.previousAssemblyPay))&&
+    (last.salaryBase===undefined||last.salaryBase===startingDailySalary)&&
+    Number.isSafeInteger(last.previousSalary)&&last.previousSalary>=(last.salaryBase??legacyDailySalary)&&
+    (last.assemblyPayVersion===undefined||last.assemblyPayVersion===assemblyPayVersion)&&
+    (last.previousAssemblyPay===undefined?last.target!=='performance':validAssemblyPay(last.previousAssemblyPay,last.assemblyPayVersion===undefined))&&
     Number.isSafeInteger(last.priorFailures)&&last.priorFailures>=0&&(last.chance===undefined||validChance(last.chance))&&
-    typeof last.success==='boolean'&&terms(last.previousSalary,last.raise,last.priorFailures,last.target,last.previousAssemblyPay).canSubmit;
+    typeof last.success==='boolean'&&terms(previousFixedSalary(last),last.raise,last.priorFailures,last.target,previousPerformancePay(last),recordedLimit(last)).canSubmit;
 }

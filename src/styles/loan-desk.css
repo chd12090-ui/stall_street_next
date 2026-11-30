@@ -25,7 +25,7 @@
 .desk-service-form{display:grid;gap:11px}
 .desk-service-target{display:grid;gap:5px}
 .desk-service-target label,.desk-service-cost dd{font-weight:750}
-.desk-service-target select{width:100%}
+.desk-service-target .dropdown{width:100%}
 .desk-service-form p{margin:0;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 .desk-service-description,.desk-service-terms{color:var(--px-muted)}
 .desk-service-status{color:var(--loan-edge)}

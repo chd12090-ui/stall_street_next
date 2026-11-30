@@ -107,7 +107,7 @@
 .settlement-alert h3{color:inherit}
 .settlement-incident{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums;font-size:var(--body-size)}
 .settlement-day-select{min-width:0}
-.settlement-day-select select{width:auto;max-width:100%;font-variant-numeric:tabular-nums}
+.settlement-day-select .dropdown-trigger{font-variant-numeric:tabular-nums}
 .settlement-actions{padding-top:8px}
 .settlement-actions .btn{padding:6px 10px;min-width:0;word-break:keep-all}
 .reset-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

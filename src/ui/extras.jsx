@@ -1,6 +1,6 @@
 import {gameClockRate} from '../game/clock-calendar.mjs';
 import {fortuneSymbols,idleGrid,bingoOdds,bingoReductions,canDrawFortune,canUnlockFortuneReroll,fortuneGridFor,fortuneRerollAdSeconds,lineWins} from '../game/fortune-rules.mjs';
-import {characterPose,characterPoses} from '../game/player-character.mjs';
+import {characterPose,characterPoses,playerPoseSrc} from '../game/player-character.mjs';
 import {recoveryDuration,recoverySpot} from '../game/recovery-ad.mjs';
 import {getRoomSession} from '../game/room-session.mjs';
 import {DataRow,Icon,LabDialog} from './controls.jsx';
@@ -125,7 +125,7 @@ export function AdBody({state,duration=recoveryDuration}) {
   </>;
 }
 
-export function CharacterPreviewDialog({state,characterPreview}) {
+export function CharacterPreviewDialog({state,characterPreview,avatar=0}) {
   const pose = characterPose(state.mental,characterPreview);
   // Seated sprites leave space above their ears for the home scene's petting hand.
   const top = pose.phoneOnSeat ? Math.min(pose.petBounds[1],pose.height-140) : 0;
@@ -134,7 +134,7 @@ export function CharacterPreviewDialog({state,characterPreview}) {
       <div className="expression-glass">
         <svg viewBox={`0 ${top} ${pose.width} ${pose.height-top}`} role="img" aria-label={pose.alt}
           className="expression-image" data-character-pose={pose.id} focusable="false">
-          <image href={'/art/player/pose-'+pose.id+'.svg'} width={pose.width} height={pose.height}/>
+          <image href={playerPoseSrc(pose.id,avatar)} width={pose.width} height={pose.height}/>
         </svg>
       </div>
       <div className="expression-reading">
@@ -167,7 +167,7 @@ export function SettingsBody({state}) {
         <summary className="settings-command ui-disclosure"><Icon name="info"/>플레이 방법</summary>
         <ol>
           <li>오늘 운세를 뽑고 새 기사를 읽어.</li><li>장이 열리면 주문의 체결가를 확인할 수 있어.</li>
-          <li>게임 시계는 {gameClockRate}배속이야. 게임 시각 자정에 하루 정산과 손익 순위 갱신이 진행돼.</li>
+          <li>게임 시계는 {gameClockRate}배속이야. 하루 정산은 매일 자정에 진행돼. 손익 순위는 게임 시작 후 7일마다 그 주의 투자 손익으로 정해져.</li>
         </ol>
       </details>
       <button type="button" className="settings-command ui-control" data-act="tutorial-replay">

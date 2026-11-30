@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {createRoomGate} from './room-gate.mjs';
 import {FieldGuide} from './field-guide.jsx';
 import {StallIllustration} from './home-art.jsx';
+import {Select} from './dropdown.jsx';
 import {bindSelectionAudio} from '../game/game-audio.mjs';
 
 import {defaultNickname,limitNickname,nicknameLimit} from '../game/nickname.mjs';
@@ -27,29 +28,28 @@ function applyScreenWidth(width) {
 
 function ScreenWidthPicker() {
   const [width, setWidth] = useState(readScreenWidth);
-  function chooseWidth(event) {
-    const next = event.currentTarget.value;
+  function chooseWidth(next) {
     setWidth(next);
     applyScreenWidth(next);
     try { localStorage.setItem(screenWidthKey, next); } catch {}
   }
   return <label className="room-width-picker">
     <span>가로 크기</span>
-    <select className="ui-control ui-select ui-compact" value={width} onChange={chooseWidth}>
+    <Select className="ui-compact" aria-label="가로 크기" value={width} onValueChange={chooseWidth}>
       <option value="auto">자동</option>
       {fixedWidths.map(size => <option key={size} value={size}>{size}px</option>)}
-    </select>
+    </Select>
   </label>;
 }
 
-function RoomCover({stage = 'entry', children}) {
+function RoomCover({stage = 'entry', avatar, children}) {
   return <main id="room-lobby" data-stage={stage} aria-labelledby="room-game-title">
     <header className="room-cover">
       <div className="room-wordmark">
         <span className="room-imprint" lang="en">STALL STREET</span>
         <h1 id="room-game-title">변기투자</h1>
       </div>
-      <StallIllustration interactive={stage === 'entry'}/>
+      <StallIllustration interactive={stage === 'entry'} avatar={avatar}/>
     </header>
     <section className="room-panel">{children}</section>
   </main>;
@@ -156,10 +156,10 @@ export function WaitingRoom({gate, state, inviteUrl}) {
   </section>;
 }
 
-function RetryGame() {
+function RetryGame({avatar}) {
   const retry = useRef(null);
   useLayoutEffect(() => { retry.current?.focus(); }, []);
-  return <RoomCover stage="retry"><section aria-labelledby="room-created-title">
+  return <RoomCover stage="retry" avatar={avatar}><section aria-labelledby="room-created-title">
     <div className="room-heading"><h2 id="room-created-title">게임을 불러오지 못했어</h2></div>
     <p>연결을 확인하고 다시 시도해 줘.</p>
     <div className="room-actions"><button ref={retry} type="button" className="btn primary ui-control ui-primary full" data-room-play=""
@@ -194,8 +194,8 @@ function Landing({gate, inviteUrl, roomSoundEnabled, frame, onReady}) {
       <FieldGuide sound={roomSoundEnabled()} nickname={state.room?.nickname||nickname} initialPage={state.guidePage} initialPractice={state.guidePractice} onPage={gate.rememberGuidePage}
         onPractice={gate.rememberGuidePractice} onExit={gate.finishGuide} onStart={()=>gate.finishGuide({home:true})}/>
     </main>;
-    case 'failed': return <RetryGame />;
-    default: return <RoomCover stage={state.page === 'waiting' ? 'wait' : state.joining ? 'join' : 'entry'}>{state.page === 'waiting'
+    case 'failed': return <RetryGame avatar={state.room?.avatar}/>;
+    default: return <RoomCover avatar={state.room?.avatar} stage={state.page === 'waiting' ? 'wait' : state.joining ? 'join' : 'entry'}>{state.page === 'waiting'
       ? <WaitingRoom gate={gate} state={state} inviteUrl={inviteUrl} />
       : <RoomChoices gate={gate} state={state} nickname={nickname} setNickname={setNickname} code={code} setCode={setCode} />}
     </RoomCover>;

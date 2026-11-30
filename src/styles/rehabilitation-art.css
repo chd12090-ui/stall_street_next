@@ -7,3 +7,5 @@
 .rehab-paper-poses{
   inset:auto;background-image:url("/art/pixel/rehab-paper-poses.webp")
 }
+#frame[data-player-avatar="1"] .rehab-paper-poses{background-image:url("/art/pixel/rehab-paper-poses-smoke.webp")}
+#frame[data-player-avatar="2"] .rehab-paper-poses{background-image:url("/art/pixel/rehab-paper-poses-calico.webp")}

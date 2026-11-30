@@ -1,6 +1,6 @@
 #frame[data-room-gate]{display:block;padding:0;background:var(--px-sheet)}
 #frame[data-room-gate=loading]{display:grid;place-items:center;background:var(--px-night);color:var(--px-sheet)}
-#frame[data-room-gate]>:not(#room-root,#room-loading),
+#frame[data-room-gate]>:not(#room-root,#room-loading,.dropdown-panel),
 #frame:not([data-room-gate])>#room-root,
 #frame[data-room-gate=loading]>#room-root{display:none!important}
 #frame:is([data-room-gate=lobby],[data-room-gate=tutorial])>#room-root{height:100%;min-height:0}
@@ -87,7 +87,7 @@
 .room-heading:has(.room-width-picker){flex-wrap:wrap}
 .room-panel h2{font:normal var(--page-title)/1.25 var(--pixel);color:var(--px-ink)}
 .room-width-picker{display:flex;align-items:center;gap:6px;margin-inline-start:auto;color:var(--px-muted);font-weight:650;white-space:nowrap}
-.room-width-picker select{min-inline-size:84px;font-variant-numeric:tabular-nums}
+.room-width-picker .dropdown{min-inline-size:84px;font-variant-numeric:tabular-nums}
 .room-panel p{color:var(--px-muted);font:500 var(--body-size)/1.5 var(--ui);margin:6px 0 14px;word-break:keep-all}
 .room-field{display:grid;gap:6px;margin:var(--page-gutter) 0 0;color:var(--px-ink);font-size:var(--body-size);font-weight:700}
 .room-field small{color:var(--px-muted);font-weight:500}

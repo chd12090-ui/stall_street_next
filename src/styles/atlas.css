@@ -139,11 +139,13 @@
 .atlas-full :is(.atlas-floating-top,.atlas-floating-bottom)>*{pointer-events:auto}
 .atlas-floating-top,.atlas-floating-bottom{
   --control-fill:var(--atlas-panel);--control-text:var(--atlas-foam);--control-edge:var(--atlas-edge);
-  --control-focus:var(--atlas-focus);--control-caret-image:var(--control-caret-light)
+  --control-focus:var(--atlas-focus)
 }
 .atlas-launch-search,.atlas-layer-launch{display:flex;align-items:center;gap:8px}
-.atlas-region-choice select{max-width:120px;color-scheme:dark}
-.atlas-region-choice option{color:var(--control-text);background:var(--control-fill)}
+.atlas-region-choice{
+  max-width:120px;--dropdown-hover:var(--atlas-hover);
+  --dropdown-selected:var(--atlas-selected);--dropdown-on-selected:var(--atlas-sea)
+}
 .atlas-scale-tools{display:flex}
 .atlas-scale-tools button{min-width:var(--control-regular);line-height:1}
 .atlas-scale-tools button+button{border-inline-start:0}

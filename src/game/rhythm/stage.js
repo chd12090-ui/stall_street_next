@@ -4,10 +4,17 @@ import {ceramic, loadCeramics} from './ceramics.js';
 const HEIGHT = 116;
 const FOOT = 19;
 const FRONT_BELT_Y = STATION.beltTop;
+const FIXTURE_TOP = FRONT_BELT_Y+4;
+const FIXTURE_BOTTOM = FIXTURE_TOP+11;
 const PRESS_BEAM_Y = 14;
 const beamCat = {x:STATION.x-30,y:PRESS_BEAM_Y};
 const workerCat = {x:123,y:60};
 const workerFace = {x:workerCat.x-10,y:workerCat.y-16,width:21,height:18};
+const workerCoats = [
+  {face:'worker-face',left:-9,body:'#DBB27E',throwArm:'#DBB27E',pressArm:'#CFA477',paw:'#F1D4A2'},
+  {face:'worker-face-1',left:-10,body:'#8A98A0',throwArm:'#8A98A0',pressArm:'#5B6D7D',paw:'#BABCAD'},
+  {face:'worker-face-2',left:-10,body:'#EBDAC2',throwArm:'#AD7855',pressArm:'#57515D',paw:'#EBDAC2'},
+];
 export const workshopCatAreas = {
   beam:{x:beamCat.x-1,y:beamCat.y-15,width:45,height:20,crown:[beamCat.x+8,beamCat.y-10]},
   worker:{x:workerCat.x-11,y:workerCat.y-17,width:25,height:32,crown:[workerCat.x-2,workerCat.y-15]},
@@ -21,7 +28,7 @@ const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi,n));
 const phase = (n,length) => ((n % length) + length) % length;
 export function loadStageArt() {
   if (artReady) return artReady;
-  const picturesReady = ['workshop','worker-face'].map(name => new Promise(resolve => {
+  const picturesReady = ['workshop',...workerCoats.map(coat=>coat.face)].map(name => new Promise(resolve => {
     const image = new Image();
     pictures[name] = image;
     image.onload = image.onerror = resolve;
@@ -44,28 +51,27 @@ export function projectSceneArea(area,view,width,height) {
   return {left:(view.x+area.x)*scaleX,top:(view.y+area.y)*scaleY,width:area.width*scaleX,height:area.height*scaleY};
 }
 
-export function workshopCamera(width,height,beltLimit=height-66,hudBottom=0,shortcut) {
+export function workshopCamera(width,height,fieldBottom=height,hudBottom=0,shortcut) {
   // Frame the original 144-pixel-wide artwork independently of the overlay controls.
   const scale = Math.min(width/WIDTH,height/136,3.2);
   const w = Math.round(width/scale);
   const h = Math.round(height/scale);
   const minY = hudBottom ? Math.ceil(hudBottom*h/height) : -Infinity;
-  const maxY = Math.round(beltLimit*h/height)-94;
-  const y = Math.max(minY,Math.min(Math.round(h*.72)-94,maxY));
+  const beltAnchor = Math.max(72,fieldBottom-84);
+  const maxY = Math.round(beltAnchor*h/height)-FIXTURE_TOP;
+  const baseY = Math.max(minY,Math.min(Math.round(h*.72)-FIXTURE_TOP,maxY));
+  // Leave space between the belt fixture and the controls on very short screens.
+  const floorLimit = Math.floor((fieldBottom-8)*h/height)-FIXTURE_BOTTOM;
+  const y = baseY + clamp(floorLimit-baseY,0,5);
   const view = {width:w,height:h,x:Math.floor((w-WIDTH)/2),y};
   if (!shortcut) return view;
 
-  // Keep the worker's face and the center of its pet target clear of the doorway.
-  const guard = 4;
-  const above = Math.floor((shortcut.top-guard)*h/height)-workerFace.y-workerFace.height;
-  const below = Math.ceil((shortcut.bottom+guard)*h/height)-workerFace.y;
-  const beside = Math.floor((shortcut.left-guard)*w/width)-workerFace.x-workerFace.width;
-  if (y>above && y<below && view.x>beside) {
-    // Pan just enough to keep the worker reachable while the belt and press stay in frame.
-    if (below<=maxY) view.y=below;
-    else if (above>=minY) view.y=above;
-    else view.x=beside;
-  }
+  // Only the worker moves away from the shortcut. Keep the press and lane centered.
+  const face = projectSceneArea(workerFace,view,width,height);
+  const clearance = Math.max(shortcut.top-face.top-face.height,face.top-shortcut.bottom);
+  const beside = Math.floor((shortcut.left-4)*w/width)-workerFace.x-workerFace.width;
+  const overlap = clamp(1-clearance/10,0,1);
+  view.workerOffset = Math.round(Math.min(0,beside-view.x)*overlap);
   return view;
 }
 
@@ -178,7 +184,7 @@ function drawRearBelt(ctx,notes,beat,lineBeat,bpm,left,right,visibleFrom) {
   }
 }
 
-function drawWorker(ctx,beat,lineBeat,notes,pressReach,pressure) {
+function drawWorker(ctx,beat,lineBeat,notes,pressReach,pressure,offsetX,coat) {
   let nextBeat = Infinity, lastBeat = -Infinity;
   for (const note of notes) {
     if (note.defective) continue;
@@ -192,42 +198,42 @@ function drawWorker(ctx,beat,lineBeat,notes,pressReach,pressure) {
   const windup = until < .44 ? 1-until/.44 : 0;
   const bob = Math.round(phase(lineBeat,1)<.16 ? 1 : 0);
   const lean = Math.round(-follow*4 + windup*2);
-  const cx = workerCat.x + lean;
+  const cx = workerCat.x + offsetX + lean;
   const cy = workerCat.y + bob;
-  const orange = '#DBB27E', cream = '#F1D4A2';
   ctx.save();
   stretchCat(ctx,cx,75,pressure);
   // Work shirt and bib share the three large value planes of the original cat sprites.
-  rect(ctx,cx-6,cy,15,16,orange);
-  rect(ctx,cx-8,cy+5,19,11,orange);
+  rect(ctx,cx-6,cy,15,16,coat.body);
+  rect(ctx,cx-8,cy+5,19,11,coat.body);
   rect(ctx,cx-6,cy+2,3,9,'#688472');
   rect(ctx,cx+5,cy+2,3,9,'#688472');
   rect(ctx,cx-7,cy+7,16,12,'#65816F');
   rect(ctx,cx+3,cy+10,5,4,'#829680');
-  blit(ctx,'worker-face',cx-9,cy-16);
+  blit(ctx,coat.face,cx+coat.left,cy-16);
   // A folded work cap leaves the original ears and face visible.
   rect(ctx,cx-7,cy-14,12,2,'#859887');
   rect(ctx,cx-6,cy-16,9,3,'#9DAE98');
   rect(ctx,cx-10,cy-13,13,2,'#6D8574');
 
   // The last few frames of the windup drive the palm to the same anchor used by the flight.
-  let pawX = 114+windup*5, pawY = 66+windup*2;
+  let pawX = 114+offsetX+windup*5, pawY = 66+windup*2;
   const release = until < .14 ? 1-until/.14 : follow;
   pawX=Math.round(pawX+(STATION.handX-pawX)*release);
   pawY=Math.round(pawY+(STATION.handY+2-pawY)*release);
   // Two broad steps make a bent arm with a clean release silhouette.
   rect(ctx,cx-10,cy+3,6,6,'#748E79');
+  const shoulderX = cx-5;
   const elbowX = Math.round((pawX+cx-7)/2);
   const elbowY = Math.min(pawY+2,cy+5);
-  rect(ctx,elbowX,elbowY,cx-5-elbowX,Math.max(5,cy+5-elbowY),orange);
-  rect(ctx,pawX,Math.min(pawY,cy+4),elbowX-pawX+3,5,cream);
+  rect(ctx,Math.min(shoulderX,elbowX),elbowY,Math.abs(shoulderX-elbowX),Math.max(5,cy+5-elbowY),coat.throwArm);
+  rect(ctx,Math.min(elbowX,pawX),Math.min(pawY,cy+4),Math.abs(elbowX-pawX)+3,5,coat.paw);
   ctx.restore();
   // Front of the handoff counter hides the staff member's lower body.
-  rect(ctx,107,75,37,3,'#CBC5A3');
-  rect(ctx,110,78,34,8,'#698273');
+  rect(ctx,107+offsetX,75,37-offsetX,3,'#CBC5A3');
+  rect(ctx,110+offsetX,78,34-offsetX,8,'#698273');
 
   // The other paw controls the switch on the counter, even during a throw.
-  const buttonX = 136;
+  const buttonX = 136+offsetX;
   const capY = 70 + Math.round(pressReach*2);
   rect(ctx,buttonX-6,73,12,2,'#4D6759');
   rect(ctx,buttonX-4,capY,8,73-capY,'#B94337');
@@ -239,9 +245,9 @@ function drawWorker(ctx,beat,lineBeat,notes,pressReach,pressure) {
   ctx.save();
   stretchCat(ctx,cx,75,pressure);
   rect(ctx,cx+6,cy+6,5,6,'#748E79');
-  rect(ctx,elbow-1,pressY+2,3,cy+12-pressY,'#CFA477');
-  rect(ctx,Math.min(elbow,pressX)-1,pressY+1,Math.abs(pressX-elbow)+3,3,orange);
-  rect(ctx,pressX-2,pressY,5,4,cream);
+  rect(ctx,elbow-1,pressY+2,3,cy+12-pressY,coat.pressArm);
+  rect(ctx,Math.min(elbow,pressX)-1,pressY+1,Math.abs(pressX-elbow)+3,3,coat.body);
+  rect(ctx,pressX-2,pressY,5,4,coat.paw);
   ctx.restore();
 }
 
@@ -324,8 +330,8 @@ function drawJoin(ctx,note,pose,age,scale,still) {
 
 function drawFixture(ctx,grade) {
   const x = STATION.x;
-  rect(ctx,x-11,94,22,11,'#496455');
-  rect(ctx,x-9,94,18,3,'#78917A');
+  rect(ctx,x-11,FIXTURE_TOP,22,FIXTURE_BOTTOM-FIXTURE_TOP,'#496455');
+  rect(ctx,x-9,FIXTURE_TOP,18,3,'#78917A');
   rect(ctx,x-13,89,26,4,'#3E584B');
   rect(ctx,x-13,88,7,3,'#9CAD96');
   rect(ctx,x+6,88,7,3,'#9CAD96');
@@ -474,7 +480,7 @@ function visibleAssemblies(notes,beat,chart,left,right,waiting,still) {
   return visible;
 }
 
-export function drawStage(canvas,frame,still=false,view=defaultCamera,pets={}) {
+export function drawStage(canvas,frame,still=false,view=defaultCamera,pets={},avatar=0) {
   if (canvas.width!==view.width || canvas.height!==view.height) {
     canvas.width=view.width;
     canvas.height=view.height;
@@ -503,7 +509,7 @@ export function drawStage(canvas,frame,still=false,view=defaultCamera,pets={}) {
   drawRearBelt(ctx,visibleNotes,beat,lineBeat,chart.bpm,left,right,frame.rearPreviewFrom);
   drawPressFrame(ctx);
   drawPressCat(ctx,frame.combo ?? 0,frame.catImpactAge ?? Infinity,still,pets.beam,view.beamOffset ?? 0);
-  drawWorker(ctx,beat,lineBeat,waiting ? [] : notes,press.reach,pets.worker);
+  drawWorker(ctx,beat,lineBeat,waiting ? [] : notes,press.reach,pets.worker,view.workerOffset ?? 0,workerCoats[avatar]??workerCoats[0]);
   drawBelt(ctx,left,right,FRONT_BELT_Y,beltTravel,1,frontBelt);
   if (frame.mode==='playing' && lineBeat<.6) {
     rect(ctx,75,13,12,2,phase(beat,1)<.16 ? '#FFF0A9' : '#D7CD97');

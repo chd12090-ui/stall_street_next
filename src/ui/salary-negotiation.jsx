@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
-import {maxRaise,negotiationAdSeconds,salaryHistory,salaryQuote,todaysNegotiation} from '../game/salary-negotiation.mjs';
+import {maxRaiseFor,negotiationAdSeconds,salaryHistory,salaryQuote,todaysNegotiation} from '../game/salary-negotiation.mjs';
 import {dayLabel} from '../game/clock-calendar.mjs';
 import {fmtMoney} from '../game/world.mjs';
 import {playGameSound} from '../game/game-audio.mjs';
 import {petCharacter,petDuration} from '../game/player-character.mjs';
-import {Icon} from './controls.jsx';
+import {HelpGlyph,Icon} from './controls.jsx';
 import {AdBody} from './extras.jsx';
 import {PetHand,PetTarget} from './petting.jsx';
 
@@ -44,15 +44,16 @@ function PayComparison({before,after,settled=false}){
 function PerformanceComparison({before,after,settled}){
   const current=settled?'협상 전':'현재';
   return <dl className="salary-comparison">
-    <PayLine label={current+' GOOD 단가'}>{won(before.good)}</PayLine>
-    <PayLine label="성공 시 GOOD 단가">{won(after.good)}</PayLine>
-    <PayLine label={current+' PERFECT 단가'}>{won(before.perfect)}</PayLine>
-    <PayLine label="성공 시 PERFECT 단가">{won(after.perfect)}</PayLine>
+    <PayLine label={current+' GOOD 기본 단가'}>{won(before.good)}</PayLine>
+    <PayLine label="성공 시 GOOD 기본 단가">{won(after.good)}</PayLine>
+    <PayLine label={current+' PERFECT 기본 단가'}>{won(before.perfect)}</PayLine>
+    <PayLine label="성공 시 PERFECT 기본 단가">{won(after.perfect)}</PayLine>
   </dl>;
 }
 
 function SalaryOffer({quote,onRaise,result}){
   const {raise,chance,correction,target}=quote;
+  const maxRaise=maxRaiseFor(target);
   const settled=result?.target===target;
   const comparison=settled?result:quote;
   const [helpOpen,setHelpOpen]=useState(false);
@@ -79,9 +80,7 @@ function SalaryOffer({quote,onRaise,result}){
                   event.preventDefault();event.stopPropagation();setHelpOpen(false);
                 }
               }}>
-              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false">
-                <circle cx="8" cy="8" r="7.2"/><path d="M7 4h2v5H7zM7 10h2v2H7z"/>
-              </svg>
+              <HelpGlyph/>
             </button>
           </div>
           <strong id="salary-chance" aria-live="polite">{chance}%</strong>
@@ -130,22 +129,22 @@ function SalaryAd({state,modal}){
 
 export function SalarySheet({state,modal}){
   const result=todaysNegotiation(state);
-  const [draft,setDraft]=useState(result?.raise??modal.raise??maxRaise);
   const [target,setTarget]=useState(result?.target??modal.target??'salary');
+  const [drafts,setDrafts]=useState(()=>({[target]:result?.raise??modal.raise??maxRaiseFor(target)}));
+  const draft=drafts[target]??maxRaiseFor(target);
   if(modal.stage==='history')return <SalaryHistory state={state}/>;
   if(modal.stage)return <SalaryAd state={state} modal={modal}/>;
   function changeRaise(value){
     if(value===draft)return;
-    setDraft(value);
+    setDrafts(current=>({...current,[target]:value}));
     if(state.sound)playGameSound('salaryTick');
   }
   const quote=salaryQuote(state,draft,target);
-  const resultLabel=result&&payTargets[result.target];
+  const heading=result?(result.success?'인상 합의':payTargets[result.target]+' 협상 결렬'):payTargets[target]+' 인상 제안';
   return <section className="sheet salary-sheet" role="dialog" aria-modal="true" aria-labelledby="salary-title">
     <NegotiationRoom sound={state.sound}/>
     <div className="salary-body">
-      <div className="salary-section-head"><h3 id="salary-result-title">{result?
-        resultLabel+(result.success?' 인상 합의':' 협상 결렬'):payTargets[target]+' 인상 제안'}</h3>
+      <div className="salary-section-head"><h3 id="salary-result-title">{heading}</h3>
         <button type="button" className="ui-control ui-compact" data-act="salary-history" aria-haspopup="dialog">기록</button></div>
       <div className="salary-targets" role="group" aria-label="협상 항목">
         {Object.entries(payTargets).map(([key,label])=><button key={key} type="button" className="ui-control"

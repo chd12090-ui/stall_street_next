@@ -40,6 +40,8 @@ async function requestChat(code='',body=null,before=null){
 function applyChat(value){
   const roomChanged=value.code!==snapshot?.code;
   const changed=roomChanged||Boolean(notice)||JSON.stringify(value)!==JSON.stringify(snapshot);
+  const lastSeen=snapshot?.messages.at(-1)?.id??0;
+  const incoming=roomChanged?null:value.messages.findLast(message=>!message.own&&message.id>lastSeen);
   if (roomChanged) { earlier=[]; more=false; retry=null; }
   else if (earlier.length&&value.messages.length){
     const first=value.messages[0].id;
@@ -50,7 +52,7 @@ function applyChat(value){
   }
   snapshot=value;
   notice='';
-  return {changed,roomChanged};
+  return {changed,roomChanged,incoming};
 }
 
 export async function refreshChat(){
@@ -138,7 +140,7 @@ export function roomObservers() {
   const room=getRoomSession();
   if(room?.mode!=='multiplayer'||room.code!==snapshot?.code)return [];
   return otherRoomMembers().map(member=>({
-    key:'member-'+member.number,name:member.nickname,roomMember:true,rank:null,
+    key:'member-'+member.number,name:member.nickname,avatar:member.avatar??0,roomMember:true,rank:null,
   }));
 }
 

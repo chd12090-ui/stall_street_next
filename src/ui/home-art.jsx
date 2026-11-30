@@ -1,5 +1,5 @@
 import React, {memo,useEffect,useRef,useState} from 'react';
-import {characterPose} from '../game/player-character.mjs';
+import {characterPose,playerPoseSrc} from '../game/player-character.mjs';
 
 export const PixelArt=memo(function PixelArt({id,className='',alt='',width,height,eager=false,animated=true}) {
   const path='/art/pixel/'+id;
@@ -58,7 +58,7 @@ export function MentalGauge({value,className='pov-mental-gauge'}) {
   </svg>;
 }
 
-export function StallIllustration({interactive=false}) {
+export function StallIllustration({interactive=false,avatar=0}) {
   const [checking, setChecking] = useState(false);
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -76,11 +76,11 @@ export function StallIllustration({interactive=false}) {
           <path fill="#40584b" opacity=".30" d="M5 145H15V142H77V145H96V148H106V153H94V157H19V154H6V151H1V148H5Z"/>
         </svg>
         <svg className="room-mascot" viewBox="0 0 220 172" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
-          <use href="/art/player/pose-4.svg#cat"/><use href="/art/player/pose-4.svg#wipe"/>
+          <use href={playerPoseSrc('4',avatar)+'#cat'}/><use href={playerPoseSrc('4',avatar)+'#wipe'}/>
         </svg>
         {interactive && <>
           <svg className="room-mascot room-smug" viewBox="0 0 140 172" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
-            <use href="/art/player/pose-1.svg#cat"/><use href="/art/player/pose-1.svg#phone"/>
+            <use href={playerPoseSrc('1',avatar)+'#cat'}/><use href={playerPoseSrc('1',avatar)+'#phone'}/>
           </svg>
           <button type="button" className="room-check-price" aria-label="고양이와 몰래 시세 확인하기" onClick={checkPrice}/>
           <span className="sr-only" role="status">{checking ? '고양이가 몰래 시세를 확인하고 선글라스를 썼어.' : ''}</span>

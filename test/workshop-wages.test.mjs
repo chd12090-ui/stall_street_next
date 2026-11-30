@@ -10,7 +10,7 @@ import {RhythmEngine} from '../src/game/rhythm/engine.js';
 const midnight = actualTimestamp(gameDayStart(17));
 const receipt = {id:'first', time:midnight-3000, chartId:'signal', pay:1500, accuracy:100, endedEarly:true};
 
-test('combo pay rises every ten hits and stops rising after 100, independently of negotiated rates', async () => {
+test('combo pay rises rapidly at first and tapers to the cap at 100', async () => {
   globalThis.document = new EventTarget();
   globalThis.window = new EventTarget();
   const state = initial();
@@ -18,23 +18,69 @@ test('combo pay rises every ten hits and stops rising after 100, independently o
   engine.desk.unlock = async () => false;
   try {
     await engine.start();
-    const goodPay = Array.from({length:105},()=>engine.judge({}, 'good', 0, 'input').earned);
-    for (const [combo,bonus] of [[1,0],[9,0],[10,100],[19,100],[20,200],[99,900],[100,1000],[101,1000],[105,1000]]) {
-      assert.equal(goodPay[combo-1],800+bonus,'combo '+combo);
+    for (const [kind,first,tenth,cap] of [['good',80,800,1_600],['perfect',100,1_000,2_000]]) {
+      const rewards = Array.from({length:105},()=>engine.judge({}, kind, 0, 'input').earned);
+      assert.equal(rewards[0],first);
+      assert.equal(rewards[9],tenth);
+      assert.deepEqual(rewards.slice(99),Array(6).fill(cap));
+      assert.ok(rewards.slice(1,100).every((value,i)=>value>rewards[i]));
+      assert.ok(rewards[1]-rewards[0]>rewards[10]-rewards[9]);
+      assert.ok(rewards[10]-rewards[9]>rewards[99]-rewards[98]);
+      assert.equal(engine.judge({}, 'miss', null, 'late').earned, 0);
     }
-    assert.equal(engine.judge({}, 'perfect', 0, 'input').earned, 2000);
-    assert.equal(engine.judge({}, 'miss', null, 'late').earned, 0);
-    const {pay, combo, maxCombo} = engine.getState();
-    assert.equal(pay, goodPay.reduce((total,earned)=>total+earned,2000));
-    assert.equal(combo, 0);
-    assert.equal(maxCombo, 106);
+    assert.equal(engine.getState().combo,0);
+    assert.equal(engine.getState().maxCombo,105);
     assert.ok(negotiateSalary(state,5,()=>0,'performance'));
-    assert.equal(engine.judge({}, 'good', 0, 'input').earned, 800);
+    assert.equal(engine.judge({}, 'good', 0, 'input').earned, 80);
     await engine.start();
-    assert.equal(engine.judge({}, 'good', 0, 'input').earned, 840);
-    assert.equal(engine.judge({}, 'perfect', 0, 'input').earned, 1050);
-    for (let hit = 3; hit < 10; hit++) engine.judge({}, 'good', 0, 'input');
-    assert.equal(engine.judge({}, 'good', 0, 'input').earned, 940);
+    assert.equal(engine.judge({}, 'good', 0, 'input').earned, 84);
+    engine.judge({}, 'miss', null, 'late');
+    assert.equal(engine.judge({}, 'perfect', 0, 'input').earned, 105);
+    for (let hit = 2; hit < 99; hit++) engine.judge({}, 'perfect', 0, 'input');
+    assert.ok(engine.judge({}, 'perfect', 0, 'input').earned<2_000);
+    assert.equal(engine.judge({}, 'perfect', 0, 'input').earned,2_000);
+  } finally {
+    engine.destroy();
+    delete globalThis.document;
+    delete globalThis.window;
+  }
+});
+
+test('a work session keeps its score across songs while each song earns one receipt', async () => {
+  globalThis.document = new EventTarget();
+  globalThis.window = new EventTarget();
+  const receipts = [];
+  const engine = new RhythmEngine({loop:true,onRoundEnd:round=>receipts.push(round)});
+  engine.desk.unlock = async () => false;
+  try {
+    await engine.start();
+    engine.mode = 'playing';
+    const perfect = engine.judge({}, 'perfect', 0, 'input').earned;
+    const good = engine.judge({}, 'good', 0, 'input').earned;
+    engine.finish(false);
+    assert.equal(engine.getState().mode,'transition');
+    assert.equal(engine.getState().pay,perfect+good);
+    assert.equal(engine.getState().combo,2);
+    assert.equal(engine.roundPay,0);
+
+    engine.pause({keepRound:true});
+    await engine.resume();
+    const next = engine.judge({}, 'perfect', 0, 'input').earned;
+    assert.equal(next,503);
+    engine.judge({}, 'miss', null, 'late');
+    engine.finish(true);
+    const result = engine.getState();
+    assert.equal(result.pay,perfect+good+next);
+    assert.equal(result.perfect+result.good,3);
+    assert.equal(result.accuracy,75);
+    assert.equal(result.maxCombo,3);
+    assert.deepEqual(receipts.map(({pay,perfect,good,accuracy})=>({pay,perfect,good,accuracy})),[
+      {pay:perfect+good,perfect:1,good:1,accuracy:100},
+      {pay:next,perfect:1,good:0,accuracy:50},
+    ]);
+    await engine.start();
+    assert.equal(engine.getState().pay,0);
+    assert.equal(engine.getState().perfect,0);
   } finally {
     engine.destroy();
     delete globalThis.document;

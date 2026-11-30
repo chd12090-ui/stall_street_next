@@ -36,7 +36,7 @@ export function calendarEvents(state,date){
     const companies=equities.filter(asset=>asset.listed<=date).map(asset=>asset.name);
     const {period,time,tick}=filing;
     events.push({id:'earnings-'+date,kind:'earnings',time,title:period.year+'년 '+period.quarter+'분기 실적 발표',companies,
-      description:'게임 회계 기간 '+period.start+' ~ '+period.end,upcoming:tick>filingMarketTick(state)});
+      upcoming:tick>filingMarketTick(state)});
   }
   return events;
 }

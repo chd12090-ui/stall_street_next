@@ -100,10 +100,10 @@
 .study-apply .study-error:empty{display:none}
 .study-apply button:first-of-type{--control-fill:var(--control-subtle)}
 
-/* Keep the interval shortcut beside its native picker. Both hit areas use the same compact height. */
+/* Keep the interval shortcut and its disclosure side by side. */
 .broker .tf-period-picker{position:absolute;inset:0 0 0 auto;width:24px}
-.broker .tf-period-picker .ui-select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.broker .tf-period-picker::after{content:"";position:absolute;inset:0;pointer-events:none;background:var(--control-caret-image,var(--control-caret-dark)) center / 14px 14px no-repeat}
-.broker .tf-period-picker:focus-within{outline:2px solid var(--focus-ring);outline-offset:-2px}
+.broker .tf-period-picker .dropdown{width:100%;height:100%}
+#frame .broker .tf-period-picker .dropdown-caret{padding:0;border-inline-start:0}
+#frame .broker .tf-period-picker .dropdown-caret::after{right:calc(50% - 7px)}
 #frame .broker .pro-chart .tf-tabs button{min-height:var(--control-compact)}
 #frame .broker .pro-chart .tf-tabs button.active{background:var(--control-subtle);color:var(--control-ink);box-shadow:inset 0 -2px var(--control-active)}

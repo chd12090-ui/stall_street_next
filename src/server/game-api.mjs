@@ -1,4 +1,5 @@
 import {displayNickname,validNickname,nicknameHint} from '../game/nickname.mjs';
+import {validFriendAvatar} from '../game/friend-avatar.mjs';
 import {serveRoomProgress,repairLegacyRitual,progressChanged} from './room-progress.mjs';
 import {serveRituals} from './rituals.mjs';
 import {serveElections} from './elections.mjs';
@@ -29,7 +30,8 @@ async function roomIdentity(request){
 async function roomContext(db,code,identity){
   const id='room/'+code+'/'+identity;
   // Rooms created before the start gate have no mode and were playable immediately.
-  const member=await db.prepare(`SELECT m.nickname,COALESCE(r.game_mode,'multiplayer') AS mode,
+  const member=await db.prepare(`SELECT m.nickname,m.avatar,m.chat_alerts AS chatAlerts,
+    m.news_alerts AS newsAlerts,m.market_alerts AS marketAlerts,COALESCE(r.game_mode,'multiplayer') AS mode,
     r.host_id=m.member_id AS host,(r.game_mode IS NULL OR r.started_at IS NOT NULL) AS started,
     COALESCE(r.started_at,r.created_at) AS openedAt,COALESCE(g.reset_id,'') AS progressId,
     COALESCE(g.ritual_floor,0) AS ritualFloor,g.ritual_repair_id AS ritualRepairId,COALESCE(g.intimidation_floor,0) AS intimidationFloor,
@@ -45,8 +47,28 @@ async function roomContext(db,code,identity){
   }:null;
 }
 
-function roomStatus({code,nickname,mode,host,participants,started,progressId}){
-  return roomResponse({code,nickname,mode,host,participants,started,...(progressId?{progressId}:{})});
+function roomStatus({code,nickname,mode,host,participants,started,progressId,avatar,chatAlerts,newsAlerts,marketAlerts}){
+  return roomResponse({code,nickname,mode,host,participants,started,...(progressId?{progressId}:{}),
+    ...(avatar?{avatar}:{}),...(chatAlerts===0?{chatAlerts:false}:{}),
+    ...(newsAlerts===0?{newsAlerts:false}:{}),...(marketAlerts===0?{marketAlerts:false}:{})});
+}
+
+async function updateFriendProfile(db,code,identity,body){
+  const member=await roomContext(db,code,identity);
+  if(!member)return roomError('이 방에 먼저 참가해 줘.',403);
+  const nickname=typeof body.nickname==='string'?body.nickname.trim().normalize('NFC'):'';
+  if(!nickname)return roomError('닉네임을 입력해 줘.',400);
+  if(!validNickname(nickname))return roomError(nicknameHint,400);
+  const {avatar,chatAlerts,newsAlerts,marketAlerts}=body;
+  const invalidAlerts=[newsAlerts,marketAlerts].some(value=>value!==undefined&&typeof value!=='boolean');
+  if(!validFriendAvatar(avatar)||typeof chatAlerts!=='boolean'||invalidAlerts)
+    return roomError('아바타와 알림 설정을 확인해 줘.',400);
+  await db.prepare(`UPDATE friend_room_members SET nickname=?,avatar=?,chat_alerts=?,
+    news_alerts=COALESCE(?,news_alerts),market_alerts=COALESCE(?,market_alerts)
+    WHERE room_code=? AND member_id=?`)
+    .bind(nickname,avatar,Number(chatAlerts),newsAlerts===undefined?null:Number(newsAlerts),
+      marketAlerts===undefined?null:Number(marketAlerts),code,member.id).run();
+  return roomStatus(await roomContext(db,code,identity));
 }
 
 async function startGameRoom(db,code,identity,now){
@@ -67,9 +89,10 @@ async function enterGameRoom(request,db,identity,now){
   if(request.headers.get('sec-fetch-site')==='cross-site'||!request.headers.get('content-type')?.startsWith('application/json'))
     return roomError('게임에서 방에 들어가 줘.',403);
   const body=await readChatBody(request);
-  if(body?.action==='start'){
+  if(body?.action==='start'||body?.action==='profile'){
     const code=normalizedCode(request.headers.get('x-stall-room'));
     if(!roomPattern.test(code))return roomError('플레이할 방을 먼저 골라 줘.',403);
+    if(body.action==='profile')return updateFriendProfile(db,code,identity,body);
     return startGameRoom(db,code,identity,now);
   }
   if(!body||!['create','join','guest'].includes(body.action))return roomError('방 만들기, 참가하기 또는 게스트 모드를 골라 줘.',400);

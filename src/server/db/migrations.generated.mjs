@@ -47,5 +47,13 @@ export const migrations = Object.freeze([
   {
     "name": "0011_friend_asset_share_totals",
     "sql": "ALTER TABLE friend_messages ADD COLUMN assets_total INTEGER;\n--> statement-breakpoint\nALTER TABLE friend_messages ADD COLUMN debt_total INTEGER;\n"
+  },
+  {
+    "name": "0012_friend_profile",
+    "sql": "ALTER TABLE friend_room_members ADD COLUMN avatar INTEGER NOT NULL DEFAULT 0;\n--> statement-breakpoint\nALTER TABLE friend_room_members ADD COLUMN chat_alerts INTEGER NOT NULL DEFAULT 1;\n--> statement-breakpoint\nALTER TABLE friend_room_members ADD COLUMN spy_alerts INTEGER NOT NULL DEFAULT 1;\n"
+  },
+  {
+    "name": "0013_news_and_market_alerts",
+    "sql": "ALTER TABLE friend_room_members ADD COLUMN news_alerts INTEGER NOT NULL DEFAULT 1;\n--> statement-breakpoint\nALTER TABLE friend_room_members ADD COLUMN market_alerts INTEGER NOT NULL DEFAULT 1;\n"
   }
 ]);

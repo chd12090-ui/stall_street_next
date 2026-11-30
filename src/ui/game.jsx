@@ -3,7 +3,8 @@ import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {HomePage,HomeHud,AssetsPage,MentalBody,SpendingBody,DayReview,DaySlip,SettlementSummary} from './home.jsx';
 import {MarketPage,MarketSearchSheet,NewsPage,ChartSettings} from './exchange.jsx';
-import {FriendsPage,ElectionPage,FriendRanking,FriendProfileBody,ShareBody,InviteBody} from './social.jsx';
+import {FriendsPage,ElectionPage,FriendRanking,FriendProfileSheet,ShareBody,InviteBody} from './social.jsx';
+import {FriendSettings} from './friend-settings.jsx';
 import {BankPage,DeskPage,FinanceBody} from './finance.jsx';
 import {FortuneBody,AdBody,CharacterPreviewDialog,SettingsBody,ResetBody} from './extras.jsx';
 import {FxBody,WalletBody,ActivityBody} from './accounts.jsx';
@@ -16,7 +17,6 @@ import {FieldGuide} from './field-guide.jsx';
 import {Icon,Sheet} from './controls.jsx';
 import {dayLabel} from '../game/clock-calendar.mjs';
 import {activityNames} from '../game/investment-activity.mjs';
-import {findFriendProfile} from '../game/league-profile.mjs';
 import {fortuneRerollAdSeconds} from '../game/fortune-rules.mjs';
 import {deskRerollAdSeconds} from '../game/loan-desk.mjs';
 import {currencies} from '../game/world.mjs';
@@ -34,7 +34,7 @@ export function paintNavigation(host,tabs,selected,feed){
   commit(host,tabs.map(([id,name,label])=><button key={id} className={'tab '+(id===selected?'on':'')}
     data-act="tab" data-tab={id==='news'?'news/'+feed:id} aria-current={id===selected?'page':undefined}><Icon name={name}/><span>{label}</span></button>));
 }
-function WorkshopHome({state,workshop}){
+function WorkshopHome({state,workshop,avatar}){
   const [playing,setPlaying]=useState(false);
   const {onPlayingChange}=workshop;
   const updateControls=useCallback(locked=>{
@@ -49,7 +49,7 @@ function WorkshopHome({state,workshop}){
     return finishLoading;
   },[finishLoading]);
   return <Suspense fallback={null}>
-    <RhythmWorkshop {...workshop} onPlayingChange={updateControls} onReady={finishLoading}>
+    <RhythmWorkshop {...workshop} avatar={avatar} onPlayingChange={updateControls} onReady={finishLoading}>
       <HomeHud state={state} workshop playing={playing}/>
     </RhythmWorkshop>
   </Suspense>;
@@ -57,8 +57,8 @@ function WorkshopHome({state,workshop}){
 function GamePage({tab,state,options,workshop,assetsView,articleId,articleView,assetId,marketCalendar,leagueView,chatInvite}){
   switch(tab){
     case 'home':return workshop
-      ? <WorkshopHome key={workshop.scope} workshop={workshop} state={state}/>
-      : <HomePage state={state} options={options}/>;
+      ? <WorkshopHome key={workshop.scope} workshop={workshop} state={state} avatar={getRoomSession()?.avatar??0}/>
+      : <HomePage state={state} options={options} avatar={getRoomSession()?.avatar??0}/>;
     case 'assets':return <AssetsPage state={state} view={assetsView}/>;
     case 'market':return <MarketPage state={state} assetId={assetId} calendar={marketCalendar}/>;
     case 'news':case 'international':case 'ritual':return <NewsPage ritual={tab==='ritual'} state={state} world={tab==='international'} articleId={articleId} articleView={articleView}/>;
@@ -75,13 +75,12 @@ function Dialog(props){
   const finance=<FinanceBody kind={kind} state={state} modal={modal} intimidationView={props.intimidationView}/>;
   switch(kind){
     case 'fx':return <Sheet title={modal.needed?currencies[modal.to].name+' 부족분을 환전할까?':'통화 환전'} theme="counter-sheet bank-service-sheet fx-sheet"><FxBody state={state} modal={modal}/></Sheet>;
-    case 'friend':{
-      const person=findFriendProfile(state,modal.key);
-      const title=person?.me?'내 프로필':person?person.name+' 프로필':'친구 프로필';
-      return <Sheet title={title} tag="친구"><FriendProfileBody state={state} person={person}/></Sheet>;
-    }
     case 'chat-share':return <Sheet title="친구 채팅에 공유"><ShareBody modal={modal}/></Sheet>;
-    case 'friend-rank':return <FriendRanking state={state} initialPage={modal.rankPage}/>;
+    case 'friend-rank':return <>
+      <div className="rank-layer" inert={modal.profileKey?true:undefined}><FriendRanking state={state}/></div>
+      {modal.profileKey&&<div className="rank-profile-overlay"><FriendProfileSheet state={state} personKey={modal.profileKey}/></div>}
+    </>;
+    case 'friend-settings':return <FriendSettings onSave={props.saveFriendSettings}/>;
     case 'chat-invite':return <Sheet title="친구 초대"><InviteBody/></Sheet>;
     case 'desk-spy':return <Sheet title={modal.report?'염탐 보고서':'염탐하기'} theme="counter-sheet desk-service-sheet spy-sheet">{finance}</Sheet>;
     case 'desk-intimidation':return <Sheet title="협박하기" theme="counter-sheet desk-service-sheet">{finance}</Sheet>;
@@ -109,7 +108,7 @@ function Dialog(props){
       <FortuneBody state={state} modal={modal}/>
     </section>;
     case 'mental':return <MentalBody state={state}/>;
-    case 'character-test':return <CharacterPreviewDialog state={state} characterPreview={props.characterPreview}/>;
+    case 'character-test':return <CharacterPreviewDialog state={state} characterPreview={props.characterPreview} avatar={getRoomSession()?.avatar??0}/>;
     case 'trade':return <OrderScreen {...props}/>;
     case 'settings':return <Sheet title="게임 설정" theme="settings-sheet"><SettingsBody state={state}/></Sheet>;
     case 'tutorial-replay':return <FieldGuide replay sound={state.sound} nickname={getRoomSession()?.nickname} onExit={props.closeGuide}/>;

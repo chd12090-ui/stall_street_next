@@ -11,7 +11,7 @@ import {activityValue} from '../game/investment-activity.mjs';
 import {deskLoanBalance} from '../game/loan-desk.mjs';
 import {recordedWageDeposits} from '../game/living.mjs';
 import {fmtMoney,stocks} from '../game/world.mjs';
-import {Icon,LabDialog} from './controls.jsx';
+import {HelpGlyph,Icon,LabDialog} from './controls.jsx';
 import {Select} from './exchange-controls.jsx';
 import {MentalBrain} from './home-art.jsx';
 
@@ -63,9 +63,7 @@ function MentalFactors({values}) {
       <button type="button" className="lab-help" aria-label={label+' 계산 방법'} aria-expanded={active}
         aria-controls={hintId} aria-describedby={active?hintId:undefined}
         onClick={event=>{anchor.current=event.currentTarget;setOpen(active?null:id);}}>
-        <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false">
-          <circle cx="8" cy="8" r="7.2"/><path d="M7 4h2v5H7zM7 10h2v2H7z"/>
-        </svg>
+        <HelpGlyph/>
       </button>
       <span className="lab-hint" id={hintId} role="note" hidden={!active} tabIndex={active?0:undefined}>{note}</span>
     </dd></div>;

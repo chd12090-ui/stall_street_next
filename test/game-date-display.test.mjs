@@ -21,6 +21,7 @@ test('game dates agree across the map, quote screens and report archive',()=>{
   assert.match(assetsHeader,/<h1>자산<\/h1>/);
   assert.doesNotMatch(assetsHeader,/data-act="chat-share"/);
   assert.match(assets,/<section class="st-statement"[^>]*>.*data-act="chat-share" data-kind="assets".*갚을 돈 합계/);
+  assert.match(assets,/aria-label="내 순자산 설명" aria-expanded="false".*aria-label="자산 합계 설명" aria-expanded="false"/);
   assert.doesNotMatch(assetsHeader,/Day|KST|\d{2}:\d{2}/);
   assert.match(assets,/<h2>투자<\/h2>.*?<h2>소득<\/h2>.*?<h2>계좌 잔액<\/h2>/);
   assert.match(assets,/누적급여<\/dt><dd>0원<\/dd>/);
@@ -65,13 +66,13 @@ test('game dates agree across the map, quote screens and report archive',()=>{
 test('workshop income appears in the asset forecast and settles once, preserving old bonus payslips',()=>{
   const state={...initial(),day:2,history:[
     {day:0,bill:{income:114_286},dividends:[{amount:900,currency:'KRW'}]},
-    {day:1,bill:{income:ECON.salary+45_000,bonus:45_000}},
+    {day:1,bill:{income:345_000,bonus:45_000}},
   ]};
   const income=()=>renderView(AssetsPage,{state}).match(/<h2>소득<\/h2>(.*?)<\/section>/)?.[1];
   const dailyPay=1_500,wageLine=value=>'<dt>성과급</dt><dd>'+fmtMoney(value)+'</dd>';
   recordWorkshopShift(state,{id:'test-shift',time:Date.now(),chartId:'signal',pay:dailyPay,accuracy:80,endedEarly:true});
   assert.equal(workshopWages(upgrade(JSON.parse(JSON.stringify(state)))),dailyPay);
-  assert.match(income(),/<dt>고정급<\/dt><dd>300,000원<\/dd>.*<dt>누적급여<\/dt><dd>459,286원<\/dd>/);
+  assert.match(income(),/<dt>고정급<\/dt><dd>500,000원<\/dd>.*<dt>누적급여<\/dt><dd>459,286원<\/dd>/);
   assert.ok(income().includes(wageLine(dailyPay)));
   settle(state);
   assert.equal(state.history.at(-1).bill.workshopPay,dailyPay);
@@ -86,7 +87,7 @@ test('workshop income appears in the asset forecast and settles once, preserving
   const payRows=householdLedger(state).filter(row=>row.type==='salary'||row.type==='performance-pay');
   assert.deepEqual(payRows.map(({day,title,legs})=>[day,title,legs[0].amount]),[
     [2,'성과급 입금',dailyPay],[2,'고정급 입금',ECON.salary],
-    [1,'성과급 입금',45_000],[1,'고정급 입금',ECON.salary],
+    [1,'성과급 입금',45_000],[1,'고정급 입금',300_000],
     [0,'이전 급여 정산 입금',114_286],
   ]);
   assert.ok(payRows[0].seq>payRows[1].seq);

@@ -87,6 +87,39 @@ test('six visible characters apply to room admission, automatic names and earlie
   for(let i=0;i<120;i++)assert.ok(validNickname(defaultNickname()));
 });
 
+test('a member can edit their own public profile and private notification settings', async () => {
+  const a=await host(),b=await join(newGuest(),a.room,'옆칸');
+  await start(a);
+  await DB.prepare('UPDATE friend_room_members SET spy_alerts=0 WHERE room_code=?').bind(a.room).run();
+  const previous=await accepted(call(rooms,a));
+  assert.equal(previous.spyAlerts,undefined);
+  assert.notEqual(previous.newsAlerts,false);
+  assert.notEqual(previous.marketAlerts,false);
+  const profile={action:'profile',nickname:'야근냥',avatar:2,chatAlerts:false,newsAlerts:false,marketAlerts:true};
+  assert.equal((await call(rooms,{...newGuest(),room:a.room},profile)).status,403);
+  const saved=await accepted(call(rooms,a,profile));
+  assert.equal(saved.nickname,'야근냥');
+  assert.equal(saved.avatar,2);
+  assert.equal(saved.chatAlerts,false);
+  assert.equal(saved.newsAlerts,false);
+  assert.notEqual(saved.marketAlerts,false);
+  for(const invalid of [{avatar:7},{nickname:'  '},{nickname:'가나다라마바사'},{chatAlerts:0},{newsAlerts:'off'},{marketAlerts:null}]){
+    assert.equal((await call(rooms,a,{...profile,...invalid})).status,400);
+  }
+  assert.deepEqual(await accepted(call(rooms,a)),saved);
+  assert.equal((await accepted(call(rooms,b))).nickname,'옆칸');
+  const {members}=await accepted(call('/api/friends',b));
+  assert.deepEqual(members[0],{number:1,nickname:'야근냥',avatar:2,own:false});
+  assert.equal(members[1].own,true);
+  const reset=await accepted(call(rooms,a,{...profile,avatar:0,chatAlerts:true,newsAlerts:true,marketAlerts:false}));
+  assert.equal(reset.avatar??0,0);
+  assert.notEqual(reset.chatAlerts,false);
+  assert.notEqual(reset.newsAlerts,false);
+  assert.equal(reset.marketAlerts,false);
+  const fromOlderTab=await accepted(call(rooms,a,{action:'profile',nickname:'야근냥',avatar:0,chatAlerts:true,spyAlerts:false}));
+  assert.deepEqual(fromOlderTab,reset);
+});
+
 test('only the host can start a multiplayer room after another guest has joined it', async () => {
   const a = await host();
   const get = session => accepted(call(rooms, session));

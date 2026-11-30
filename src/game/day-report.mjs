@@ -16,7 +16,7 @@ const sumOnDay=(rows,day,field)=>(rows??[]).reduce((sum,row)=>sum+(row.day===day
 const ritualSpend=(state,day)=>sumOnDay(state.ritualCharges,day,'cost')+(state.ritualPending?.day===day?state.ritualPending.cost:0);
 const glassesSpend=(state,day)=>sumOnDay(glassesPurchases(state),day,'cost');
 
-function closingNetAssets(state,record,ledger){
+export function closingNetAssets(state,record,ledger){
   if(Number.isFinite(record.netAssets))return record.netAssets;
   if(record.legacy)return null;
   if(record.day>=state.day)return record.day===state.day&&state.phase==='closed'?netWealth(state):null;

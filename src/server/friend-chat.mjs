@@ -22,13 +22,13 @@ async function chatLatest(db, userId) {
 
 async function chatRoomView(db, code, userId, before=null) {
   const {results:roster}=await db.prepare(`
-    SELECT row_number() OVER (ORDER BY rowid) AS number, nickname, member_id=?2 AS own
+    SELECT row_number() OVER (ORDER BY rowid) AS number, nickname, avatar, member_id=?2 AS own
     FROM friend_room_members WHERE room_code=?1 AND EXISTS (
       SELECT 1 FROM friend_room_members WHERE room_code=?1 AND member_id=?2
     ) ORDER BY rowid
   `).bind(code,userId).all();
   if (!roster.length) return chatError('이 채팅방에 먼저 참여해 줘.',404);
-  const members=roster.map(({number,nickname,own})=>({number,nickname:displayNickname(nickname,number),own:Boolean(own)}));
+  const members=roster.map(({number,nickname,avatar,own})=>({number,nickname:displayNickname(nickname,number),own:Boolean(own),...(avatar?{avatar}:{})}));
   const {results}=await db.prepare(`
     SELECT m.id, m.kind, m.content, m.amount, m.assets_total AS assetsTotal, m.debt_total AS debtTotal,
       m.sent_at AS sentAt, (m.author_id=?2) AS own,

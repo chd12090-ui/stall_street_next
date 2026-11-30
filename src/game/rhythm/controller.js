@@ -12,7 +12,7 @@ function petPressure(stroke, now) {
 }
 
 export function mountRhythmGame(root, {
-  scope, onReady, onPayout, onPlayingChange, onNegotiate, getShifts, getWorkDayLabel, getAssemblyPay,
+  scope, onReady, onPayout, onPlayingChange, onNegotiate, getShifts, getWorkDayLabel, getAssemblyPay, getAvatar=()=>0,
 }) {
   const $ = id => root.querySelector('#'+id);
   const listeners = new AbortController();
@@ -40,6 +40,7 @@ export function mountRhythmGame(root, {
   const pauseButton = $('pause');
   const negotiationButton = $('pay-negotiation');
   const picker = $('beat-picker');
+  const musicSettings = $('music-settings');
   const beatOptions = Array.from(picker.querySelectorAll('[data-chart]'));
   const beatToggles = Array.from(picker.querySelectorAll('[data-playlist-chart]'));
   const primary = $('primary');
@@ -58,7 +59,7 @@ export function mountRhythmGame(root, {
   let selectedChart = SEAT_CHART;
   const waitingSince = performance.now();
   let roundKey = '';
-  let lastWorkDay;
+  let firstWorkDay,lastWorkDay;
   let registering = false;
   let playAttempt = 0;
   let controlsLocked = false;
@@ -107,9 +108,10 @@ export function mountRhythmGame(root, {
     updatePaymentStatus();
   });
   function recordResult(state) {
+    if (!roundKey) return;
     const time = Date.now();
     lastWorkDay = getWorkDayLabel(time);
-    if (!roundKey) return;
+    firstWorkDay ??= lastWorkDay;
     outbox.add({id:roundKey,time,chartId:state.chart.id,pay:state.pay,
       accuracy:state.accuracy,perfect:state.perfect,good:state.good,
       miss:state.miss,stray:state.stray,maxCombo:state.maxCombo,endedEarly:state.endedEarly});
@@ -129,15 +131,17 @@ export function mountRhythmGame(root, {
     if (el.textContent!==value) el.textContent=value;
   }
   function setPicker(open,restoreFocus=false) {
-    if (open===!picker.hidden) return;
+    if (open===picker.hasAttribute('data-open')) return;
     if (restoreFocus) musicToggle.focus({preventScroll:true});
-    picker.hidden=!open;
+    picker.inert=!open;
+    picker.toggleAttribute('data-open',open);
     musicToggle.setAttribute('aria-expanded',String(open));
   }
-  listen(musicToggle,'click',()=>setPicker(picker.hidden));
-  listen(document,'pointerdown',event=>{
-    if (!picker.hidden && !event.composedPath().includes($('music-settings'))) setPicker(false);
-  });
+  const closeOutsidePicker=event=>{
+    if (!picker.inert && !event.composedPath().includes(musicSettings)) setPicker(false);
+  };
+  listen(musicToggle,'click',()=>setPicker(picker.inert));
+  listen(document,'pointerdown',closeOutsidePicker);
 
   function lockControls(locked) {
     if (controlsLocked===locked) return;
@@ -161,7 +165,6 @@ export function mountRhythmGame(root, {
     const canChoose=!live && !registering;
     lockControls(!canChoose);
     if (status==='playing' && !roundKey) roundKey=newRoundKey();
-    const stats=state.outgoing ?? state;
     clock.hidden=canChoose;
     if (!clock.hidden) {
       const remaining=live ? state.duration-state.time : selectedChart?.duration ?? 0;
@@ -190,8 +193,8 @@ export function mountRhythmGame(root, {
     nextTrack.hidden=!transition;
     if (transition) write('next-cue',String(state.nextCountdown));
     if (!canChoose) {
-      write('session-pay','+'+money(live ? stats.pay : 0));
-      write('assembled',String(live ? stats.perfect+stats.good : 0));
+      write('session-pay','+'+money(live ? state.pay : 0));
+      write('assembled',String(live ? state.perfect+state.good : 0));
     }
     const comboText = status==='playing' && state.combo>=2 ? state.combo+' Combo!' : '';
     combo.hidden = !comboText;
@@ -293,13 +296,13 @@ export function mountRhythmGame(root, {
     }
   }
   for (const option of beatOptions) listen(option,'click',()=>{
-    if (registering || picker.hidden || option.disabled) return;
+    if (registering || picker.inert || option.disabled) return;
     setPicker(false,true);
     selectChart(charts.get(option.dataset.chart));
     syncInterface(engine.getState());
   });
   for (const toggle of beatToggles) listen(toggle,'change',()=>{
-    if (registering || picker.hidden) return;
+    if (registering || picker.inert) return;
     playMenuClick();
     const id=toggle.dataset.playlistChart;
     if (toggle.checked) excludedCharts.delete(id);
@@ -322,6 +325,7 @@ export function mountRhythmGame(root, {
     try {
       if (resuming) await engine.resume();
       else {
+        firstWorkDay=lastWorkDay=undefined;
         roundKey=newRoundKey();
         await engine.start(selectedChart);
       }
@@ -394,8 +398,23 @@ export function mountRhythmGame(root, {
   listen(root,'keydown',event=>{
     if (event.defaultPrevented || event.target.closest?.('dialog') ||
         (modal.open && modal.dataset.view!=='result') || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.code==='Escape' && !picker.hidden) {
+    if (event.key==='Escape' && !picker.inert) {
       event.preventDefault();setPicker(false,true);return;
+    }
+    if (event.key==='Tab' && !picker.inert) {
+      requestAnimationFrame(()=>{
+        if (picker.isConnected && !musicSettings.contains(root.getRootNode().activeElement)) setPicker(false);
+      });
+    }
+    const isSongOption=beatOptions.includes(event.target);
+    if ((event.target===musicToggle || isSongOption) && (event.key==='ArrowDown' || event.key==='ArrowUp')) {
+      const direction=event.key==='ArrowDown'?1:-1;
+      const enabled=beatOptions.filter(option=>!option.disabled);
+      const current=isSongOption?enabled.indexOf(event.target):direction>0?-1:enabled.length;
+      event.preventDefault();
+      setPicker(true);
+      enabled[Math.max(0,Math.min(enabled.length-1,current+direction))]?.focus();
+      return;
     }
     if (event.code==='Escape' && controlsLocked) {
       event.preventDefault();event.stopPropagation();showPauseMenu();return;
@@ -427,9 +446,10 @@ export function mountRhythmGame(root, {
     const pausing=which==='pause';
     write('dialog-title',pausing?'일시정지':state.endedEarly?'중간 정산':'작업 정산');
     body.innerHTML='<div class="dialog-metric"><span></span><strong>+'+money(state.pay)+'</strong></div>';
+    const workDays = firstWorkDay&&firstWorkDay!==lastWorkDay ? firstWorkDay+'~'+lastWorkDay : lastWorkDay;
     body.querySelector('.dialog-metric span').textContent=pausing
       ? '지금까지 번 성과급'
-      : (lastWorkDay ?? getWorkDayLabel(Date.now()))+' 작업 성과급';
+      : (workDays ?? getWorkDayLabel(Date.now()))+' 작업 성과급';
 
     if (pausing) {
       dialogAction('끝내고 정산',()=>engine.finish(),true);
@@ -475,12 +495,13 @@ export function mountRhythmGame(root, {
       const screen = gameScreen.getBoundingClientRect();
       const arrow = returnHome.getBoundingClientRect();
       const shortcut = {left:arrow.left-screen.left,top:arrow.top-screen.top,bottom:arrow.bottom-screen.top};
-      camera = workshopCamera(width,height,Math.max(72,fieldEnd-84),field.offsetTop,shortcut);
+      camera = workshopCamera(width,height,fieldEnd,field.offsetTop,shortcut);
       const card = investmentCard.getBoundingClientRect();
       const menu = negotiationButton.getBoundingClientRect();
       for (const [cat,area] of Object.entries(workshopCatAreas)) {
         const target = projectSceneArea(area,camera,width,height);
-        let shift = 0;
+        let shift = cat==='worker' ? camera.workerOffset ?? 0 : 0;
+        target.left += shift*width/camera.width;
         if (cat==='beam' && screen.top+target.top<card.bottom && screen.top+target.top+target.height>card.top) {
           // On short screens the cat can sit farther along the beam, between the two HUD panels.
           shift = Math.max(0,Math.ceil((card.right-screen.left+2-target.left)*camera.width/width));
@@ -532,7 +553,7 @@ export function mountRhythmGame(root, {
     const beat=still ? .12 : (now-waitingSince)*SEAT_CHART.bpm/60000;
     const frame=waiting ? waitingFrame(beat) : state;
     if (waiting && registering) frame.notes=[];
-    drawStage(scene,frame,still,camera,pets);
+    drawStage(scene,frame,still,camera,pets,getAvatar());
     if (!painted) {
       painted=true;
       onReady();
@@ -559,7 +580,7 @@ export function mountRhythmGame(root, {
   // The host may leave via the tab bar as well as the workshop's own arrow.
   // Finish synchronously so a partial shift is queued before audio is disposed.
   function settleUnfinished() {
-    if (engine.getState().pay > 0) engine.finish(true);
+    if (engine.roundPay > 0) engine.finish(true);
   }
   listen(window,'pagehide',settleUnfinished);
   return {

@@ -2,7 +2,7 @@ import {CAT_AWAKE_COMBO, conveyorTravel, INPUT_GRACE, PRESS, pressGrade, pressWi
 import {makeKit} from './sound-kit.js';
 import {SEAT_CHART, makeScore, nextChart} from './score.js';
 import {cuePitch, endingGroove, endingPitches, makeBacking, makeIntro, pitchRate} from './music.js';
-import {startingAssemblyPay} from '../salary-negotiation.mjs';
+import {maxAssemblyPay,startingAssemblyPay} from '../salary-negotiation.mjs';
 import {gameAudioContext} from '../game-audio.mjs';
 
 const masterLevel = .9;
@@ -24,6 +24,20 @@ const startupHold = 1;
 const startupDuration = startupSeconds + startupHold;
 const transitionSeconds = 3;
 const startupCountdown = remaining => Math.max(0,Math.min(startupSeconds,Math.ceil(remaining-startupHold)));
+const rewardComboLimit = 100;
+const rewardGrowth = .75;
+const fullRewardProgress = Math.log1p((rewardComboLimit-1)*rewardGrowth);
+
+function comboReward(base,cap,combo) {
+  // Log growth reaches about halfway by hit 10, then tapers to the cap at hit 100.
+  const progress = Math.log1p((Math.min(combo,rewardComboLimit)-1)*rewardGrowth)/fullRewardProgress;
+  return Math.round(base+(cap-base)*progress);
+}
+
+function hitAccuracy({perfect,good,miss,stray}) {
+  const counted = perfect+good+miss+stray;
+  return counted ? Math.round((perfect+good)/counted*100) : 0;
+}
 
 class SoundDesk {
   constructor() {
@@ -259,7 +273,7 @@ export class RhythmEngine {
     this.activeAudio = false;
     this.lineMotion = null;
     this.rearPreviewFrom = -Infinity;
-    this.resetStats();
+    this.resetSession();
     this._hiddenOnExit = () => this.pause();
     this._hidden = () => { if (document.hidden) this._hiddenOnExit(); };
     this._interrupted = () => {
@@ -275,8 +289,15 @@ export class RhythmEngine {
     window.addEventListener('pagehide', this._hiddenOnExit);
   }
 
-  resetStats() {
+  resetSession() {
     this.combo = this.maxCombo = this.pay = this.perfect = this.good = this.miss = this.stray = 0;
+    this.resetRound();
+  }
+
+  resetRound() {
+    const {pay,perfect,good,miss,stray} = this;
+    this.roundOpening = {pay,perfect,good,miss,stray};
+    this.roundMaxCombo = this.combo;
     this.lastPress = -Infinity;
     this.pressNote = null;
     this.catBounceBeat = -Infinity;
@@ -288,6 +309,7 @@ export class RhythmEngine {
   }
 
   get spb() { return 60 / this.chart.bpm; }
+  get roundPay() { return this.pay - this.roundOpening.pay; }
   get running() {
     return this.mode === 'starting' || this.mode === 'countdown' || this.mode === 'playing' || this.mode === 'transition';
   }
@@ -308,7 +330,6 @@ export class RhythmEngine {
     const lineBeat = line ? line.beat+beat-line.startBeat : beat;
     const beltTravel = line ? line.travel+conveyorTravel(bridgeTime,line.speed,this.chart) : beat*this.chart.belt;
     const elapsedBeat = starting || this.mode === 'countdown' || transition ? this.readyBeat : Math.max(0,beat);
-    const counted = this.perfect + this.good + this.miss + this.stray;
     const section = this.chart.sections[Math.floor(elapsedBeat/8)];
     const now = nowSeconds();
     return {
@@ -321,7 +342,7 @@ export class RhythmEngine {
       outgoing:transition ? this.previousRound : null, transitionElapsed:transition ? Math.max(0,bridgeTime) : 0,
       notes:this.notes, section, combo:this.combo, maxCombo:this.maxCombo, perfect:this.perfect,
       good:this.good, miss:this.miss, stray:this.stray, pay:this.pay, total:this.notes.length,
-      accuracy:counted ? Math.round((this.perfect + this.good) / counted * 100) : 0,
+      accuracy:hitAccuracy(this),
       endedEarly:this.endedEarly,
       pressAge:this.running ? now-this.lastPress : Infinity, pressNote:this.pressNote,
       catImpactAge:(beat-this.catBounceBeat)*this.spb-PRESS.drop,
@@ -470,8 +491,7 @@ export class RhythmEngine {
     this.segue = segue;
     this.previousRound = completed;
     this.loadChart(segue.following.chart);
-    this.resetStats();
-    this.combo = this.maxCombo = completed.combo;
+    this.resetRound();
     this.recording = segue.following.buffer;
     this.armClock(0,0,segue.at+transitionSeconds,transitionSeconds);
     this.rearPreviewFrom = this.countStartBeat;
@@ -663,8 +683,8 @@ export class RhythmEngine {
     else {
       this.combo++;
       this.maxCombo = Math.max(this.maxCombo, this.combo);
-      const comboBonus = Math.floor(Math.min(this.combo, 100) / 10) * 100;
-      earned = this.assemblyPay[kind] + comboBonus;
+      this.roundMaxCombo = Math.max(this.roundMaxCombo,this.combo);
+      earned = comboReward(this.assemblyPay[kind],maxAssemblyPay[kind],this.combo);
       this.pay += earned;
     }
     if (kind !== 'miss') this.pressNote = note;
@@ -731,11 +751,15 @@ export class RhythmEngine {
     this.endedEarly = early;
     this.mode = 'result';
     const completed = this.getState();
-    this.onRoundEnd(completed);
+    // Keep receipts per song so the cumulative result can never pay an earlier song again.
+    const opening = this.roundOpening;
+    const round = {pay:this.roundPay,perfect:this.perfect-opening.perfect,good:this.good-opening.good,
+      miss:this.miss-opening.miss,stray:this.stray-opening.stray,maxCombo:this.roundMaxCombo};
+    this.onRoundEnd({...completed,...round,accuracy:hitAccuracy(round)});
     if (segue) { this.continueRound(segue,completed); return; }
     this.segue = null;
     this.desk.silence();
-    if (this.activeAudio && !early && this.pay > 0 && !this.chart.recording) this.desk.cadence(this.chart);
+    if (this.activeAudio && !early && round.pay > 0 && !this.chart.recording) this.desk.cadence(this.chart);
     this.onChange(completed);
   }
 
@@ -750,7 +774,7 @@ export class RhythmEngine {
     this.activeAudio = false;
     this.waitingForAudioAt = undefined;
     this.notes = [];
-    this.resetStats();
+    this.resetSession();
     if (notify) this.onChange(this.getState());
   }
 

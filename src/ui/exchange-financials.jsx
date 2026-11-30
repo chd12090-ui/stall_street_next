@@ -5,6 +5,7 @@ import {financialHistory,getValuation} from '../game/analysis-metrics.mjs';
 import {cash,number,shortValue} from '../game/broker-data.mjs';
 import {currencies,stocks} from '../game/world.mjs';
 import {quoteInfo} from '../game/tape.mjs';
+import {TermHelp} from './controls.jsx';
 
 const valuationMetrics=[['pe','PER'],['pb','PBR'],['ps','PSR']];
 const filingPeriods=[['quarter','분기'],['annual','연간']];
@@ -15,8 +16,12 @@ const bankStability=[['bankCapitalShare','자기자본비율','ratio'],['bankCas
 const analysisSection={profitability:'performance',growth:'performance',liquidity:'stability',
   activity:'finances',cash:'finances',valuation:'valuation'};
 const investmentMetrics=[
-  ['marketCap','시가총액','cap'],['dividendYield','배당수익률','ratio'],['pb','PBR','multiple'],
-  ['pe','PER','multiple'],['roe','ROE','ratio'],['ps','PSR','multiple'],
+  ['marketCap','시가총액','cap','현재 주가에 유통 중인 보통주 수를 곱한 금액이야. 시장에서 회사 주식 전체를 얼마로 평가하는지 보여 줘.'],
+  ['dividendYield','배당수익률','ratio','최근 12개월 동안 주식 한 주에 지급된 배당금을 현재 주가로 나눈 비율이야.'],
+  ['pb','PBR','multiple','주가순자산비율이야. 현재 주가가 주당 순자산의 몇 배인지 보여 줘.'],
+  ['pe','PER','multiple','주가수익비율이야. 현재 주가가 최근 12개월간 주당순이익의 몇 배인지 보여 줘.'],
+  ['roe','ROE','ratio','자기자본이익률이야. 최근 12개월간 10%라면 평균 자기자본 100원당 순이익 10원을 벌었다는 뜻이야.'],
+  ['ps','PSR','multiple','주가매출비율이야. 시가총액이 최근 12개월 매출의 몇 배인지 보여 줘.'],
 ];
 
 function MetricSwitch({label,items,selected,onSelect,className='bk-segment bk-finance-switch'}){
@@ -29,15 +34,15 @@ function MetricSwitch({label,items,selected,onSelect,className='bk-segment bk-fi
 export function MetricsSection({headingId,title,rows,details=false,children}){
   return <section className="bk-finance-section" aria-labelledby={headingId}>
     <header className="bk-finance-heading"><h2 id={headingId}>{title}</h2></header>
-    <dl className={'bk-investment-metrics'+(details?' bk-fund-metadata':'')}>{rows.map(([label,value])=>
-      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <dl className={'bk-investment-metrics'+(details?' bk-fund-metadata':'')}>{rows.map(([label,value,help])=>
+      <div key={label}><dt>{help?<TermHelp label={label}>{help}</TermHelp>:label}</dt><dd>{value}</dd></div>)}</dl>
     {children}
   </section>;
 }
 
 function InvestmentMetrics({state,index,bundle,currency}){
   const values=getValuation(bundle,quoteInfo(state,index).price);
-  const rows=investmentMetrics.map(([id,label,unit])=>[label,metricValue(values[id],unit,currency,2)]);
+  const rows=investmentMetrics.map(([id,label,unit,help])=>[label,metricValue(values[id],unit,currency,2),help]);
   return <MetricsSection headingId="bk-investment-heading" title="투자 지표" rows={rows}/>;
 }
 

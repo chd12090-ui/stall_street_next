@@ -1,10 +1,11 @@
 export const recordedPerformancePay=bill=>bill?.workshopPay??bill?.bonus??0;
+export const recordedFixedPay=bill=>bill?.fixedPay??(Number.isFinite(bill?.income)?bill.income-recordedPerformancePay(bill):null);
 
 export function recordedWageDeposits(bill){
   if(!Number.isFinite(bill?.income))return [];
   const {income,incomeSeq}=bill;
   const performance=recordedPerformancePay(bill);
-  const fixed=bill.fixedPay??income-performance;
+  const fixed=recordedFixedPay(bill);
   const hasBreakdown=[bill.fixedPay,bill.workshopPay,bill.bonus].some(Number.isFinite);
   if(hasBreakdown&&fixed>=0&&performance>=0&&fixed+performance===income){
     return [

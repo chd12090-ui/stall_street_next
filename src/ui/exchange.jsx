@@ -173,8 +173,8 @@ function Chart({state}){
     <canvas id="terminal-plot" tabIndex={0} role="application" aria-controls="candle-inspect" aria-label={chartName+'. 탭하거나 방향키를 누르면 선택한 가격을 확인해. 두 손가락, 마우스 휠 또는 +와 −로 확대·축소하고 좌우로 밀어 이동해.'}/>
     <div className="tf-tabs" role="group" aria-label="봉 주기"><span className="tf-intraday">
       {menuItem(intradayFrame,minuteFrames.find(([id])=>id===intradayFrame)[1],chart.isIntraday)}
-      <label className="tf-period-picker"><Select className="ui-compact" id="chart-intraday" aria-label="틱·분봉 주기" value={intradayFrame}>
-        {minuteFrames.map(([id,name])=><option key={id} value={id}>{name}</option>)}</Select></label></span>
+      <span className="tf-period-picker"><Select caretOnly className="ui-compact" id="chart-intraday" aria-label="틱·분봉 주기" value={intradayFrame}>
+        {minuteFrames.map(([id,name])=><option key={id} value={id}>{name}</option>)}</Select></span></span>
       {longFrames.map(([id,label])=>menuItem(id,label,tf===id))}</div>
   </section>;
 }

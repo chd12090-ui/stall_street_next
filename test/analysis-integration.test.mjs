@@ -65,6 +65,8 @@ test('instrument information uses metric tiles and period switches, and the char
   assert.match(info,/^<div class="bk-financials"><section[^>]*aria-labelledby="bk-investment-heading".*투자 지표<\/h2>.*시가총액.*배당수익률.*PBR.*PER.*ROE.*PSR.*가치평가지표<\/h2>/);
   const tiles=info.match(/<dl class="bk-investment-metrics">(.*?)<\/dl>/)[1];
   assert.equal(tiles.match(/<div>/g).length,6);
+  assert.deepEqual([...tiles.matchAll(/aria-label="([^"]+) 설명" aria-expanded="false"/g)].map(match=>match[1]),
+    ['시가총액','배당수익률','PBR','PER','ROE','PSR']);
   assert.match(info,/>주당순이익<.*>매출</);
   assert.match(info,/>부채비율<.*>유동비율</);
   assert.match(info,/aria-label="실적 조회 기간".*?aria-pressed="true">분기<\/button>.*?aria-pressed="false">연간<\/button>/);

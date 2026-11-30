@@ -1,7 +1,8 @@
 """Paint the bank's back entrance and the paper-game poses on one shared pixel grid."""
 
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from io import BytesIO
+from shutil import which
 from xml.etree import ElementTree as ET
 import json
 import subprocess
@@ -14,7 +15,13 @@ from draw_pixel_scenes import box, pixel_sign, slab, stroke
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / 'public/art'
 SIZE = (162, 132)
-FUR, MARK, CREAM = '#dbb27e', '#ac8059', '#f1d4a2'
+# The mask patches and markings are drawn in the player's local coordinates.
+COATS = {
+    'tabby': ('#dbb27e', '#ac8059', '#f1d4a2'),
+    'smoke': ('#8a98a0', '#5b6d7d', '#babcad'),
+    'calico': ('#ebdac2', '#ad7855', '#f4e7d3'),
+}
+CALICO_DARK = '#57515d'
 JACKET, FABRIC, PAW = '#526e65', '#425b54', '#474d48'
 TEAR, TEAR_LIGHT = '#82b7ca', '#c8e9ec'
 
@@ -140,21 +147,26 @@ def entrance():
     return im
 
 
-def player_head():
+def player_head(skin):
     """Bake the registered head from the player's calm pose, facing the teller."""
-    root = ET.parse(ART/'player/pose-2.svg').getroot()
+    directory = ART/'player'
+    if skin != 'tabby':
+        directory /= skin
+    root = ET.parse(directory/'pose-2.svg').getroot()
     head = next(node for node in root.iter() if node.get('data-part') == 'head')
     head.attrib.pop('transform')
     root[:] = [head]
     root.set('viewBox', '0 0 19 16')
     root.set('width', '38')
     root.set('height', '32')
-    with TemporaryDirectory() as folder:
-        src, target = Path(folder)/'head.svg', Path(folder)/'head.png'
-        ET.ElementTree(root).write(src)
-        subprocess.run(['inkscape',str(src),'--export-png-antialias=0',
-                        '--export-filename='+str(target)],check=True)
-        return ImageOps.mirror(Image.open(target).convert('RGBA'))
+    ET.register_namespace('', 'http://www.w3.org/2000/svg')
+    if which('inkscape'):
+        renderer = ['inkscape','--pipe','--export-type=png','--export-png-antialias=0','--export-filename=-']
+    else:
+        render = "require('sharp')(require('node:fs').readFileSync(0)).png().toBuffer().then(bytes=>process.stdout.write(bytes));"
+        renderer = ['node','-e',render]
+    png = subprocess.run(renderer, input=ET.tostring(root), stdout=subprocess.PIPE, check=True, cwd=ROOT).stdout
+    return ImageOps.mirror(Image.open(BytesIO(png)).convert('RGBA'))
 
 
 def startled_head(head):
@@ -162,40 +174,51 @@ def startled_head(head):
     squint=head.copy()
     d=ImageDraw.Draw(squint)
     for x in (12,28):
-        box(d,(x,16,x+1,19),FUR)
+        box(d,(x,16,x+1,19),head.getpixel((x,15)))
         box(d,(x-1,18,x+2,19),'#423633')
     return squint
 
 
-def player(im, head, pose):
-    # The new standing pose follows the warm flat coat, thick tail pixels and
-    # paired hind feet of pose-2; the head above them is the original asset.
+def player(im, head, pose, skin):
+    fur, mark, paw = COATS[skin]
     dx, dy = {'hit':(-1,0),'recoil':(-4,0),'recover':(-3,0),'cry':(-2,0),
               'throw':(2,2),'cock':(-1,-1)}.get(pose,(0,0))
     layer = Image.new('RGBA', SIZE)
     d = ImageDraw.Draw(layer)
     slab(d, [(41,96),(33,96),(30,93),(26,93),(26,90),(24,90),(24,84),
              (22,82),(18,82),(16,84),(16,89),(19,92),(19,95),(24,99),
-             (28,100),(36,102),(41,101)], FUR)
-    box(d, (17,83,21,85), MARK)
+             (28,100),(36,102),(41,101)], fur)
+    box(d, (17,83,21,85), mark)
+    if skin == 'calico':
+        slab(d, [(19,85),(22,85),(22,89),(24,89),(24,93),(21,93),
+                 (21,91),(19,91)], CALICO_DARK)
     slab(d, [(41,69),(55,69),(58,73),(60,76),(60,85),(63,93),(62,100),
              (59,101),(59,104),(51,104),(50,100),(46,100),(44,104),
-             (35,104),(35,101),(38,98),(37,92),(36,89),(37,80)], FUR)
-    box(d, (51,98,52,100),MARK)
-    box(d, (37,86,41,87),MARK)
+             (35,104),(35,101),(38,98),(37,92),(36,89),(37,80)], fur)
+    if skin == 'tabby':
+        box(d, (51,98,52,100),mark)
+        box(d, (37,86,41,87),mark)
+    else:
+        # A broad hip patch and lighter bib read at the original sprite size.
+        slab(d, [(39,76),(44,76),(44,81),(46,81),(46,88),(42,88),
+                 (42,92),(38,92),(38,88),(37,88),(37,81),(39,81)], mark)
+        slab(d, [(47,72),(56,72),(56,77),(58,77),(58,82),(55,82),
+                 (55,86),(51,86),(51,82),(48,82),(48,79),(47,79)], paw)
+        if skin == 'calico':
+            box(d,(52,99,59,103),CALICO_DARK)
     # Far paw stays close to the tummy, the near paw handles the red paper.
-    slab(d, [(54,77),(57,77),(60,81),(64,82),(64,85),(58,86),(54,83)], CREAM)
+    slab(d, [(54,77),(57,77),(60,81),(64,82),(64,85),(58,86),(54,83)], paw)
     if pose=='cock':
         slab(d, [(47,81),(44,80),(43,76),(41,73),(37,72),(35,74),(37,80),
-                 (41,84),(45,86),(48,85)], FUR)
+                 (41,84),(45,86),(48,85)], fur)
     elif pose=='throw':
         slab(d, [(49,80),(54,80),(58,84),(65,87),(66,90),(64,92),(58,91),
-                 (53,88),(49,86)], FUR)
-        box(d, (63,88,65,90),CREAM)
+                 (53,88),(49,86)], fur)
+        box(d, (63,88,65,90),paw)
     else:
         slab(d, [(46,80),(50,80),(54,85),(60,86),(61,88),(59,90),(53,90),
-                 (48,87),(46,85)],FUR)
-        box(d,(57,86,60,88),CREAM)
+                 (48,87),(46,85)],fur)
+        box(d,(57,86,60,88),paw)
     head_at = {'hit':(34,43),'recoil':(29,42),'recover':(33,44),'cry':(34,43)}.get(pose,(36,41))
     hurting = pose in ('hit','recoil','recover','cry')
     layer.alpha_composite(startled_head(head) if hurting else head, head_at)
@@ -208,8 +231,8 @@ def player(im, head, pose):
     if pose in ('recover','cry'):
         # Raised paw sits on the struck cheek. Keep the far paw in front of the bib.
         slab(d,[(52,81),(55,76),(60,75),(61,70),(65,67),(68,69),
-                (67,74),(63,78),(59,85),(55,86)],FUR)
-        box(d,(64,68,67,71),CREAM)
+                (67,74),(63,78),(59,85),(55,86)],fur)
+        box(d,(64,68,67,71),paw)
         box(d,(x+10,y+25,x+11,y+27),TEAR_LIGHT)
     im.alpha_composite(layer, (dx,dy))
 
@@ -300,7 +323,7 @@ def paper(draw, colors, x, y, half_width=10, half_depth=5, tilt=0, skew=0):
     draw.point((x,y),fill='#644442' if colors==RED else '#3a596b')
 
 
-def actors(frame, head, staff):
+def actors(frame, head, staff, skin):
     im=Image.new('RGBA',SIZE)
     blue=BLUE_BACK if frame in (6,18,7) else BLUE
     paper(ImageDraw.Draw(im),blue,*BLUE_FLIP.get(frame,(84,108)))
@@ -308,11 +331,11 @@ def actors(frame, head, staff):
     player_pose={1:'cock',2:'throw',16:'throw',3:'throw',11:'hit',12:'recoil',
                  13:'recover',14:'cry',15:'cry'}.get(frame,'still')
     if frame in (11,12):
-        player(im,head,player_pose)
+        player(im,head,player_pose,skin)
         banker(im,staff,banker_pose)
     else:
         banker(im,staff,banker_pose)
-        player(im,head,player_pose)
+        player(im,head,player_pose,skin)
     d=ImageDraw.Draw(im)
     if frame==11:
         # A small warm burst at the actual point of contact, gone before the recoil.
@@ -337,28 +360,30 @@ def actors(frame, head, staff):
     settled=(75,113) if frame in (5,6,7,17,18) else (72,115)
     paper(d,RED,*RED_POSES.get(frame,settled))
     if frame==0:
-        box(d,(56,86,58,87),CREAM)
+        box(d,(56,86,58,87),COATS[skin][2])
     return im
 
 
 def build():
     prefix=ART/'pixel'
     entrance().save(prefix/'rehab-alley.webp',lossless=True,method=6)
-    head=player_head()
     with Image.open(prefix/'bank-staff-still.webp') as sprite:
         staff=sprite.convert('RGBA')
     layout=json.loads(subprocess.check_output(['node','--input-type=module','-e',
         "import {rehabilitationAtlas} from './src/game/rehabilitation-motion.mjs'; console.log(JSON.stringify(rehabilitationAtlas));"],cwd=ROOT))
     left,top,width,height,frames=(layout[key] for key in ('left','top','width','height','frames'))
     rig=(left,top,left+width,top+height)
-    atlas=Image.new('RGBA',(width*frames,height))
-    for i in range(frames):
-        frame=actors(i,head,staff)
-        bounds=frame.getbbox()
-        if bounds[0]<left or bounds[1]<top or bounds[2]>rig[2] or bounds[3]>rig[3]:
-            raise ValueError(f'Frame {i} extends past the actor viewport: {bounds}')
-        atlas.alpha_composite(frame.crop(rig),(width*i,0))
-    atlas.save(prefix/'rehab-paper-poses.webp',lossless=True,method=6)
+    for skin in COATS:
+        head = player_head(skin)
+        atlas=Image.new('RGBA',(width*frames,height))
+        for i in range(frames):
+            frame=actors(i,head,staff,skin)
+            bounds=frame.getbbox()
+            if bounds[0]<left or bounds[1]<top or bounds[2]>rig[2] or bounds[3]>rig[3]:
+                raise ValueError(f'Frame {i} extends past the actor viewport: {bounds}')
+            atlas.alpha_composite(frame.crop(rig),(width*i,0))
+        suffix='' if skin=='tabby' else '-'+skin
+        atlas.save(prefix/f'rehab-paper-poses{suffix}.webp',lossless=True,method=6)
 
 
 if __name__=='__main__': build()

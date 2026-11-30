@@ -14,6 +14,7 @@ import {bindElectionCalendar,refreshElection,shortcutState,voteInElection} from 
 const {FriendsPage,FriendRanking,FriendProfileBody,ElectionPage,InviteBody,ShareBody}=await loadJsx(new URL('../src/ui/social.jsx',import.meta.url));
 const {HomePage}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url));
 const communityPage=(view,state,invite='')=>renderView(FriendsPage,{view,state,invite});
+const weekWithGain=(state,gain)=>Array.from({length:7},(_,i)=>({day:state.day+i,gains:i===0?gain:0,netAssets:5_000_000+gain}));
 
 test('friends retain both sides and timestamps, old messages migrate once and private reactions persist',async()=>{
   const store=new Map(),now=Date.now();
@@ -58,25 +59,26 @@ test('five bots have independent chat rooms and appear in the settled ranking',a
   t.after(()=>{globalThis.localStorage=storage;});
   const state=initial();
   const waiting=communityPage('',state);
-  assert.match(waiting,/data-act="chat-invite" aria-haspopup="dialog">초대하기<\/button>/);
+  for(const [action,label,icon] of [['chat-invite','초대하기','friend-invite'],['friend-rank','순위보기','trophy'],['friend-settings','설정','gear']]){
+    assert.match(waiting,new RegExp('data-act="'+action+'" aria-label="'+label+'"[^>]*><i aria-hidden="true" class="ico i-'+icon+'"></i></button>'));
+  }
   assert.match(renderView(InviteBody,{}),/data-act="change-room">친구 방 만들러 가기<\/button>/);
-  assert.match(waiting,/data-act="friend-rank" aria-haspopup="dialog">순위보기<\/button>/);
   assert.match(waiting,/<section class="friend-chat-list" aria-label="친구 채팅방"><ul aria-label="채팅 목록"><li/);
   assert.doesNotMatch(waiting,/friends-footwashing|friend-podium|친구 메뉴|<h2[^>]*>채팅<\/h2>/);
   const rankView=()=>renderView(FriendRanking,{state});
   const initialRank=rankView();
   assert.match(initialRank,/role="dialog" aria-modal="true" aria-labelledby="dialog-title"/);
-  assert.match(initialRank,/<h2 id="dialog-title">손익 순위<\/h2><\/div>/);
-  assert.match(initialRank,/<footer[^>]*><button[^>]*data-act="day-summary">하루 정산 보기<\/button><\/footer>/);
+  assert.match(initialRank,/<h2 id="dialog-title">손익 순위<\/h2>/);
+  assert.doesNotMatch(initialRank,/data-act="day-summary"|하루 정산 보기|Day \d+ 마감 기준/);
   assert.match(initialRank,/<div id="rank-mural" class="rank-mural" role="group"/);
-  assert.doesNotMatch(initialRank,/rank-leading|rank-witness |class="rank-list"/);
-  assert.equal(initialRank.match(/data-act="friend-profile"/g).length,6);
-  assert.match(initialRank,/aria-label="나 프로필, 미정산"[^>]*><span class="rank-caption rank-caption-unsettled"><small>미정산<\/small><strong>나<\/strong>/);
+  assert.match(initialRank,/1주차 집계 중/);
+  assert.match(initialRank,/class="rank-list"/);
+  assert.equal(initialRank.match(/data-act="friend-profile"/g).length,12);
+  assert.match(initialRank,/aria-label="나 프로필, 미정산"/);
   const actor=(markup,key)=>markup.match(new RegExp('<button[^>]+class="rank-portrait"[^>]+data-value="'+key+'"[^>]*>[\\s\\S]*?<\\/button>'))?.[0]??'';
   const before=ranking(state);
-  assert.equal(before.filter(p=>p.rank).length,5);
-  assert.equal(before.find(p=>p.me).rank,null);
-  assert.match(actor(initialRank,before.filter(p=>p.rank).at(-1).key),/data-role="washer" data-rank="5"/);
+  assert.ok(before.every(p=>p.rank===null));
+  assert.doesNotMatch(initialRank,/data-role="washer"|data-role="winner"/);
   assert.match(actor(initialRank,'self'),/data-role="witness"/);
   assert.equal(testFriends.length,5);
   const now=Date.now();
@@ -89,12 +91,15 @@ test('five bots have independent chat rooms and appear in the settled ranking',a
     assert.ok(threadRows(friend.room).at(-1).content);
     assert.ok(botTradingSnapshot(friend,now).positions.every(p=>Number.isFinite(p.costKRW)));
   }
-  state.history.push({day:state.day,gains:1_000_000});
+  state.history=weekWithGain(state,1_000_000);
   const current=ranking(state);
   assert.equal(current.length,6);
   assert.ok(current.every(p=>Number.isFinite(p.profit)&&Number.isInteger(p.rank)));
   const settled=rankView();
-  assert.match(settled,/<p>Day [0-9]+ 마감 기준<\/p>/);
+  assert.match(settled,/1주차 마감 기준/);
+  assert.doesNotMatch(settled,/Day \d+ 마감 기준/);
+  const list=settled.slice(settled.indexOf('class="rank-list"'));
+  assert.deepEqual([...list.matchAll(/data-value="([^"]+)"/g)].map(match=>match[1]),current.map(person=>person.key));
   for(const [index,person] of current.entries()){
     const button=actor(settled,person.key);
     assert.ok(button.includes('<small>'+person.rank+'위</small><strong>'+person.name+'</strong>'));
@@ -112,7 +117,7 @@ test('five bots have independent chat rooms and appear in the settled ranking',a
   state.history[0].gains=current.filter(p=>!p.me)[3].profit;
   const skipped=rankView();
   assert.match(actor(skipped,current.at(-1).key),/data-role="washer" data-rank="6"/);
-  assert.equal(skipped.match(/data-act="friend-profile"/g).length,current.length);
+  assert.equal(skipped.match(/data-act="friend-profile"/g).length,current.length*2);
   state.history[0].gains=current.at(-1).profit;
   const tiedLast=rankView();
   assert.equal((tiedLast.match(/<small>공동 5위<\/small>/g)||[]).length,2);
@@ -152,9 +157,10 @@ test('the chat list shows every other room member before anyone sends a message'
   t.after(()=>{globalThis.localStorage=storage;});
   const code='ABCD2345EFGH6789';
   const members=[{number:1,nickname:'테스트 방장',own:true}];
+  const messages=[{id:1,own:false,kind:'text',content:'이전 메시지',senderName:'친구'}];
   t.mock.method(globalThis,'fetch',async url=>Response.json(url==='./api/rooms'
     ? {code,nickname:members[0].nickname,mode:'multiplayer',host:true,started:true,participants:1}
-    : {code,participants:members.length,members,messages:[],earlier:false}));
+    : {code,participants:members.length,members,messages,earlier:false}));
   await enterRoom({action:'create'});
   const previousLocation=globalThis.location;
   globalThis.location=new URL('https://game.example/#league');
@@ -162,13 +168,13 @@ test('the chat list shows every other room member before anyone sends a message'
   const invite=renderView(InviteBody,{});
   assert.ok(invite.includes('value="https://game.example/?room='+code+'"'));
   assert.match(invite,/data-act="chat-copy">초대 링크 복사<\/button>/);
-  await refreshChat();
+  assert.equal((await refreshChat()).incoming,null);
 
   // Simulate the list already being open when guests join the room.
   const state=initial();
   const before=communityPage('',state);
   assert.doesNotMatch(before,/방 참가자|data-chat-member|테스트 방장/);
-  const ledByPlayer={...state,history:[{day:state.day,gains:1_000_000}]};
+  const ledByPlayer={...state,history:weekWithGain(state,1_000_000)};
   assert.match(renderView(FriendRanking,{state:ledByPlayer}),/<small>1위<\/small><strong>테스트 방장<\/strong>/);
   const page={dataset:{thread:'',joining:'false'}};
   const root={querySelector:()=>page};
@@ -177,6 +183,7 @@ test('the chat list shows every other room member before anyone sends a message'
   t.after(unsubscribe);
   for(let number=2;number<=10;number++)members.push({number,nickname:'친구 '+number,own:false});
   members[1].nickname='친구<하나>';
+  members[1].avatar=1;
   assert.equal((await refreshChat()).changed,true);
   assert.equal(paintChat(root,''),true);
   assert.equal(updates,1);
@@ -194,19 +201,28 @@ test('the chat list shows every other room member before anyone sends a message'
   assert(!roster.some(p=>p.key==='member-1'));
   const visitor=findFriendProfile(ledByPlayer,'member-2');
   assert.equal(visitor.name,'친구<하나>');
+  assert.equal(visitor.avatar,1);
   assert.equal(visitor.rank,null);
   const galleryPages=[0,1].map(initialPage=>renderView(FriendRanking,{state:ledByPlayer,initialPage}));
+  assert.equal(galleryPages.filter(html=>html.includes('data-member="member-2" data-avatar="1"')).length,1);
+  assert.match(galleryPages[0],/data-member="self" data-avatar="0"/);
   assert.match(galleryPages[0],/data-witness-page="0"/);
   assert.match(galleryPages[1],/data-witness-page="1"/);
-  assert.equal(galleryPages[0].match(/data-act="friend-profile"/g).length,10);
-  assert.equal(galleryPages[1].match(/data-act="friend-profile"/g).length,7);
+  assert.equal(galleryPages[0].match(/class="rank-portrait"/g).length,10);
+  assert.equal(galleryPages[1].match(/class="rank-portrait"/g).length,7);
   for(const guest of roster.filter(person=>person.roomMember)){
     assert.equal(galleryPages.filter(page=>page.includes('data-value="'+guest.key+'"')).length,1);
   }
   const profile=renderView(FriendProfileBody,{state:ledByPlayer,person:visitor});
+  assert.match(profile,/\/art\/pixel\/avatar-1-still\.webp/);
   assert.match(profile,/참관/);
   assert.match(profile,/data-tab="league\/chat"/);
   assert.doesNotMatch(profile,/순자산|누적 투자 손익|friend-reaction/);
+  messages.push({id:5,own:false,senderName:'친구<하나>',kind:'text',content:'새 메시지'});
+  assert.equal((await refreshChat()).incoming.id,5);
+  assert.ok(!(await refreshChat()).incoming);
+  messages.push({id:7,own:true,kind:'text',content:'내 답장'});
+  assert.ok(!(await refreshChat()).incoming);
 });
 
 test('friend subpages use the shared back control and link to their parent',()=>{

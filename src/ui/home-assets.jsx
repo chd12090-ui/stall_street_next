@@ -5,8 +5,8 @@ import {currencies, fmtMoney} from '../game/world.mjs';
 import {workshopWages} from '../game/workshop-wages.mjs';
 import {balance} from '../game/market.mjs';
 import {dailySalary} from '../game/salary-negotiation.mjs';
-import {recordedPerformancePay} from '../game/living.mjs';
-import {Icon} from './controls.jsx';
+import {recordedFixedPay,recordedPerformancePay} from '../game/living.mjs';
+import {Icon,TermHelp} from './controls.jsx';
 import {PixelArt} from './home-art.jsx';
 import {ShareButton} from './exchange-controls.jsx';
 
@@ -26,10 +26,11 @@ function AssetOverview({state}) {
   const performancePay=closedBill?recordedPerformancePay(closedBill):workshopWages(state);
   return <>
     <section className="st-statement" aria-label="자산 명세">
-      <strong className="st-wealth-head">내 순자산</strong>
+      <strong className="st-wealth-head"><TermHelp label="내 순자산">자산 합계에서 은행과 대부 창구에 갚을 돈을 뺀 금액이야. 갚을 돈에는 원금과 이자가 포함돼.</TermHelp></strong>
       <strong className="st-balance" data-status-net="">{won(snap.net)}</strong>
       <ShareButton kind="assets"/>
-      <div className="st-breakdown"><span>자산 합계 <b data-status-assets="">{won(snap.assetsTotal)}</b></span>
+      <div className="st-breakdown"><span><TermHelp label="자산 합계">원화 잔액, 원화로 환산한 외화 잔액, 보유 종목의 현재 평가액을 더한 금액이야.</TermHelp>
+        <b data-status-assets="">{won(snap.assetsTotal)}</b></span>
         <span>갚을 돈 합계 <b>{won(snap.loanTotal)}</b></span></div>
     </section>
     <nav className="st-offices" aria-label="대출 창구">
@@ -51,7 +52,7 @@ function AssetOverview({state}) {
     </section>
     <section className="st-detail-group"><h2>소득</h2>
       <dl className="st-data">
-        <Detail label="고정급">{won(closedBill?.fixedPay??dailySalary(state))}</Detail>
+        <Detail label="고정급">{won(recordedFixedPay(closedBill)??dailySalary(state))}</Detail>
         <Detail label="성과급">{won(performancePay)}</Detail>
         <Detail label="누적급여">{won(earned)}</Detail>
       </dl>

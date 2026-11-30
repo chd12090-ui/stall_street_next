@@ -22,6 +22,11 @@ export function characterPose(mental, preview){
     ?? characterPoses.at(-1);
 }
 
+export function playerPoseSrc(id,avatar=0){
+  const directory=avatar===1?'smoke/':avatar===2?'calico/':'';
+  return '/art/player/'+directory+'pose-'+id+'.svg';
+}
+
 export const homeHandSize={width:72,height:47};
 // Keep the palm over the crown at the larger scale.
 export const handOrigins=Object.fromEntries(characterPoses.map(({id,crown:[x,y]})=>[id,[x-42,y-32]]));
@@ -29,8 +34,8 @@ export const petDuration=240;
 const petCooldown=18;
 const strokes=new WeakMap();
 // A slow connection or a tap in progress must not leave the cat or its hand half-drawn.
-export function whenHomePoseReady(pose,isPetting,display){
-  const image=new Image(),url='/art/player/pose-'+pose.id+'.svg';
+export function whenHomePoseReady(pose,isPetting,display,avatar=0){
+  const image=new Image(),url=playerPoseSrc(pose.id,avatar);
   let timer,active=true;
   const apply=()=>{
     if(!active)return;

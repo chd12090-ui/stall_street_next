@@ -1,4 +1,4 @@
-/* Boxed actions, native choices and disclosures share two minimum heights.
+/* Boxed actions, choices and disclosures share two minimum heights.
    Labels can wrap and increase the height with large text or longer translations. */
 :root {
   --control-regular:44px;
@@ -13,8 +13,27 @@
   --control-active:var(--px-pine);
   --control-on-active:var(--scene-text);
   --control-caret-dark:url("/art/glyphs/control-chevron.svg");
-  --control-caret-light:url("/art/glyphs/control-chevron.svg#light");
+  --dropdown-hover:var(--px-soft);
+  --dropdown-selected:var(--px-pine);
+  --dropdown-on-selected:var(--scene-text);
 }
+.term-label{position:relative;display:inline-flex;align-items:center;justify-self:start;max-width:100%;gap:2px;vertical-align:middle}
+#frame .term-help{
+  display:inline-grid;place-items:center;flex:none;width:24px;height:24px;min-height:24px;
+  padding:0;border:0;background:transparent;color:inherit
+}
+.term-help svg{display:block;fill:currentColor}
+.term-help circle{fill:none;stroke:currentColor;stroke-width:1.6}
+.term-help[aria-expanded="true"] circle{fill:currentColor}
+.term-help[aria-expanded="true"] path{fill:var(--px-paper)}
+.st-statement .term-help[aria-expanded="true"] path{fill:var(--px-pine)}
+.term-label .term-hint{
+  position:absolute;z-index:3;top:calc(100% + 3px);width:min(224px,calc(100cqw - 24px));padding:8px 10px;
+  border:1px solid var(--scene-rule);background:var(--px-pine);color:var(--scene-text);
+  box-shadow:var(--panel-shadow-offset) var(--px-shadow);text-align:start;font:500 var(--body-size)/1.45 var(--ui);
+  white-space:normal;word-break:keep-all;overflow-wrap:anywhere
+}
+.term-hint[data-side="above"]{top:auto;bottom:calc(100% + 3px)}
 .ui-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--px-rule)}
 .ui-tabs>button{
   display:grid;place-items:center;min-block-size:var(--control-regular);padding:7px 4px;
@@ -62,16 +81,6 @@
   inline-size:var(--control-regular);flex-shrink:0;
 }
 #frame .ui-control.ui-icon.ui-compact {inline-size:var(--control-compact)}
-#frame select.ui-select,#frame select.ui-select.ui-compact {
-  appearance:none;-webkit-appearance:none;
-  padding-inline-end:30px;
-  text-align:start;text-overflow:ellipsis;
-  background-image:var(--control-caret-image,var(--control-caret-dark));
-  background-position:right 9px center;background-repeat:no-repeat;background-size:14px 14px;
-}
-#frame select.ui-select.ui-compact {
-  padding-inline-end:25px;background-position:right 6px center;
-}
 #frame .ui-disclosure {
   position:relative;
   display:flex;align-items:center;gap:8px;
@@ -88,9 +97,11 @@
   background:currentColor;opacity:.9;transform:translateY(-50%);
   -webkit-mask:var(--control-caret-dark) center / contain no-repeat;
   mask:var(--control-caret-dark) center / contain no-repeat;
-  pointer-events:none;
+  pointer-events:none;transition:transform .16s ease-out;
 }
 #frame button.ui-select {position:relative;padding-inline-end:30px;text-align:start}
+#frame button.ui-select.ui-compact{padding-inline-end:25px}
+#frame button.ui-select.ui-compact::after{right:6px}
 #frame details[open]>.ui-disclosure::after,
 #frame .ui-disclosure[aria-expanded=true]::after,
 #frame button.ui-select[aria-expanded=true]::after {transform:translateY(-50%) rotate(180deg)}
@@ -101,12 +112,50 @@
 @media (hover:hover) {
   #frame :is(.ui-control,.btn,.ui-select):enabled:hover {filter:brightness(.965)}
 }
-/* iOS presents a zoomed native field below its normal input text size. */
-@supports (-webkit-touch-callout:none) {
-  #frame select.ui-select,#frame select.ui-select.ui-compact {font-size:var(--type-lead)}
+.dropdown{display:inline-flex;min-width:0;max-width:100%;vertical-align:middle}
+#frame .dropdown-trigger{display:block;width:100%}
+.dropdown-value{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dropdown-panel{
+  --dropdown-offset:-5px;
+  position:absolute;z-index:40;overflow:auto;overscroll-behavior:contain;
+  padding:3px;border:1px solid var(--dropdown-border);
+  background:var(--dropdown-surface);color:var(--dropdown-text);
+  box-shadow:var(--panel-shadow-offset) var(--px-shadow),0 5px 12px #172a2138;
+  opacity:0;transform:translateY(var(--dropdown-offset));visibility:hidden;pointer-events:none;
+  transition:opacity .16s ease-out,transform .16s ease-out,visibility 0s linear .16s;
+}
+.dropdown-panel[data-side="above"]{--dropdown-offset:5px}
+.dropdown-panel[data-open]{
+  opacity:1;transform:translateY(0);visibility:visible;pointer-events:auto;transition-delay:0s;
+  animation:dropdown-appear .16s ease-out
+}
+@keyframes dropdown-appear{from{opacity:0;transform:translateY(var(--dropdown-offset))}}
+.dropdown-panel [role="option"]{
+  display:grid;grid-template-columns:minmax(0,1fr) 14px;align-items:center;gap:8px;
+  min-block-size:36px;padding:5px 8px;cursor:pointer;
+  border:1px solid transparent;color:inherit;font:var(--control-label-weight) var(--body-size)/1.35 var(--ui)
+}
+.dropdown-panel [role="option"]:hover{background:var(--dropdown-hover)}
+.dropdown-panel [role="option"][aria-selected="true"]{
+  background:var(--dropdown-selected);color:var(--dropdown-on-selected)
+}
+.dropdown-panel [role="option"][data-active]{border-color:currentColor}
+.dropdown-panel [role="option"][aria-disabled="true"]{opacity:.5;cursor:default}
+.dropdown-group{
+  padding:6px 8px 4px;border-block-start:1px solid var(--dropdown-border);
+  font:var(--control-label-weight) var(--type-note)/1.35 var(--ui);opacity:.8
+}
+.dropdown-panel>div:first-child>.dropdown-group{border-block-start:0}
+.dropdown-check{
+  display:block;width:14px;height:14px;background:currentColor;
+  clip-path:polygon(0 48%,17% 48%,17% 63%,34% 63%,34% 48%,50% 48%,50% 32%,66% 32%,66% 16%,84% 16%,84% 0,100% 0,100% 32%,84% 32%,84% 48%,66% 48%,66% 63%,50% 63%,50% 79%,34% 79%,34% 94%,17% 94%,17% 79%,0 79%)
+}
+@media (prefers-reduced-motion:reduce) {
+  .dropdown-panel[data-open]{animation:none}
+  .dropdown-panel,#frame .ui-disclosure::after,#frame .dropdown-trigger::after{transition:none}
 }
 @media (forced-colors:active) {
-  #frame select.ui-select {appearance:auto;background-image:none}
   #frame .ui-disclosure::after,#frame button.ui-select::after {background:ButtonText;forced-color-adjust:none}
+  .dropdown-panel [role="option"][aria-selected="true"]{background:Highlight;color:HighlightText;forced-color-adjust:none}
 }
 

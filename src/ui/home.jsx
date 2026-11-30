@@ -3,7 +3,7 @@ import {dayLabel, gameClockRate} from '../game/clock-calendar.mjs';
 import {homeClock, investmentSummary, mentalLabel, panelMoney, panelProfit, profitSign} from '../game/home-desk.mjs';
 import {netWealth,todayLiveSpending} from '../game/market.mjs';
 import {fmtMoney} from '../game/world.mjs';
-import {characterPose, floorBleed, handOrigins, homeHandSize, petDuration, whenHomePoseReady} from '../game/player-character.mjs';
+import {characterPose, floorBleed, handOrigins, homeHandSize, petDuration, playerPoseSrc, whenHomePoseReady} from '../game/player-character.mjs';
 import {shortcutState} from '../game/election.mjs';
 import {Icon} from './controls.jsx';
 import {MentalBrain, MentalGauge, PixelArt, StallMouse} from './home-art.jsx';
@@ -14,14 +14,14 @@ import {useViewUpdate} from './exchange-controls.jsx';
 export {AssetsPage} from './home-assets.jsx';
 export {DayReview, DaySlip, MentalBody, SpendingBody, SettlementSummary} from './home-reports.jsx';
 
-export const HomeCharacter=memo(function HomeCharacter({pose}) {
+export const HomeCharacter=memo(function HomeCharacter({pose,avatar=0}) {
   const sprite=useRef(null);
   const [drawing,setDrawing]=useState(pose);
   useEffect(()=>{
     if(drawing===pose)return;
-    return whenHomePoseReady(pose,()=>sprite.current?.classList.contains('petting'),setDrawing);
-  },[drawing,pose]);
-  const url='/art/player/pose-'+drawing.id+'.svg';
+    return whenHomePoseReady(pose,()=>sprite.current?.classList.contains('petting'),setDrawing,avatar);
+  },[drawing,pose,avatar]);
+  const url=playerPoseSrc(drawing.id,avatar);
   const [handX,handY]=handOrigins[drawing.id];
   const [left,top,width,height]=drawing.petBounds;
   const hitArea={
@@ -141,7 +141,7 @@ export function HomeHud({state,workshop=false,playing=false}){
   </div>;
 }
 
-export function HomePage({state,options}) {
+export function HomePage({state,options,avatar=0}) {
   const value=state.mental;
   const dayOpen=state.phase==='open';
   const {latest,characterPreview}=options;
@@ -151,7 +151,7 @@ export function HomePage({state,options}) {
     <div className="pov-art-plane">
       <PixelArt id="room-stall" className="pov-art" width={160} height={320} eager/>
       <StallMouse/>
-      <figure className="pov-character-stage"><HomeCharacter pose={characterPose(value,characterPreview)}/></figure>
+      <figure className="pov-character-stage"><HomeCharacter pose={characterPose(value,characterPreview)} avatar={avatar}/></figure>
     </div>
     <HomeHud state={state}/>
     <div className="pov-dock">{latest && <Headline latest={latest}/>}

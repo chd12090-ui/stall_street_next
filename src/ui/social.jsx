@@ -1,28 +1,30 @@
 import React, {Component, createRef, useSyncExternalStore} from 'react';
 import {readChat, subscribeChat, chatUpdate, groupFallback, shareTarget, previewMessage, previewTime, publishedTime} from '../game/community.mjs';
 import {getRoomSession, roomInviteUrl} from '../game/room-session.mjs';
+import {friendAvatarSrc,friendAvatars} from '../game/friend-avatar.mjs';
+import {coatColumnWidth,coatSheetHeight,muralCoatCells} from '../game/rank-coats.mjs';
 import {threadRows, presence, reactions} from '../game/friend-threads.mjs';
 import {testFriend, testFriends} from '../game/test-friends.mjs';
-import {ranking, muralRoster, badge, signed, color, rate, weekRecords, won} from '../game/league-profile.mjs';
-import {dayLabel} from '../game/clock-calendar.mjs';
-import {characterPose,characterPoses} from '../game/player-character.mjs';
-import {Icon} from './controls.jsx';
+import {ranking, muralRoster, findFriendProfile, badge, signed, color, rate, rankingWeek, won} from '../game/league-profile.mjs';
+import {characterPoses} from '../game/player-character.mjs';
+import {Icon,Sheet} from './controls.jsx';
+import {Select} from './dropdown.jsx';
 export {ElectionPage} from './social-election.jsx';
 
 const faceBounds={
   1:'-2 11 88 88',2:'-2 22 88 88',3:'-4 44 88 88',
-  4:'8 9 100 100',5:'60 67 88 88',6:'84 32 88 88',
 };
-function FriendCat({standing,state,className}) {
+function FriendCat({standing,className}) {
   const rank=standing?.rank;
-  const pose=standing?.me?characterPose(state.mental):characterPoses[rank>=1&&rank<=3?rank-1:1];
+  const pose=characterPoses[rank>=1&&rank<=3?rank-1:1];
   return <svg className={className} viewBox={faceBounds[pose.id]} preserveAspectRatio="xMidYMax meet"
     shapeRendering="crispEdges" aria-hidden="true" focusable="false">
     <use href={'/art/player/pose-'+pose.id+'.svg#cat'}/>
   </svg>;
 }
-function ChatAvatar({standing,room=false}) {
+function ChatAvatar({standing,room=false,avatar}) {
   if (room) return <span className="friend-chat-group-icon" aria-hidden="true"><Icon name="users" /></span>;
+  if (avatar!==undefined) return <img className="community-avatar" src={friendAvatarSrc(avatar)} alt="" />;
   return <span className="community-person-icon" aria-hidden="true"><FriendCat standing={standing} className="community-avatar"/></span>;
 }
 function Reactions({room}) {
@@ -31,8 +33,9 @@ function Reactions({room}) {
       data-act="friend-reaction" data-room={room} data-value={id}>{name}</button>)}
   </div>;
 }
-function InviteButton() {
-  return <button type="button" className="ui-control ui-compact" data-act="chat-invite" aria-haspopup="dialog">초대하기</button>;
+function FriendAction({action,label,icon}) {
+  return <button type="button" className="ui-control ui-icon" data-act={action}
+    aria-label={label} title={label} aria-haspopup="dialog"><Icon name={icon}/></button>;
 }
 function ChatRow({person,standing,messages,state}) {
   const room=person?.room??'chat', latest=messages.at(-1), time=previewTime(latest);
@@ -48,15 +51,17 @@ function ChatRow({person,standing,messages,state}) {
 function ChatList({chat, state}) {
   const people=ranking(state);
   return <>
-    <header className="view-heading"><h1>친구</h1><div className="friend-chat-actions"><InviteButton />
-      <button type="button" className="ui-control ui-compact" data-act="friend-rank" aria-haspopup="dialog">순위보기</button>
+    <header className="view-heading"><h1>친구</h1><div className="friend-chat-actions">
+      <FriendAction action="chat-invite" label="초대하기" icon="friend-invite"/>
+      <FriendAction action="friend-rank" label="순위보기" icon="trophy"/>
+      <FriendAction action="friend-settings" label="설정" icon="gear"/>
     </div></header>
     <p className="friend-chat-notice" role="status">{chat.notice}</p>
     <section className="friend-chat-list" aria-label="친구 채팅방">
       <ul aria-label="채팅 목록">
       <ChatRow messages={chat.messages} state={state} />
       {chat.members.map(member=><li key={member.number} data-chat-member=""><div className="friend-chat-row">
-        <ChatAvatar/><span className="friend-chat-row-copy"><strong>{member.nickname}</strong></span>
+        <ChatAvatar avatar={member.avatar??0}/><span className="friend-chat-row-copy"><strong>{member.nickname}</strong></span>
       </div></li>)}
       {testFriends.map(friend=><ChatRow key={friend.room} person={friend} standing={people.find(p=>p.key===friend.room)}
         messages={threadRows(friend.room)} state={state} />)}
@@ -122,7 +127,7 @@ function ChatThread({person, chat, invite, state, update}) {
       <div className="friend-chat-thread-name"><h1>{chat.joining?'채팅방 초대':person?.name||'친구방'}</h1>
         {!chat.joining&&(person?<small data-presence={person.room}>{presence(rows)}</small>
           :<small data-chat-members="">{Number.isInteger(chat.participants)?chat.participants+'명':''}</small>)}</div>
-    </div>{!chat.joining&&!person&&<InviteButton />}</header>
+    </div>{!chat.joining&&!person&&<FriendAction action="chat-invite" label="초대하기" icon="friend-invite"/>}</header>
     <p className="friend-chat-notice" role="status">{person?'':chat.notice}</p>
     {chat.joining?<section className="friend-chat-entry"><p>참여하면 같은 방의 친구들과 메시지를 나눌 수 있어.</p>
       <button className="btn primary ui-control ui-primary full" data-act="chat-join" data-value={invite}>채팅방 참여</button></section>:<>
@@ -143,10 +148,6 @@ export function FriendsPage({state, view='', invite=''}) {
   </div>;
 }
 
-function closingStamp(state) {
-  const last=weekRecords(state).at(-1);
-  return last?dayLabel(state,last.day)+' 마감 기준':null;
-}
 const standingName=person=>person.me?(getRoomSession()?.nickname||person.name):person.name;
 // Head positions in the 144 × 216 painting. The eight witnesses are
 // already part of the scene, including seats without a player.
@@ -165,57 +166,96 @@ function muralProfiles(people,requestedPage){
   const page=Math.max(0,Math.min(requestedPage,pages-1));
   const seats=observers.slice(page*capacity,(page+1)*capacity).map((person,index)=>{
     const [x,y]=witnessHeads[index];
-    return {person,role:'witness',x,y};
+    return {person,role:'witness',x,y,cell:index};
   });
-  if(winner)seats.push({person:winner,role:'winner',x:118,y:110});
-  if(washer)seats.push({person:washer,role:'washer',x:53,y:123});
+  if(winner)seats.push({person:winner,role:'winner',x:118,y:110,cell:8});
+  if(washer)seats.push({person:washer,role:'washer',x:53,y:123,cell:9});
   const unranked=people.length+1;
   seats.sort((a,b)=>(a.person.rank??unranked)-(b.person.rank??unranked));
   return {seats,page,pages};
 }
+function MuralCoats({seats}){
+  const players=seats.filter(({person})=>person.me||person.roomMember);
+  if(!players.length)return null;
+  return <svg className="rank-coats" viewBox="0 28 144 175" aria-hidden="true" focusable="false">
+    <defs><image id="rank-coat-sheet" href="/art/pixel/rank-coats.webp" width={coatColumnWidth*friendAvatars.length} height={coatSheetHeight}/></defs>
+    {players.map(({person,cell})=>{
+      const avatar=(person.me?getRoomSession()?.avatar:person.avatar)??0;
+      const [x,y,width,height,top]=muralCoatCells[cell];
+      return <svg key={person.key} data-member={person.key} data-avatar={avatar} x={x} y={y} width={width} height={height}
+        viewBox={[avatar*coatColumnWidth,top,width,height].join(' ')} overflow="hidden"><use href="#rank-coat-sheet"/></svg>;
+    })}
+  </svg>;
+}
 function MuralPerson({seat}){
   const {person,role,x,y}=seat,name=standingName(person),place=person.rank?badge(person):person.roomMember?'참관':'미정산';
-  const unsettled=person.rank==null&&!person.roomMember;
   const description=name+' 프로필, '+place+(person.rank?', 손익 '+signed(person.profit):'');
   return <button type="button" className="rank-portrait" data-role={role} data-rank={person.rank??undefined} style={{'--head-x':x,'--head-y':y}}
     data-act="friend-profile" data-value={person.key} aria-haspopup="dialog" aria-label={description} title={description}>
-    <span className={'rank-caption'+(unsettled?' rank-caption-unsettled':'')}>
-      {(person.rank||unsettled)&&<small>{place}</small>}<strong>{name}</strong>
+    <span className="rank-caption">
+      {person.rank&&<small>{place}</small>}<strong>{name}</strong>
     </span>
   </button>;
 }
-export function FriendRanking({state,initialPage=0}) {
-  const [requestedPage,setPage]=React.useState(initialPage);
-  const stamp=closingStamp(state);
-  useSyncExternalStore(subscribeChat,chatUpdate,chatUpdate);
-  const {seats,page,pages}=muralProfiles(muralRoster(state),requestedPage);
-  return <section className="sheet friend-ranking" data-witness-page={page} role="dialog" aria-modal="true" aria-labelledby="dialog-title">
-    <div className="friend-gallery">
-      <header className="friend-ranking-head"><div><h2 id="dialog-title">손익 순위</h2>{stamp&&<p>{stamp}</p>}</div>
-        <button type="button" className="ui-control ui-icon ui-compact" data-act="dismiss" aria-label="순위 닫기"><Icon name="close"/></button>
-      </header>
-      <div id="rank-mural" className="rank-mural" role="group" aria-label="순위별 고양이 프로필">
-        {seats.map(seat=><MuralPerson key={seat.person.key} seat={seat}/>)}
-      </div>
-      <footer className="friend-ranking-actions"><button type="button" className="ui-control ui-compact" data-act="day-summary">하루 정산 보기</button>
-        {pages>1&&<nav className="rank-pager" aria-label="구경꾼 페이지">
-          <button type="button" className="ui-control ui-compact" aria-label="이전 구경꾼" aria-controls="rank-mural" disabled={page===0} onClick={()=>setPage(page-1)}>‹</button>
-          <span aria-live="polite">{page+1} / {pages}</span>
-          <button type="button" className="ui-control ui-compact" aria-label="다음 구경꾼" aria-controls="rank-mural" disabled={page===pages-1} onClick={()=>setPage(page+1)}>›</button>
-        </nav>}
-      </footer>
-    </div>
+function WeeklyStandings({people,week}){
+  return <section className="rank-standings" aria-labelledby="rank-week">
+    <header><h3 id="rank-week">{week?week+'주차 마감 기준':'1주차 집계 중'}</h3>
+      {week>0&&<span>주간 투자 손익</span>}
+    </header>
+    <ol className="rank-list" aria-label="주간 손익 순위표">
+      {people.filter(person=>!person.roomMember).map(person=>{
+        const ranked=person.rank!=null,name=standingName(person);
+        return <li key={person.key}><button type="button" data-act="friend-profile" data-value={person.key}
+          aria-haspopup="dialog" aria-label={name+' 프로필'+(ranked?', '+badge(person)+', 주간 투자 손익 '+signed(person.profit):'')}>
+          <span className="rank-place">{ranked?badge(person):'–'}</span>
+          <ChatAvatar standing={person} avatar={person.me?getRoomSession()?.avatar??0:undefined}/>
+          <strong className="rank-name">{name}</strong>
+          {ranked&&<b className="rank-profit" data-tone={color(person.profit)}>{signed(person.profit)}</b>}
+          <Icon name="down"/>
+        </button></li>;
+      })}
+    </ol>
   </section>;
 }
-export function FriendProfileBody({state, person:p}) {
+export function FriendRanking({state,initialPage=0}) {
+  const [requestedPage,setPage]=React.useState(initialPage);
+  useSyncExternalStore(subscribeChat,chatUpdate,chatUpdate);
+  const people=muralRoster(state),week=rankingWeek(state);
+  const {seats,page,pages}=muralProfiles(people,requestedPage);
+  return <section className="sheet friend-ranking" data-witness-page={page} role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+    <header className="friend-ranking-head"><h2 id="dialog-title">손익 순위</h2>
+      <button type="button" className="ui-control ui-icon ui-compact" data-act="dismiss" aria-label="순위 닫기"><Icon name="close"/></button>
+    </header>
+    <div className="friend-gallery">
+      <div id="rank-mural" className="rank-mural" role="group" aria-label="순위별 고양이 프로필">
+        <MuralCoats seats={seats}/>
+        {seats.map(seat=><MuralPerson key={seat.person.key} seat={seat}/>)}
+      </div>
+    </div>
+    {pages>1&&<nav className="rank-pager" aria-label="구경꾼 페이지">
+      <button type="button" className="ui-control ui-compact" aria-label="이전 구경꾼" aria-controls="rank-mural" disabled={page===0} onClick={()=>setPage(page-1)}>‹</button>
+      <span aria-live="polite">{page+1} / {pages}</span>
+      <button type="button" className="ui-control ui-compact" aria-label="다음 구경꾼" aria-controls="rank-mural" disabled={page===pages-1} onClick={()=>setPage(page+1)}>›</button>
+    </nav>}
+    <WeeklyStandings people={people} week={week}/>
+  </section>;
+}
+export function FriendProfileSheet({state,personKey}){
+  useSyncExternalStore(subscribeChat,chatUpdate,chatUpdate);
+  const person=findFriendProfile(state,personKey);
+  const title=person?.me?'내 프로필':person?person.name+' 프로필':'친구 프로필';
+  return <Sheet title={title} titleId="friend-profile-title" tag="친구"><FriendProfileBody person={person}/></Sheet>;
+}
+export function FriendProfileBody({person:p}) {
   if (!p) return null;
-  const stamp=p.rank&&closingStamp(state);
-  return <div className="member-profile friend-card"><div className="member-ident"><span className="member-avatar"><FriendCat standing={p} state={state}/></span>
-    <div><span>{p.me?'내 계정':'친구'}</span><b>{p.rank?badge(p):p.roomMember?'참관':'순위 집계 전'}</b>{stamp&&<span>{stamp}</span>}</div></div>
-    {p.rank?<dl className="member-stats friend-stats"><div><dt>순자산</dt><dd>{won(p.assets)}</dd></div><div><dt>갚을 돈 <small>(이자 포함)</small></dt><dd>{won(p.debt)}</dd></div>
-      <div><dt>누적 투자 손익</dt><dd className={color(p.profit)}>{signed(p.profit)}</dd></div>
-      <div><dt>초기 자금 대비 수익률</dt><dd className={color(p.profit)}>{rate(p.profit)}</dd></div></dl>
-      :!p.roomMember&&<p className="friend-no-snapshot">이번 주 첫 자정 정산 뒤에 자산과 수익률이 공개돼.</p>}
+  return <div className="member-profile friend-card"><div className="member-ident"><span className="member-avatar">{p.me||p.roomMember
+    ?<img src={friendAvatarSrc(p.me?getRoomSession()?.avatar:p.avatar)} alt=""/>
+    :<FriendCat standing={p}/>}</span>
+    <div><span>{p.me?(getRoomSession()?.nickname||'내 계정'):'친구'}</span><b>{p.rank?badge(p):p.roomMember?'참관':'순위 집계 전'}</b></div></div>
+    {p.rank?<dl className="member-stats friend-stats"><div><dt>순자산</dt><dd>{p.assets==null?'기록 없음':won(p.assets)}</dd></div><div><dt>갚을 돈 <small>(이자 포함)</small></dt><dd>{won(p.debt)}</dd></div>
+      <div><dt>주간 투자 손익</dt><dd className={color(p.profit)}>{signed(p.profit)}</dd></div>
+      <div><dt>초기 자금 대비 주간 수익률</dt><dd className={color(p.profit)}>{rate(p.profit)}</dd></div></dl>
+      :!p.roomMember&&<p className="friend-no-snapshot">Day 7이 끝나면 첫 주의 손익과 순위가 공개돼.</p>}
     {p.roomMember&&<button className="btn light ui-control full" data-act="tab" data-tab="league/chat">친구방 열기</button>}
     {!p.me&&!p.roomMember&&<><Reactions room={p.key} /><button className="btn light ui-control full" data-act="tab" data-tab={'league/'+p.key}>채팅 열기</button></>}
   </div>;
@@ -234,8 +274,8 @@ export function ShareBody({modal}) {
   const {target, pending, assetTotals, recipient, error}=modal;
   return <><div className="friend-chat-card"><Icon name={target.icon} />
     <span className="friend-chat-card-copy"><strong>{target.title}</strong>{assetTotals&&<ShareAmounts {...assetTotals} own/>}</span></div>
-    <label className="friend-chat-recipient">받는 곳 <select className="ui-control ui-select" id="chat-share-recipient" disabled={pending} defaultValue={recipient||''}>
-      <option value="">친구 채팅방</option>{testFriends.map(p=><option key={p.room} value={p.room}>{p.name}</option>)}</select></label>
+    <label className="friend-chat-recipient">받는 곳 <Select aria-label="받는 곳" id="chat-share-recipient" disabled={pending} defaultValue={recipient||''}>
+      <option value="">친구 채팅방</option>{testFriends.map(p=><option key={p.room} value={p.room}>{p.name}</option>)}</Select></label>
     {error&&<p className="friend-chat-notice" role="status">{error}</p>}
     <button className="btn primary ui-control ui-primary full" data-act="chat-send-share" disabled={pending}>{pending?'전송 중':'채팅으로 보내기'}</button></>;
 }

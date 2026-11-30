@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from draw_pixel_animals import COUNTRY_CATS, GUIDE_CATS, LEADER_OUTFITS, portrait
+from draw_pixel_animals import COUNTRY_CATS, GUIDE_CATS, LEADER_OUTFITS, face_pixels, portrait
 from draw_loan_office import lender, office_counter, paint_office
 from draw_newsstand import draw_kiosk, seller
 from draw_public_stall import DRIP_MS, stall_frames
@@ -46,6 +46,10 @@ def draw_profiles():
         save_loop(f'leader-{place}',lambda pose:portrait(cat,index,pose,attire),IDLE_POSES,blink)
     for index,(name,cat) in enumerate(GUIDE_CATS.items()):
         portrait(cat,index,0).save(OUT/f'{name}-still.webp', **WEBP)
+        if index:
+            face, outline = face_pixels(cat, 0)
+            face.putalpha(outline)
+            face.crop((3,4,23,22)).save(ROOT/f'public/rhythm/worker-face-{index}.webp', **WEBP)
     labels = {place:cat.label for place,cat in COUNTRY_CATS.items()}
     output = ROOT/'src/game/country-animals.mjs'
     output.write_text('// Generated alongside the atlas portraits.\n'

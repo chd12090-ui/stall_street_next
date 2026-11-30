@@ -2,9 +2,9 @@ import {useLayoutEffect,useRef} from 'react';
 import {rehabilitationAtlas,rehabilitationPaperMotions,rehabilitationScene} from '../game/rehabilitation-motion.mjs';
 
 const scenes = {
-  idle: '은행 후문에 서 있는 인절미 고양이와 은행원 고양이. 인절미가 빨간 딱지를 쥐고 있고 바닥에는 파란 딱지가 놓여 있다.',
-  win: '인절미가 빨간 딱지를 내려쳐 파란 딱지를 뒤집었다.',
-  slap: '은행원이 인절미의 볼을 한 번 치고, 인절미는 볼을 감싸며 눈물을 흘린다.',
+  idle: '은행 후문에서 내 고양이가 빨간 딱지를 들고 은행원 고양이와 마주 서 있다. 바닥에는 파란 딱지가 놓여 있다.',
+  win: '내 고양이가 빨간 딱지를 내려쳐 파란 딱지를 뒤집었다.',
+  slap: '은행원이 내 고양이의 볼을 한 번 친다. 내 고양이가 볼을 감싸며 눈물을 흘린다.',
 };
 const {width,height}=rehabilitationScene;
 const atlas=rehabilitationAtlas;

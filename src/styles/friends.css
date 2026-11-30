@@ -20,6 +20,41 @@
 }
 .friend-lobby .view-heading{margin-bottom:8px}
 .friend-lobby .friend-chat-actions{gap:6px}
+.friend-chat-actions .ico{--is:16px}
+.friend-chat img.community-avatar,.friend-card .member-avatar img{image-rendering:pixelated}
+.friend-card .member-avatar img{display:block;width:100%;height:100%;object-fit:contain}
+
+.friend-settings-form{display:grid;gap:14px;color:var(--px-ink);font:normal var(--body-size)/1.45 var(--ui)}
+.friend-settings-form b{font-weight:var(--control-label-weight)}
+.friend-avatar-picker{border:1px solid var(--px-line);background:var(--px-soft)}
+.friend-avatar-stage{
+  --portrait-wall:#a1b29a;--portrait-floor:#637063;--portrait-pixel:5px;
+  display:grid;place-items:center;position:relative;height:calc(26 * var(--portrait-pixel));
+  background:linear-gradient(to top,var(--portrait-floor) calc(3 * var(--portrait-pixel)),var(--portrait-wall) 0);
+}
+.friend-avatar-stage[data-avatar="1"]{--portrait-wall:#b5afc2;--portrait-floor:#65574e}
+.friend-avatar-stage[data-avatar="2"]{--portrait-wall:#b2a48c;--portrait-floor:#70654e}
+.friend-avatar-stage img{height:100%;image-rendering:pixelated}
+.friend-avatar-stage::before,.friend-avatar-stage::after{content:"";position:absolute;width:10px;height:10px;border:solid #344a3b80}
+.friend-avatar-stage::before{top:10px;left:10px;border-width:2px 0 0 2px}
+.friend-avatar-stage::after{top:10px;right:10px;border-width:2px 2px 0 0}
+.friend-avatar-strip{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;padding:8px 10px}
+.friend-avatar-strip>div:first-child{display:grid;gap:1px}
+.friend-avatar-strip span{color:var(--px-muted)}
+.friend-avatar-choices{display:flex;gap:4px}
+#frame .friend-avatar-option{position:relative;padding:3px}
+.friend-avatar-option img{width:32px;height:32px;image-rendering:pixelated}
+.friend-avatar-option .ico{--is:12px;position:absolute;right:1px;bottom:1px;color:var(--scene-text);background-color:currentColor}
+.friend-avatar-option[aria-pressed=true]::before{content:"";position:absolute;right:0;bottom:0;width:15px;height:15px;background:var(--control-active)}
+.friend-settings-name{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:5px}
+.friend-settings-name small{color:var(--px-muted);font-size:var(--body-size)}
+.friend-settings-name input{
+  grid-column:1/-1;min-width:0;width:100%;min-height:var(--control-regular);padding:6px 10px;
+  background:var(--px-paper);border:1px solid var(--px-line);color:var(--px-ink);font:inherit;
+}
+.friend-settings-alerts{display:grid;gap:5px}
+.friend-settings-error{margin:0;color:var(--px-up)}
+@media(max-height:650px){.friend-avatar-stage{--portrait-pixel:4px}}
 .friend-lobby .friend-chat-list li:last-child{border-bottom:0}
 .friends-club .community-avatar{display:block}
 .friends-club .friend-chat-form textarea::placeholder{color:var(--office-muted);opacity:1}
@@ -27,47 +62,45 @@
 #overlay[data-dialog="friend-rank"]{padding:0}
 #overlay .friend-ranking{
   height:100%;max-height:none;padding:0;border:0;box-shadow:none;
-  color:#f4e8cc;background:#352e26;container-type:inline-size;
+  color:#fff0d3;background:#503b30;container-type:inline-size;scrollbar-color:#9c7f61 #503b30;
   --control-paper:#332d24;--control-ink:#f4e8cc;--control-border:#857353;--control-subtle:#4c4132;
   --focus-ring:#ffe1a0;--control-focus:var(--focus-ring);
   --rank-painting:url('/art/pixel/rank-mural.webp');
   --rank-width:144;--rank-height:216;--rank-ceiling:28;--rank-floor:13;
+  --rank-ceiling-shown:22;--rank-floor-shown:7;
   --rank-figures:calc(var(--rank-height) - var(--rank-ceiling) - var(--rank-floor))
 }
-/* Stretch the ceiling and floor from the same painting to fill the screen.
-   The cats and the room around them keep their original proportions. */
-.friend-gallery{
-  position:relative;isolation:isolate;display:flex;flex-direction:column;
-  height:100%;min-height:calc(var(--screen-safe-top) + 84px + var(--screen-bottom) + 100cqw * var(--rank-figures) / var(--rank-width));
-  overflow:hidden
-}
+/* Keep the figures and floor on the original pixel grid at every screen height. */
+.friend-gallery{position:relative;isolation:isolate}
 .friend-gallery::before,.friend-gallery::after,.rank-mural{
-  width:100%;background-image:var(--rank-painting);background-repeat:no-repeat;image-rendering:pixelated
+  display:block;width:100%;background-image:var(--rank-painting);background-repeat:no-repeat;image-rendering:pixelated
 }
-.friend-gallery::before,.friend-gallery::after{content:"";flex:1 0 0}
 .friend-gallery::before{
-  min-height:calc(var(--screen-safe-top) + 50px);
-  background-image:linear-gradient(#372b23c9,#372b237a 58px,transparent 112px),var(--rank-painting);
-  background-size:100% 100%,100% calc(100% * var(--rank-height) / var(--rank-ceiling));
-  background-position:center top
+  content:"";height:max(calc(100cqw * var(--rank-ceiling-shown) / var(--rank-width)),calc(var(--rank-header-height) - 36px));
+  background-size:100% calc(100% * var(--rank-height) / var(--rank-ceiling-shown));
+  background-position:center calc(100% * (var(--rank-ceiling) - var(--rank-ceiling-shown)) / (var(--rank-height) - var(--rank-ceiling-shown)))
 }
 .friend-gallery::after{
-  min-height:calc(var(--screen-bottom) + 34px);
-  background-size:100% calc(100% * var(--rank-height) / var(--rank-floor));
-  background-position:center bottom
+  content:"";height:calc(100cqw * var(--rank-floor-shown) / var(--rank-width));
+  background-image:linear-gradient(transparent,#7a5444),var(--rank-painting);
+  background-size:100% 100%,100% calc(100% * var(--rank-height) / var(--rank-floor-shown));
+  background-position:center bottom,center calc(100% * (var(--rank-height) - var(--rank-floor)) / (var(--rank-height) - var(--rank-floor-shown)))
 }
+.friend-ranking{--rank-header-height:calc(var(--screen-safe-top) + var(--control-compact) + 6px)}
 .friend-ranking-head{
-  position:absolute;inset:var(--screen-safe-top) var(--page-gutter) auto;z-index:5;
-  display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none
+  position:sticky;top:0;z-index:8;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  height:var(--rank-header-height);margin-bottom:calc(-1 * var(--rank-header-height));
+  padding:var(--screen-safe-top) var(--page-gutter) 6px;pointer-events:none;
+  background:linear-gradient(#382b23ed,#382b239c 65%,transparent)
 }
-.friend-ranking-head h2{font:normal var(--page-title)/1.25 var(--pixel);color:#fff1d5;text-shadow:1px 2px #2d2620,-1px -1px #352f28}
-.friend-ranking-head p{width:fit-content;margin-top:3px;font:600 var(--type-note)/1.35 var(--ui);color:#f4e6c8;text-shadow:1px 1px 1px #1f1b17,-1px -1px 1px #251e18}
-.friend-ranking-head button,.friend-ranking-actions{pointer-events:auto}
+.friend-ranking-head h2{font:normal var(--page-title)/1.25 var(--pixel);color:#fff1d5;text-shadow:1px 2px #2d2620}
+.friend-ranking-head button{pointer-events:auto}
 .rank-mural{
   position:relative;flex:none;aspect-ratio:var(--rank-width) / var(--rank-figures);
   background-size:100% calc(100% * var(--rank-height) / var(--rank-figures));
   background-position:center calc(100% * var(--rank-ceiling) / (var(--rank-ceiling) + var(--rank-floor)))
 }
+.rank-coats{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
 .rank-portrait{
   position:absolute;z-index:6;left:calc(100% * var(--head-x) / var(--rank-width));
   top:calc(100% * (var(--head-y) - var(--rank-ceiling)) / var(--rank-figures));
@@ -82,8 +115,6 @@
 }
 .rank-caption small{font-size:.91em;color:#e5cc94;white-space:nowrap}
 .rank-caption strong{min-width:0;font:inherit;overflow-wrap:anywhere}
-.rank-caption-unsettled{max-width:36cqw;flex-wrap:nowrap;white-space:nowrap}
-.rank-caption-unsettled strong{overflow:hidden;text-overflow:ellipsis}
 .rank-portrait[data-rank="1"] .rank-caption{
   max-width:26cqw;padding-inline:7px;background:#dfc18b;color:#30281f;border:1px solid #795b35;
   box-shadow:inset 0 1px #f9e6bb,inset 0 -1px #b89556
@@ -100,14 +131,31 @@
 .rank-portrait[data-rank="1"] .rank-caption::after{right:-1px;transform:scaleX(-1)}
 .rank-portrait[data-rank="1"] small{color:#594024}
 .rank-portrait:hover .rank-caption,.rank-portrait:focus-visible .rank-caption{outline:2px solid #ffe2a3}
-.friend-ranking-actions{
-  position:absolute;z-index:5;bottom:var(--screen-bottom,16px);inset-inline:var(--page-gutter);
-  display:flex;justify-content:space-between;align-items:flex-end;gap:6px;pointer-events:none
-}
-.friend-ranking-actions button{pointer-events:auto}
-.rank-pager{display:flex;align-items:center;gap:5px;pointer-events:auto;background:#332d24;color:#ffefd0}
+.rank-pager{display:flex;justify-content:flex-end;align-items:center;gap:5px;padding:0 var(--page-gutter) 8px;background:#7a5444;color:#ffefd0}
 .rank-pager span{padding-inline:2px;font:600 var(--type-note)/1 var(--ui);font-variant-numeric:tabular-nums}
 .rank-pager button{min-width:32px;font-size:18px}
+.rank-standings{
+  padding:4px var(--page-gutter) var(--screen-bottom);
+  background:linear-gradient(#7a5444,#503b30 95px);color:#fff0d3
+}
+.rank-standings header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;margin-bottom:10px}
+.rank-standings h3{margin:0;color:#fff1d5;font:normal var(--section-title)/1.35 var(--pixel);text-shadow:1px 2px #402f27}
+.rank-standings header>span{color:#faead2;font-size:var(--body-size)}
+.rank-list{padding:0;margin:0;border-block:2px solid #b2936f;list-style:none;background:#3f3028}
+.rank-list li+li{border-top:1px solid #6e5746}
+.rank-list button{
+  display:grid;grid-template-columns:2.7em 28px minmax(0,1fr) auto 12px;align-items:center;gap:7px;
+  width:100%;min-height:46px;padding:6px 7px 6px 3px;
+  color:#fff0d3;background:transparent;text-align:start;font:600 var(--body-size)/1.35 var(--ui)
+}
+.rank-list button:is(:hover,:focus-visible){background-color:#584234}
+.rank-place{text-align:center;color:#ebd2a7;font-weight:700}
+.rank-name,.rank-profit{overflow-wrap:anywhere}
+.rank-list .community-person-icon,.rank-list .community-avatar{grid-column:auto;display:block;width:28px;height:28px;image-rendering:pixelated}
+.rank-list .community-avatar{border-color:#a38c73;background:#d9c7a8}
+.rank-profit{font-variant-numeric:tabular-nums;text-align:end}
+.rank-profit[data-tone="gain"]{color:#ffc098}.rank-profit[data-tone="loss"]{color:#aecfee}
+.rank-list .i-down{grid-column:5;--is:12px;color:#dbbc91;transform:rotate(-90deg)}
 .friend-card,.friend-card :where(p,span,button,small,dt,dd,li,summary){font-size:var(--body-size)}
 .friend-card .member-avatar{width:60px;height:60px}
 .friend-card .member-avatar svg{display:block;width:52px;height:52px}
@@ -117,3 +165,8 @@
 .friend-card .member-stats>div{padding-block:6px}
 .friend-card .friend-stats small{font-weight:normal}
 .friend-card .friend-no-snapshot{padding:10px 12px;background:var(--px-soft)}
+.rank-layer,.rank-profile-overlay{position:absolute;inset:0}
+.rank-profile-overlay{
+  z-index:1;display:grid;place-items:center;padding:var(--dialog-edge) var(--page-gutter);
+  background:rgba(17,32,22,.56)
+}

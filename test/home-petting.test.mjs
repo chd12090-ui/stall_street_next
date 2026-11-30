@@ -5,6 +5,7 @@ import {initial} from '../src/game/market.mjs';
 import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 const {BankPage,DeskPage}=await loadJsx(new URL('../src/ui/finance.jsx',import.meta.url));
 const {HomeCharacter}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url));
+const {StallIllustration}=await loadJsx(new URL('../src/ui/home-art.jsx',import.meta.url));
 const {CharacterPreviewDialog}=await loadJsx(new URL('../src/ui/extras.jsx',import.meta.url));
 const {ShopSheet}=await loadJsx(new URL('../src/ui/shop.jsx',import.meta.url));
 import {characterPose,characterPoses,petCharacter,petDuration} from '../src/game/player-character.mjs';
@@ -37,6 +38,23 @@ test('every home pose has an accessible pet target and places the larger hand in
     assert.match(home,/class="pov-pet-body"[^>]*>.*?class="pov-pet-hand"><use[^>]+petting-hand\.svg#open" width="72" height="47"/);
     assert.match(home,/petting-hand\.svg#contact" width="72" height="47"/);
     assert.doesNotMatch(renderView(CharacterPreviewDialog,{state:initial(),characterPreview:pose.id}),/pet-cat|petting-hand/);
+  }
+});
+
+test('both alternate coats use their own motion layers, mental poses and returning lobby art',()=>{
+  for(const [avatar,coat] of [[1,'smoke'],[2,'calico']]){
+    const dir='/art/player/'+coat+'/';
+    const lobby=renderView(StallIllustration,{interactive:true,avatar});
+    assert.ok(lobby.includes(dir+'pose-4.svg#wipe')&&lobby.includes(dir+'pose-1.svg#cat'));
+    for(const pose of characterPoses){
+      const home=renderView(HomeCharacter,{pose,avatar}),path=dir+'pose-'+pose.id+'.svg';
+      const file=readFileSync(new URL('../public'+path,import.meta.url),'utf8');
+      for(const [,part] of home.matchAll(/href="[^"]*pose-\d\.svg#([^"]+)"/g)){
+        assert.ok(home.includes(path+'#'+part)&&file.includes('id="'+part+'"'));
+      }
+      assert.ok(home.includes(path+'#cat'));
+      assert.ok(renderView(CharacterPreviewDialog,{state:initial(),characterPreview:pose.id,avatar}).includes('href="'+path+'"'));
+    }
   }
 });
 

@@ -1,4 +1,5 @@
 import {displayNickname,validNickname,nicknameHint} from './nickname.mjs';
+import {validFriendAvatar} from './friend-avatar.mjs';
 import {finishDeskCharge} from './desk-charges.mjs';
 import {lastGuidePage} from './field-guide-model.mjs';
 import {gameApiFetch} from '../storage/game-api-client.mjs';
@@ -112,6 +113,10 @@ function parseRoom(raw){
     if(!data?.code||data.code!==normalizeRoomCode(data.code))return null;
     return {
       code:data.code,nickname:displayNickname(data.nickname),
+      ...(data.avatar&&validFriendAvatar(data.avatar)?{avatar:data.avatar}:{}),
+      ...(data.chatAlerts===false?{chatAlerts:false}:{}),
+      ...(data.newsAlerts===false?{newsAlerts:false}:{}),
+      ...(data.marketAlerts===false?{marketAlerts:false}:{}),
       mode:data.mode==='guest'?'guest':'multiplayer',
       host:data.host===true,started:data.started===true,
       participants:Number.isSafeInteger(data.participants)&&data.participants>0?data.participants:1,
@@ -126,7 +131,7 @@ async function guestScope(guest){
 async function rememberRoom(value,guest,previousRoom=null){
   const room=parseRoom(JSON.stringify(value));
   if(!room)throw new Error('방 정보를 확인하지 못했어. 다시 시도해 줘.');
-  const scope=await guestScope(guest);
+  const scope=guest===activeGuest&&activeScope?activeScope:await guestScope(guest);
   if(previousRoom&&activeRoom!==previousRoom)return activeRoom;
   const raw=JSON.stringify({...room,scope});
   const saved=put('localStorage',currentKey,raw);
@@ -246,11 +251,22 @@ export async function refreshRoom(){
       confirmedProgressId=value.progressId??'';
       return room;
     }
-    return rememberRoom(next,guest,room);
+    return rememberRoom(value,guest,room);
   }catch(error){
     if([401,403,404].includes(error.status))forgetRoom(room);
     throw error;
   }
+}
+
+export async function saveRoomProfile(profile){
+  const room=getRoomSession(),guest=activeGuest;
+  const value=await roomPayload(await roomFetch('./api/rooms',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'profile',...profile}),signal:AbortSignal.timeout(8000),
+  }));
+  if(value.code!==room.code||activeRoom?.code!==room.code||activeGuest!==guest)
+    throw new Error('설정을 열었던 방에 다시 참가해 줘.');
+  return rememberRoom(value,guest,activeRoom);
 }
 
 export async function startRoom(){
