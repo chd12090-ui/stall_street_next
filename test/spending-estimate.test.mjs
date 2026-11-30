@@ -98,6 +98,8 @@ test('a loan updates the spending rate, same-day estimate and charge from the as
   const html=renderView(SpendingBody,{state});
   assert.ok(html.includes('자산 합계 비례 추가분</dt><dd data-spend-wealth="">'+fmtMoney(extra)));
   assert.ok(html.includes('data-spend-estimate="">약 '+fmtMoney(estimate)));
+  assert.match(html,/가 더해져\.<\/p><\/section><\/div>$/);
+  assert.doesNotMatch(html,/최근 결제|화면을 보는 동안/);
   assert.equal(chargeLiveSpending(state,at),amount);
   assert.equal(state.liveSpending.recent[0].wealth,assetsTotal);
   assert.equal(loadable(state),true);

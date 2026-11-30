@@ -1,9 +1,9 @@
 import React, {useLayoutEffect,useRef,useState} from 'react';
-import {dayLabel, realTime, clockText} from '../game/clock-calendar.mjs';
+import {dayLabel} from '../game/clock-calendar.mjs';
 import {mentalBurdenCap, mentalDebtBurdenCap, mentalConnectionReduction, todayLiveSpending, spendingBase, spendingPerPoint, spendingWealthMaxRate, creditStatus} from '../game/market.mjs';
 import {scoreLabel, sheetValues} from '../game/mental-sheet.mjs';
 import {bingoReductions} from '../game/fortune-rules.mjs';
-import {spendDetails, spendingPeriod, spendPercent} from '../game/home-desk.mjs';
+import {spendDetails, spendPercent} from '../game/home-desk.mjs';
 import {closedAmounts, reviewValues} from '../game/day-report.mjs';
 import {workshopWages} from '../game/workshop-wages.mjs';
 import {dailySalary} from '../game/salary-negotiation.mjs';
@@ -14,6 +14,7 @@ import {fmtMoney,stocks} from '../game/world.mjs';
 import {HelpGlyph,Icon,LabDialog} from './controls.jsx';
 import {Select} from './exchange-controls.jsx';
 import {MentalBrain} from './home-art.jsx';
+import {friendAvatars} from '../game/friend-avatar.mjs';
 
 const won=amount=>fmtMoney(amount,'KRW');
 
@@ -74,6 +75,7 @@ function MentalFactors({values}) {
     {row('investment','투자 영향','당일 순손실 ÷ 순자산 × 기본 소모. 실현손익·평가손익 변동·배당을 합쳐 손실일 때만 적용해. '+capNote(mentalBurdenCap))}
     {row('debt','대출 부담','은행·대부 잔액 ÷ 순자산 × 기본 소모. 빚이 순자산의 절반이면 시간당 0.75p가 더 들어. 빚이 없으면 0p야. '+capNote(mentalDebtBurdenCap))}
     {row('connection','접속 버프','게임 화면을 보는 동안 시간당 정신력 소모가 '+mentalConnectionReduction+'p 줄어.')}
+    {values.avatar&&row('avatar','아바타 버프','선택한 고양이의 효과로 게임 시간당 정신력이 '+values.avatar+' 보정돼.')}
     {row('fortune','운세뽑기','오늘 빙고가 0·1·2·3줄이면 시간당 총소모가 각각 '+bingoReductions.join('·')+'% 줄어. 효과는 게임 시각 자정까지야.')}
   </dl>;
 }
@@ -124,15 +126,6 @@ export function MentalBody({state}) {
   </LabDialog>;
 }
 
-function RecentPayments({recent}){
-  if(!recent?.length)return <p className="day-no-charge">아직 오늘 결제한 내역이 없어.</p>;
-  return <dl className="day-expense-lines">{recent.slice().reverse().map((row,i)=>{
-    const {cursor,minute,second}=realTime(row.gameAt??row.at);
-    const time=clockText(cursor,true,minute)+':'+String(second).padStart(2,'0');
-    return <Line key={row.seq??row.at??i} label={<>{time} <small>· 정신력 {row.mental}</small></>}>−{won(row.amount)}</Line>;
-  })}</dl>;
-}
-
 export function SpendingBody({state}) {
   const {rate,extra,estimate}=spendDetails(state),spending=todayLiveSpending(state);
   return <div className="day-spending live-spending">
@@ -144,8 +137,6 @@ export function SpendingBody({state}) {
     </dl>
       <p className="fineprint">정신력 100점이면 분당 {spendingBase}원. 1점 낮을 때마다 {spendingPerPoint}원씩 늘고, 자산 합계의 최대 {spendPercent.format(spendingWealthMaxRate)}가 더해져.</p>
     </section>
-    <section className="day-living"><h3 id="recent-payments-heading">최근 결제</h3><div className="recent-payment-scroll" data-spend-recent="" role="region" aria-labelledby="recent-payments-heading" tabIndex={0}><RecentPayments recent={spending?.recent}/></div></section>
-    <p className="fineprint">화면을 보는 동안 {spendingPeriod}마다 원화로 결제돼.<br/>예상액은 현재 정신력으로 종일 볼 때 기준이야.<br/>고정급과 작업 성과급은 게임 시각 자정에 함께 들어와.</p>
   </div>;
 }
 
@@ -203,7 +194,7 @@ function SettlementDate({state,row}){
 }
 
 function ClosedReport({row,amounts}) {
-  const {bill,paid,purchase,live,refund,intimidation,spy,ritual,glasses,dividends,rehabilitation,
+  const {bill,paid,purchase,live,refund,intimidation,spy,ritual,glasses,avatars,dividends,rehabilitation,
     repayment,bankInterest,deskInterest,exchangeCost,sales}=amounts;
   const bondInterest=(row.dividends??[]).reduce((sum,r)=>sum+(stocks[r.i]?.bond?r.amountKRW:0),0);
   const bank=row.credit,desk=row.loanDesk,conversions=bill?.conversions??[],wages=recordedWageDeposits(bill);
@@ -220,6 +211,7 @@ function ClosedReport({row,amounts}) {
       {intimidation>0&&<Line label="협박 비용">{won(intimidation)}</Line>}
       {ritual>0&&<Line label="살굿 제물">{won(ritual)}</Line>}
       {glasses>0&&<Line label="AI 안경 구매">{won(glasses)}</Line>}
+      {avatars.map(({avatar,cost})=><Line key={avatar} label={friendAvatars[avatar]+' 해금'}>{won(cost)}</Line>)}
       {spy>0&&<Line label="염탐 보고서 발급">{won(spy)}</Line>}
     </ReportSection>
     <ReportSection title="대출"><Line label="이날 붙은 은행 이자">{won(bankInterest)}</Line><Line label="이날 붙은 대부 이자">{won(deskInterest)}</Line>

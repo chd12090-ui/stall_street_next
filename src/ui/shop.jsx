@@ -1,6 +1,7 @@
 import {useLayoutEffect,useRef,useState} from 'react';
 import {fmtMoney,stocks} from '../game/world.mjs';
 import {aiGlassesAccuracy,aiGlassesAssetPercent,aiGlassesBasePrice,glassesPrice,hasGlasses} from '../game/ai-glasses.mjs';
+import {avatarOffers,avatarUnlocked,friendAvatars,friendAvatarSrc} from '../game/friend-avatar.mjs';
 import {clockText,dayLabel} from '../game/clock-calendar.mjs';
 import {Icon} from './controls.jsx';
 import {PixelArt} from './home-art.jsx';
@@ -11,25 +12,22 @@ import {playGameSound} from '../game/game-audio.mjs';
 const products=[
   {id:'ai-glasses',name:'AI 안경',
     description:'거래소 종목 화면에서 현재가 대비 게임 시간 1시간 뒤의 상승·하락 확률을 볼 수 있어.'},
-  {id:'tissue',name:'별빛 휴지',price:3500,description:'별 무늬가 박힌 두툼한 휴지. 칸 안에 한 상자 두기 좋아.'},
-  {id:'coffee',name:'자정 커피',price:4800,description:'밤샘할 때 마시기 좋은 진한 커피. 고소하고 끝맛이 쌉싸름해.'},
-  {id:'lamp',name:'잔불 무드등',price:18500,description:'불씨처럼 옅은 주황빛을 내는 작은 조명이야.'},
-  {id:'radio',name:'픽셀 라디오',price:29000,description:'접이식 안테나가 달린 손바닥 크기의 라디오야.'},
-  {id:'safe',name:'금고 저금통',price:12000,description:'동전을 넣을 때마다 달그락거리는 소형 금고 모양 저금통이야.'},
-  {id:'cushion',name:'고양이 쿠션',price:16800,description:'귀가 뾰족하고 볼이 통통한 고양이 모양 쿠션이야.'},
+  ...avatarOffers.map(offer=>({...offer,id:'avatar-'+offer.avatar,name:friendAvatars[offer.avatar],
+    description:'설정에서 이 고양이를 선택하면 게임 시간당 정신력에 +'+offer.mentalBonus+'p가 적용돼.'})),
 ];
 
 function ProductArt({product}){
-  return <span className="shop-product-art"><img className="sprite" src={'/art/shop/'+product.id+'.webp'} width="56" height="56" alt=""/></span>;
+  const src=product.avatar?friendAvatarSrc(product.avatar):'/art/shop/ai-glasses.webp';
+  return <span className="shop-product-art"><img className="sprite" src={src} width="56" height="56" alt=""/></span>;
 }
 
 export function ShopSheet({sound,state,problem}) {
-  const [purchases,setPurchases]=useState([]);
   const [notice,setNotice]=useState('');
   const [product,setProduct]=useState(null);
   const opener=useRef(null),detailClose=useRef(null);
   const glasses=state&&hasGlasses(state),special=product?.id==='ai-glasses';
   const price=state?glassesPrice(state):aiGlassesBasePrice;
+  const owned=item=>item.avatar?avatarUnlocked(state,item.avatar):glasses;
   useLayoutEffect(()=>{
     if(product)detailClose.current?.focus();
     else opener.current?.focus({preventScroll:true});
@@ -41,13 +39,13 @@ export function ShopSheet({sound,state,problem}) {
   }
   function priceLabel(item){
     if(item.id==='ai-glasses')return glasses?'1회 사용 가능':fmtMoney(price,'KRW');
-    return purchases.includes(item.id)?'구매 완료':fmtMoney(item.price,'KRW');
+    return owned(item)?'해금 완료':fmtMoney(item.price,'KRW');
   }
   return <section className="sheet shop-sheet" role={product?undefined:'dialog'} aria-modal={product?undefined:true}
     aria-labelledby={product?undefined:'shop-title'} onKeyDown={event=>{
       if(product&&event.key==='Escape'){event.preventDefault();event.stopPropagation();setProduct(null);}
     }}>
-    <div className="shop-main" inert={product?'':undefined}>
+    <div className="shop-main" inert={Boolean(product)}>
     <button type="button" className="shop-close ui-control ui-icon" data-act="dismiss" aria-label="닫기"><Icon name="close"/></button>
     <div className="shop-scroll">
       <header className="shop-scene">
@@ -74,22 +72,23 @@ export function ShopSheet({sound,state,problem}) {
     {product&&<div className="shop-detail-layer" onClick={event=>{if(event.target===event.currentTarget)setProduct(null);}}>
       <section className="shop-detail" role="dialog" aria-modal="true" aria-labelledby="shop-product-title" aria-describedby="shop-product-about">
         <header className="shop-detail-head"><h3 id="shop-product-title">{product.name}</h3>
-          <button ref={detailClose} type="button" className="shop-buy ui-control ui-icon ui-compact"
+          <button ref={detailClose} type="button" className="square-btn ui-control ui-icon ui-compact"
             aria-label="상품 설명 닫기" onClick={()=>setProduct(null)}><Icon name="close"/></button>
         </header>
         <ProductArt product={product}/>
         <p id="shop-product-about">{product.description}</p>
-        {special&&<p className="shop-detail-note">
-          가격은 {fmtMoney(aiGlassesBasePrice,'KRW')}에 총자산의 {aiGlassesAssetPercent}%를 더한 금액이야.
-          예측 방향의 정답률은 {aiGlassesAccuracy}%이고, 한 번 예측하면 안경은 소모돼.
-        </p>}
-        {special&&!glasses&&problem&&<p role="alert" className="shop-detail-error">{problem}</p>}
+        {special&&<details className="shop-detail-more">
+          <summary className="ui-disclosure ui-control ui-compact">자세히 보기</summary>
+          <p className="shop-detail-note">
+            가격은 {fmtMoney(aiGlassesBasePrice,'KRW')}에 총자산의 {aiGlassesAssetPercent}%를 더한 금액이야.
+            예측 방향의 정답률은 {aiGlassesAccuracy}%이고, 한 번 예측하면 안경은 소모돼.
+          </p>
+        </details>}
+        {problem?.item===product.id&&!owned(product)&&<p role="alert" className="shop-detail-error">{problem.message}</p>}
         <div className="shop-detail-actions">
           <b aria-live="polite">{priceLabel(product)}</b>
-          {special?(!glasses&&<button type="button" className="shop-buy ui-control" data-act="shop-glasses-buy"
-            data-value={price}>구매하기</button>):
-          <button type="button" className="shop-buy ui-control" disabled={purchases.includes(product.id)}
-            onClick={()=>setPurchases(current=>current.includes(product.id)?current:[...current,product.id])}>구매하기</button>}
+          {!owned(product)&&<button type="button" className="ui-control" data-act="shop-buy"
+            data-value={product.id} data-price={special?price:undefined}>구매하기</button>}
         </div>
       </section>
     </div>}

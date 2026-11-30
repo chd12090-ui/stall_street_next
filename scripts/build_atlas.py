@@ -115,9 +115,7 @@ def dissolved_shapes(data):
         all_lines = collection([unpack(keep(boundary(read(shape)))) for shape in territories.values()])
         noded_lines = keep(dissolve(all_lines,0))
         borders = keep(line_merge(keep(difference(noded_lines,coast,0))))
-        tile_edges = collection([{'type':'LineString','coordinates':[(x,MAP_TOP),(x,MAP_BOTTOM)]} for x in (0,360)])
-        shore = keep(line_merge(keep(difference(coast,tile_edges,0))))
-        return territories,unpack(globe),unpack(borders),unpack(shore)
+        return territories,unpack(globe),unpack(borders)
     finally:
         for shape in reversed(shapes):
             destroy(shape)
@@ -164,15 +162,6 @@ def geographic_lines(geometry):
             yield from geographic_lines(member)
 
 
-def outline(ring, closed):
-    unique = [p for i,p in enumerate(ring) if i==0 or p!=ring[i-1]]
-    if closed and unique and unique[-1]==unique[0]:
-        unique.pop()
-    if len(unique)<(3 if closed else 2):
-        return ''
-    return 'M'+'L'.join(f'{x:g} {y:g}' for x,y in unique)+('Z' if closed else '')
-
-
 def area(ring):
     return abs(sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(ring,ring[1:])))/2
 
@@ -197,12 +186,11 @@ def edge_slivers(territories,earth):
     return closure
 
 
-def terrain_path(geometry):
-    return ''.join(outline(ring,True) for polygon in polygons(geometry) for ring in polygon)
-
-
-def line_path(geometry):
-    return ''.join(outline(ring,False) for ring in geographic_lines(geometry))
+def write_atlas(name, outputs):
+    with (DIST/name).open('w') as file:
+        file.write('// Fictional territories derived from Natural Earth public-domain cartography.\n')
+        for key,value in outputs.items():
+            file.write(f'export const {key} = '+json.dumps(value,separators=(',',':'))+';\n')
 
 
 def main(source):
@@ -218,7 +206,7 @@ def main(source):
     for coordinates in polygons(countries['FRA']):
         target = 'brazin' if coordinates[0][0][0]<-20 else 'lumen'
         groups[target].append({'type':'Polygon','coordinates':coordinates})
-    territories,earth,borders,shore = dissolved_shapes(groups)
+    territories,earth,borders = dissolved_shapes(groups)
 
     profiles = re.findall(r"country\('([a-z]+)',[^\n]*?'(?:asia|europe|north|south|africa|oceania)',\[([-\d.]+),([-\d.]+)\]",
                           (DIST/'atlas-data.mjs').read_text())
@@ -232,17 +220,14 @@ def main(source):
         raise ValueError('South America and Africa need open ocean between their coasts')
     art = ROOT/'public/art'
     land = pixel_coverage(earth, polygons, MAP_TOP, MAP_BOTTOM) > 127
-    outputs = {
+    write_atlas('atlas-territories.mjs', {
         'territoryPaths':pixel_territory_paths(territories,land,polygons,MAP_TOP,MAP_BOTTOM),
-        'countryPins':pins,'regionBoxes':REGIONS,'coastPath':terrain_path(earth),
-        'borderPath':line_path(borders),'shorelinePath':line_path(shore),
+    })
+    write_atlas('atlas-map.mjs', {
+        'countryPins':pins,'regionBoxes':REGIONS,
         'mapBounds':[MAP_TOP,MAP_BOTTOM],
         'northCoast':MAP_TOP+int(np.flatnonzero(land.any(axis=1))[0])/PIXELS_PER_UNIT,'mapBiomes':BIOMES,
-    }
-    with (DIST/'atlas-map.mjs').open('w') as file:
-        file.write('// Fictional territories derived from Natural Earth public-domain cartography.\n')
-        for name,value in outputs.items():
-            file.write(f'export const {name} = '+json.dumps(value,separators=(',',':'))+';\n')
+    })
     paint_terrain(art,land,borders,geographic_lines,projection,MAP_TOP,MAP_BOTTOM)
     print(f'{len(territories)} territories, Atlantic gap of {africa_west-south_east:.1f} map units')
 

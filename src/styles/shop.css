@@ -53,7 +53,7 @@
   margin:0 var(--page-gutter) var(--screen-bottom);padding:0;list-style:none
 }
 .shop-product{
-  display:grid;grid-template-rows:minmax(42px,1fr) auto auto;gap:6px;
+  display:grid;grid-template-rows:minmax(42px,1fr) auto auto;row-gap:2px;
   width:100%;aspect-ratio:1;min-width:0;padding:8px;text-align:start;
   color:var(--shop-ink);background:var(--shop-list);border:1px solid var(--shop-edge)
 }
@@ -65,18 +65,14 @@
 .shop-product-art img{
   width:auto;height:min(100%,56px);max-width:100%;aspect-ratio:1
 }
-.shop-product-name{font-size:var(--body-size);font-weight:700;line-height:1.35;word-break:keep-all}
+.shop-product-name{margin-block-start:4px;font-size:var(--body-size);font-weight:700;line-height:1.35;word-break:keep-all}
 .shop-product-price,.shop-detail-actions b{color:var(--shop-accent);font-size:var(--body-size);font-variant-numeric:tabular-nums}
-.shop-buy{
-  --control-fill:var(--shop-action);--control-text:var(--shop-ink);--control-edge:var(--shop-edge);
-  display:flex;justify-content:space-between;align-items:center;gap:4px;white-space:nowrap
-}
-.shop-buy .ico{--is:12px}
 .shop-detail-layer{
   position:absolute;inset:0;z-index:2;display:grid;place-items:center;
   padding:var(--dialog-edge) var(--page-gutter);background:#071011c9
 }
 .shop-detail{
+  --control-fill:var(--shop-action);--control-text:var(--shop-ink);--control-edge:var(--shop-edge);
   width:min(100%,360px);max-height:100%;overflow:auto;overscroll-behavior:contain;
   padding:14px;border:1px solid var(--shop-edge);border-block-start:2px solid var(--shop-accent);
   background:var(--shop-list);box-shadow:3px 4px #0b1114
@@ -85,7 +81,12 @@
 .shop-detail-head h3{font:normal var(--type-title)/1.25 var(--pixel)}
 .shop-detail .shop-product-art{margin-block:12px;height:76px}
 .shop-detail p{font-size:var(--body-size);line-height:1.6;word-break:keep-all}
+.shop-detail-more{margin-block-start:10px}
+.shop-detail-more summary{width:fit-content}
 .shop-detail .shop-detail-note{margin-block-start:8px;color:var(--shop-muted)}
+@media (prefers-reduced-motion:no-preference){
+  .shop-detail-more[open]>.shop-detail-note{--dropdown-offset:-4px;animation:dropdown-appear .16s ease-out}
+}
 .shop-detail .shop-detail-error{margin-block-start:8px;color:#ffc3aa}
 .shop-detail-actions{margin-block-start:14px;padding-block-start:12px;border-top:1px solid var(--shop-rule);flex-wrap:wrap}
 .bk-ai-glasses{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}

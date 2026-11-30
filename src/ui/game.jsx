@@ -21,6 +21,7 @@ import {fortuneRerollAdSeconds} from '../game/fortune-rules.mjs';
 import {deskRerollAdSeconds} from '../game/loan-desk.mjs';
 import {currencies} from '../game/world.mjs';
 import {getRoomSession} from '../game/room-session.mjs';
+import {equippedAvatar} from '../game/friend-avatar.mjs';
 
 const RhythmWorkshop=lazy(()=>import('./rhythm/RhythmWorkshop.jsx'));
 const roots=new WeakMap();
@@ -57,8 +58,8 @@ function WorkshopHome({state,workshop,avatar}){
 function GamePage({tab,state,options,workshop,assetsView,articleId,articleView,assetId,marketCalendar,leagueView,chatInvite}){
   switch(tab){
     case 'home':return workshop
-      ? <WorkshopHome key={workshop.scope} workshop={workshop} state={state} avatar={getRoomSession()?.avatar??0}/>
-      : <HomePage state={state} options={options} avatar={getRoomSession()?.avatar??0}/>;
+      ? <WorkshopHome key={workshop.scope} workshop={workshop} state={state} avatar={equippedAvatar(state)}/>
+      : <HomePage state={state} options={options} avatar={equippedAvatar(state)}/>;
     case 'assets':return <AssetsPage state={state} view={assetsView}/>;
     case 'market':return <MarketPage state={state} assetId={assetId} calendar={marketCalendar}/>;
     case 'news':case 'international':case 'ritual':return <NewsPage ritual={tab==='ritual'} state={state} world={tab==='international'} articleId={articleId} articleView={articleView}/>;
@@ -80,7 +81,7 @@ function Dialog(props){
       <div className="rank-layer" inert={modal.profileKey?true:undefined}><FriendRanking state={state}/></div>
       {modal.profileKey&&<div className="rank-profile-overlay"><FriendProfileSheet state={state} personKey={modal.profileKey}/></div>}
     </>;
-    case 'friend-settings':return <FriendSettings onSave={props.saveFriendSettings}/>;
+    case 'friend-settings':return <FriendSettings state={state} onSave={props.saveFriendSettings}/>;
     case 'chat-invite':return <Sheet title="친구 초대"><InviteBody/></Sheet>;
     case 'desk-spy':return <Sheet title={modal.report?'염탐 보고서':'염탐하기'} theme="counter-sheet desk-service-sheet spy-sheet">{finance}</Sheet>;
     case 'desk-intimidation':return <Sheet title="협박하기" theme="counter-sheet desk-service-sheet">{finance}</Sheet>;
@@ -108,7 +109,7 @@ function Dialog(props){
       <FortuneBody state={state} modal={modal}/>
     </section>;
     case 'mental':return <MentalBody state={state}/>;
-    case 'character-test':return <CharacterPreviewDialog state={state} characterPreview={props.characterPreview} avatar={getRoomSession()?.avatar??0}/>;
+    case 'character-test':return <CharacterPreviewDialog state={state} characterPreview={props.characterPreview} avatar={equippedAvatar(state)}/>;
     case 'trade':return <OrderScreen {...props}/>;
     case 'settings':return <Sheet title="게임 설정" theme="settings-sheet"><SettingsBody state={state}/></Sheet>;
     case 'tutorial-replay':return <FieldGuide replay sound={state.sound} nickname={getRoomSession()?.nickname} onExit={props.closeGuide}/>;

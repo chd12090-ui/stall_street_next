@@ -2,7 +2,7 @@ import React, {memo,useLayoutEffect,useReducer,useRef} from 'react';
 import {atlasView,allCountries,canOpenAtlasCountry,regionEntries,mapBox,mapSize,mapNorth,mapSouth,politicalTick,
   labelPositions,point,routeCurve,stance,dialogue,other,byCountry,nearestPin} from '../game/atlas.mjs';
 import {countries,relationStances} from '../game/atlas-data.mjs';
-import {territoryPaths} from '../game/atlas-map.mjs';
+import {territoryPaths} from '../game/atlas-territories.mjs';
 import {flagPath} from '../game/country-flags.mjs';
 import {Select} from './exchange-controls.jsx';
 import {AtlasPopover} from './atlas-popover.jsx';
@@ -85,3 +85,5 @@ export function AtlasPage({state}){
         <button className="ui-control" data-act="atlas-zoom" data-value="1" aria-label="지도 확대" disabled={zoom>=6}>+</button><button className="ui-control" data-act="atlas-reset" aria-label="지도 기본 배율로 돌아가기">전체</button></div>
     </div>{panel&&<AtlasPopover state={state} country={countries[country]}/>}</div>;
 }
+
+export default AtlasPage;

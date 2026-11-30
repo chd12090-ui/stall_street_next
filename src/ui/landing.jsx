@@ -167,7 +167,7 @@ function RetryGame({avatar}) {
   </section></RoomCover>;
 }
 
-function Landing({gate, inviteUrl, roomSoundEnabled, frame, onReady}) {
+function Landing({gate, inviteUrl, roomSoundEnabled, roomGameAvatar, frame, onReady}) {
   const state = useSyncExternalStore(gate.subscribe, gate.getSnapshot, gate.getSnapshot);
   const [nickname, setNickname] = useState(() => state.room?.nickname || defaultNickname());
   const [code, setCode] = useState(state.invitation);
@@ -194,8 +194,8 @@ function Landing({gate, inviteUrl, roomSoundEnabled, frame, onReady}) {
       <FieldGuide sound={roomSoundEnabled()} nickname={state.room?.nickname||nickname} initialPage={state.guidePage} initialPractice={state.guidePractice} onPage={gate.rememberGuidePage}
         onPractice={gate.rememberGuidePractice} onExit={gate.finishGuide} onStart={()=>gate.finishGuide({home:true})}/>
     </main>;
-    case 'failed': return <RetryGame avatar={state.room?.avatar}/>;
-    default: return <RoomCover avatar={state.room?.avatar} stage={state.page === 'waiting' ? 'wait' : state.joining ? 'join' : 'entry'}>{state.page === 'waiting'
+    case 'failed': return <RetryGame avatar={state.room?roomGameAvatar():0}/>;
+    default: return <RoomCover avatar={state.room?roomGameAvatar():0} stage={state.page === 'waiting' ? 'wait' : state.joining ? 'join' : 'entry'}>{state.page === 'waiting'
       ? <WaitingRoom gate={gate} state={state} inviteUrl={inviteUrl} />
       : <RoomChoices gate={gate} state={state} nickname={nickname} setNickname={setNickname} code={code} setCode={setCode} />}
     </RoomCover>;
@@ -215,7 +215,8 @@ export async function mountLanding() {
       loadGame: () => import('../game/app.mjs'),
     });
     const unbindSelectionAudio = bindSelectionAudio(roomRoot, session.roomSoundEnabled);
-    root.render(<Landing gate={gate} inviteUrl={session.roomInviteUrl} roomSoundEnabled={session.roomSoundEnabled} frame={frame} onReady={() => queueMicrotask(() => {
+    root.render(<Landing gate={gate} inviteUrl={session.roomInviteUrl} roomSoundEnabled={session.roomSoundEnabled}
+      roomGameAvatar={session.roomGameAvatar} frame={frame} onReady={() => queueMicrotask(() => {
       unbindSelectionAudio();
       root.unmount();
     })} />);

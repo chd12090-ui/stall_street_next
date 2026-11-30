@@ -1,4 +1,4 @@
-import React,{memo,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import React,{lazy,memo,Suspense,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import * as news from '../game/newsroom.mjs';
 import {articleById,visibleStories,printedTick,tradeNewsLinks,symbolIndex,stocks,fmtMoney} from '../game/world.mjs';
 import {newsCategories} from '../game/news-category.mjs';
@@ -19,8 +19,9 @@ import {RitualPage} from './ritual.jsx';
 import {PetHand,PetTarget} from './petting.jsx';
 import {petCharacter,petDuration} from '../game/player-character.mjs';
 import {playGameSound} from '../game/game-audio.mjs';
-import {AtlasPage} from './atlas.jsx';
 import {ArticleImpact} from './news-evidence.jsx';
+
+const AtlasPage=lazy(()=>import('./atlas.jsx'));
 
 const PaperCover=memo(function PaperCover({story,date,arriving}){
   return <button className={'nr-cover cover-'+story.outletInfo.publisher+(arriving?' nr-arriving':'')} type="button" data-act="article" data-value={story.id}>
@@ -147,5 +148,5 @@ export function NewsPage({state,articleId,articleView,world,ritual}){
   const heading=<header className={'feed-switch view-heading'+(ritual?' ritual-heading':world?'':' newsstand-heading')}><h1>{ritual?'살굿':'소식'}</h1><nav aria-label="소식 분야">
     {[['paper','news','신문'],['world','globe','국제'],['ritual','spark','살굿']].map(([id,pic,label])=><button key={id} type="button" data-act="tab" data-tab={'news/'+id} aria-current={id===(ritual?'ritual':world?'world':'paper')?'page':undefined}>
       <i className={'ico i-'+pic+' '} aria-hidden="true"/>{label}</button>)}</nav></header>;
-  return <>{heading}{ritual?<RitualPage state={state}/>:world?<AtlasPage state={state}/>:<NewspaperStand initial={state}/>}</>;
+  return <>{heading}{ritual?<RitualPage state={state}/>:world?<Suspense fallback={null}><AtlasPage state={state}/></Suspense>:<NewspaperStand initial={state}/>}</>;
 }

@@ -104,12 +104,11 @@ test('instrument information uses metric tiles and period switches, and the char
 });
 
 test('settlement uses a single date picker and a confirmation button',async()=>{
-  const {SettlementSummary,SpendingBody,DayReview}=await loadJsx(new URL('../src/ui/home-reports.jsx',import.meta.url));
+  const {SettlementSummary,DayReview}=await loadJsx(new URL('../src/ui/home-reports.jsx',import.meta.url));
   const state=initial();
   const html=renderView(SettlementSummary,{state,notices:[]});
   assert.match(html,/class="day-paper-dialog day-centered"/);
   assert.match(html,/<header class="day-slip-head">.*?aria-label="닫기"/);
-  assert.match(renderView(SpendingBody,{state}),/class="recent-payment-scroll"[^>]*role="region"[^>]*tabindex="0"/i);
   const review=renderView(DayReview,{state});
   assert.match(review,/data-act="settlement-history"[^>]*>.*지난 정산 보고서 보기/);
   assert.doesNotMatch(review,/지난 마감표 보기|분석 복기/);

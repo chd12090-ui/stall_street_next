@@ -30,6 +30,9 @@ function retainLegacyActivity(state,wall){
   for(const key of ['rehabilitationPayments','rehabilitationSettlements']){
     if(state[key])state[key]=state[key].map(row=>({...row,day:row.day+offset,step:legacyStep(row.step)}));
   }
+  if(state.avatarPurchases)state.avatarPurchases=state.avatarPurchases.map(row=>({
+    ...row,day:state.phase==='open'&&row.day===state.day?wall.day:row.day+offset,step:legacyStep(row.step),
+  }));
   state.fxLog=state.fxLog.map(row=>({...row,day:row.day+offset,step:legacyStep(row.step)}));
   state.weekendLog=state.weekendLog.map(row=>({...row,day:row.day+offset,step:legacyStep(row.step)}));
   state.openingDay=offset;

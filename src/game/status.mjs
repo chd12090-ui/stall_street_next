@@ -6,6 +6,7 @@ import {recordedBillPaid,recordedPurchase,recordedWageDeposits} from './living.m
 import {deskLoanBalance} from './loan-desk.mjs';
 import {dailyBankInterest} from './credit.mjs';
 import {glassesPurchases} from './ai-glasses.mjs';
+import {friendAvatars} from './friend-avatar.mjs';
 
 const leg=(currency,amount)=>({currency,amount});
 const entry=(id,type,category,title,day,step,legs,seq=null)=>({id,type,category,title,day,step,legs,seq});
@@ -13,7 +14,8 @@ export const rehabilitationIncomeOnDay=(state,day)=>(state.rehabilitationPayment
   .reduce((total,payment)=>total+(payment.day===day?payment.amount:0),0);
 
 export function householdSnapshot(s){
-  const fx=localRates(s),cash=balance(s,'KRW'),net=netWealth(s),securities=stockValue(s),credit=creditStatus(s),desk=deskLoanBalance(s);
+  const fx=localRates(s),cash=balance(s,'KRW'),securities=stockValue(s);
+  const net=netWealth(s,securities),credit=creditStatus(s,0,net),desk=deskLoanBalance(s);
   const balances=Object.keys(currencies).map(currency=>{
     const amount=balance(s,currency);return {currency,amount,krw:Math.round(amount*fx[currency])};
   });
@@ -83,6 +85,9 @@ export function householdLedger(s){
   }
   for(const {day,step,cost,seq} of glassesPurchases(s)){
     records.push(entry('ai-glasses-'+seq,'shop','living','AI 안경 구매',day,step,[leg('KRW',-cost)],seq));
+  }
+  for(const {avatar,day,step,cost,seq} of s.avatarPurchases??[]){
+    records.push(entry('avatar-'+avatar,'shop','living',friendAvatars[avatar]+' 해금',day,step,[leg('KRW',-cost)],seq));
   }
   for(const charge of s.intimidationCharges??[]){
     records.push(entry('desk-intimidation-'+charge.id,'desk-intimidation','living','협박 비용',charge.day,charge.step,

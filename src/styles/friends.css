@@ -45,7 +45,9 @@
 #frame .friend-avatar-option{position:relative;padding:3px}
 .friend-avatar-option img{width:32px;height:32px;image-rendering:pixelated}
 .friend-avatar-option .ico{--is:12px;position:absolute;right:1px;bottom:1px;color:var(--scene-text);background-color:currentColor}
-.friend-avatar-option[aria-pressed=true]::before{content:"";position:absolute;right:0;bottom:0;width:15px;height:15px;background:var(--control-active)}
+.friend-avatar-option:is([aria-pressed=true],[data-locked])::before{content:"";position:absolute;right:0;bottom:0;width:15px;height:15px;background:var(--control-active)}
+#frame .friend-avatar-option[data-locked]{opacity:1;background:var(--px-soft)}
+.friend-avatar-option[data-locked] img{filter:saturate(.55);opacity:.42}
 .friend-settings-name{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:5px}
 .friend-settings-name small{color:var(--px-muted);font-size:var(--body-size)}
 .friend-settings-name input{

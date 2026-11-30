@@ -44,10 +44,10 @@
 .bk-calendar,.bk-calendar-sheet{--calendar-text:max(14px,var(--body-size))}
 #frame .bk-calendar-top{justify-content:flex-start;margin-bottom:var(--page-gap)}
 .bk-calendar-legend{display:flex;flex-wrap:wrap;gap:5px 12px;list-style:none;padding:0;margin:0 0 12px;color:var(--px-muted);font-size:var(--calendar-text)}
-.bk-calendar-legend li,.bk-calendar-event-meta{display:flex;align-items:center;gap:5px}
-.bk-calendar-mark{display:inline-block;flex:none;width:6px;height:6px;background:#4b7189}
-.bk-calendar-mark[data-kind="listing"]{background:#4d7553}
-.bk-calendar-mark[data-kind="merger"]{background:var(--px-up)}
+.bk-calendar-legend li{display:flex;align-items:center;gap:5px}
+.bk-calendar-mark{display:inline-block;flex:none;width:6px;height:6px;background:var(--calendar-tone,#4b7189)}
+:is(.bk-calendar-mark,.bk-calendar-events>li)[data-kind="listing"]{--calendar-tone:#4d7553}
+:is(.bk-calendar-mark,.bk-calendar-events>li)[data-kind="merger"]{--calendar-tone:var(--px-up)}
 .bk-calendar-days{display:grid;gap:7px;padding:0;margin:0;list-style:none}
 .broker .bk-calendar-date{
   display:grid;grid-template-columns:minmax(4.2em,22%) minmax(0,1fr) 14px;gap:10px;align-items:center;
@@ -57,25 +57,52 @@
 .broker .bk-calendar-date[aria-current=date]{
   border-color:var(--px-pine);background:var(--px-soft);box-shadow:inset 3px 0 var(--px-pine)
 }
-.bk-calendar-day-label{display:grid;gap:3px;overflow-wrap:anywhere}
-.bk-calendar-day-label strong{font:normal var(--section-title)/1.2 var(--pixel)}
-.bk-calendar-day-label small{color:var(--px-muted);font-size:var(--type-caption);font-weight:700}
+.bk-calendar-day-label{font:normal var(--section-title)/1.2 var(--pixel);overflow-wrap:anywhere}
 .bk-calendar-schedule{display:grid;gap:4px}
 .bk-calendar-summary{display:flex;gap:6px;align-items:baseline;overflow-wrap:anywhere;word-break:keep-all}
 .bk-calendar-summary .bk-calendar-mark{align-self:start;margin-block-start:.45em}
 .bk-calendar-no-events{color:var(--px-muted)}
 .bk-calendar-date>.ico{--is:12px;color:var(--px-muted);transform:rotate(-90deg)}
 .bk-calendar-more.ui-control{width:100%;margin-block:8px}
-.bk-calendar-sheet.sheet{max-height:min(72svh,100%);padding-bottom:var(--screen-bottom)}
+.bk-calendar-sheet.sheet{
+  display:flex;flex-direction:column;max-height:min(72svh,100%);overflow:hidden;
+  padding-bottom:var(--screen-bottom)
+}
+.bk-calendar-sheet .sheet-head{flex:none;margin-block-end:10px}
 .sheet:is(.bk-calendar-sheet,.bk-search-sheet,.bk-activity-sheet,.chart-popup){background:var(--px-paper)}
-.bk-calendar-events{margin:0;padding:0;list-style:none}
-.bk-calendar-events>li{border:1px solid var(--px-rule);background:var(--px-paper);padding:10px 12px}
+.bk-calendar-events{
+  min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:0;padding:0;list-style:none
+}
+.bk-calendar-events:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
+.bk-calendar-events>li:is([data-kind="listing"],[data-kind="merger"]){border:1px solid var(--px-rule)}
 .bk-calendar-events>li+li{margin-top:8px}
-.bk-calendar-event-meta{flex-wrap:wrap;font-size:var(--calendar-text);color:var(--px-muted)}
-.bk-calendar-event-meta span{margin-inline-start:auto;text-align:end}
-.bk-calendar-events h3{font-size:var(--calendar-text);margin:6px 0 3px;line-height:1.35}
+.bk-calendar-event-head{
+  display:grid;gap:8px;padding:10px 11px;border-inline-start:3px solid var(--calendar-tone);
+  background:var(--px-soft)
+}
+.bk-calendar-event-meta,.bk-calendar-event-kind,.bk-calendar-event-status,.bk-calendar-event-title{
+  display:flex;align-items:center;gap:6px
+}
+.bk-calendar-event-meta{justify-content:space-between;flex-wrap:wrap;color:var(--px-muted);font-size:var(--body-size)}
+.bk-calendar-event-kind{font-weight:700}
+.bk-calendar-event-status{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+.bk-calendar-event-status [data-upcoming]{padding:2px 5px;background:var(--px-paper);font-weight:700}
+.bk-calendar-event-status [data-upcoming="false"]{background:var(--px-pine);color:var(--scene-text)}
+.bk-calendar-event-title .bk-badge-art,.bk-calendar-company-grid .bk-badge-art{flex:none}
+.bk-calendar-event-title h3{font-size:var(--section-title);line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
 .bk-calendar-events p,.bk-calendar-empty{font-size:var(--calendar-text);line-height:1.55;color:var(--px-muted)}
-.bk-calendar-events .bk-calendar-companies{margin-top:5px}
+.bk-calendar-companies{display:grid;gap:12px}
+.bk-calendar-company-heading{
+  display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin-block-end:6px;color:var(--px-muted);
+  font-size:var(--body-size)
+}
+.bk-calendar-company-heading h3{margin:0;color:var(--px-ink);font-size:inherit}
+.bk-calendar-company-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:0;list-style:none}
+.bk-calendar-company-grid li{
+  display:flex;align-items:center;gap:6px;min-height:34px;min-width:0;padding:4px 6px;
+  background:var(--px-soft);color:var(--px-ink);font:650 var(--body-size)/1.28 var(--ui);
+  word-break:keep-all;overflow-wrap:anywhere
+}
 @media(hover:hover){.broker .bk-calendar-date:hover{background:var(--px-hover)}}
 #overlay[data-dialog="market-search"]{align-items:flex-start;padding-block-start:max(var(--dialog-edge),var(--status-bar-space))}
 .bk-search-sheet.sheet{display:flex;flex-direction:column;max-height:min(540px,100%)}

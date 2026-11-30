@@ -191,7 +191,7 @@ export function SettingsBody({state}) {
 
 export function ResetBody({modal}) {
   return <>
-    <p className="sheet-intro">이 방의 내 자산, 거래 내역, 대출을 지우고 시작화면으로 돌아가. 다른 방의 기록과 설정은 유지돼.</p>
+    <p className="sheet-intro">이 방의 내 자산, 거래 내역, 대출, 아바타 해금을 초기화하고 시작 화면으로 돌아가. 다른 방의 기록과 설정은 유지돼.</p>
     <div className="reset-actions"><button className="btn light full" data-act="reset-cancel">취소</button>
       <button className="btn primary full" data-act="reset-confirm" disabled={modal.pending}>초기화하기</button></div>
   </>;

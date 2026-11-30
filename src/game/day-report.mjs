@@ -62,7 +62,8 @@ export function closedAmounts(state, record) {
   }
   const exchangeCost=sumOnDay(state.fxLog,record.day,'cost');
   const sales=collectActivity(state,record.day,false);
-  return {bill,paid,purchase,live,refund,intimidation,spy,ritual,glasses:glassesSpend(state,record.day),dividends,rehabilitation,
+  const avatars=(state.avatarPurchases??[]).filter(row=>row.day===record.day);
+  return {bill,paid,purchase,live,refund,intimidation,spy,ritual,glasses:glassesSpend(state,record.day),avatars,dividends,rehabilitation,
     repayment,bankInterest,deskInterest,exchangeCost,sales,netAssets:closingNetAssets(state,record,ledger)};
 }
 
@@ -73,7 +74,8 @@ export function reviewValues(state){
   const estimate=dailySpendingEstimate(state);
   const salary=dailySalary(state),workshopPay=workshopWages(state);
   const rehabilitation=rehabilitationIncomeOnDay(state,day);
-  const extras=ritualSpend(state,day)+glassesSpend(state,day)+sumOnDay(state.intimidationCharges,day,'cost')+sumOnDay(state.spyCharges,day,'cost')+
+  const extras=ritualSpend(state,day)+glassesSpend(state,day)+sumOnDay(state.avatarPurchases,day,'cost')+
+    sumOnDay(state.intimidationCharges,day,'cost')+sumOnDay(state.spyCharges,day,'cost')+
     sumOnDay(state.fxLog,day,'cost')+sumOnDay(state.credit?.ledger,day,'interest')+
     sumOnDay(state.loanDesk?.ledger,day,'interest')+sumOnDay(state.loanDesk?.ledger,day,'upfrontInterest');
   return {extras,rehabilitation,values:{

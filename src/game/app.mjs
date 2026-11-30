@@ -1,7 +1,7 @@
 import {paintDialog,paintFeedback,paintNavigation,paintNotice,paintScreen} from '../ui/game.jsx';
 import {activityNames} from './investment-activity.mjs';
 import {householdSnapshot} from './status.mjs';
-import {stocks,roll,projected,limit,orderAmounts,orderFeeRate,localRates,placeOrder,loadable,upgrade,exchangeable,exchange,netWealth,takeDeskLoan,repayDeskLoan,chargeLiveSpending,spendingInterval,todayLiveSpending,mentalDecayRate,mentalConnectionReduction} from './market.mjs';
+import {stocks,roll,projected,limit,orderAmounts,orderFeeRate,localRates,placeOrder,loadable,upgrade,exchangeable,exchange,netWealth,takeDeskLoan,repayDeskLoan,chargeLiveSpending,spendingInterval,todayLiveSpending,mentalDecayRate,mentalConnectionReduction,buyAvatar,equipAvatar} from './market.mjs';
 import {quoteAt} from './tape.mjs';
 import * as terminal from './terminal.mjs';
 import {currencies,symbolIndex,quantityUnit,articleById,fmtMoney,snapPrice,quantityRound} from './world.mjs';
@@ -40,6 +40,7 @@ import {afterHomePat} from './home-pet-recovery.mjs';
 import {recordWorkshopShift} from './workshop-wages.mjs';
 import {pendingShifts} from './rhythm/pending-shifts.js';
 import {buyGlasses,forecastWithGlasses,hasGlasses} from './ai-glasses.mjs';
+import {avatarOffers,avatarUnlocked,equippedAvatar} from './friend-avatar.mjs';
 import {reserveRitual,localRitualResult,finishRitual,cancelRitual,ritualUsedToday} from './ritual.mjs';
 import {readRoomRituals,mergeRoomRituals,sendRoomRitual,sharedRituals} from './ritual-room.mjs';
 import {getRoomSession,migrateLegacyGame,resetRoomProgress,setRoomProgressId,getConfirmedRoomProgressId,repairRoomRitual,roomFetch,gameSaveBase,saveRoomProfile} from './room-session.mjs';
@@ -151,7 +152,7 @@ function setWorkshopPlaying(playing){
 }
 function renderNavigation() {
   const navSection=['credit','loan-desk'].includes(tab)?'assets':['international','ritual'].includes(tab)?'news':tab==='election'?'home':tab;
-  const avatar=String(getRoomSession()?.avatar??0);
+  const avatar=String(equippedAvatar(state));
   if(frame.dataset.playerAvatar!==avatar)frame.dataset.playerAvatar=avatar;
   if(frame.dataset.section!==tab)frame.dataset.section=tab;
   frame.toggleAttribute('data-workshop',workshopOpen);
@@ -220,14 +221,30 @@ async function chatPulse(){
 }
 
 async function saveFriendSettings(profile){
-  const active=modal;
-  await saveRoomProfile(profile);
+  const active=modal,run=state.resetId;
+  const result=await withSaveLock(async()=>{
+    if(!stillCurrentGame(run)||modal!==active)return null;
+    if(!avatarUnlocked(state,profile.avatar))throw new Error('암시장에서 먼저 해금해 줘.');
+    await saveRoomProfile(profile);
+    if(equippedAvatar(state)===profile.avatar)return {rolled:false};
+    const now=Date.now(),tick=syncAndSave(false,now);
+    const next={...state};
+    equipAvatar(next,profile.avatar,gameTimestamp(now));
+    if(!save(next,{syncPortfolio:false})){
+      await saveRoomProfile({...profile,avatar:equippedAvatar(state)}).catch(()=>{});
+      throw new Error('아바타를 저장하지 못했어. 다시 시도해 줘.');
+    }
+    state=next;
+    return tick;
+  });
+  if(!result)return;
   if(modal===active){
     beep('menu');
     dismiss();
     feedback('설정을 저장했어.');
   }
-  render();
+  if(result.rolled)renderDayChange();
+  else render();
   void chatPulse();
 }
 async function chatAction(action,value){
@@ -1040,7 +1057,7 @@ async function clockPulse(checkpoint=false){
   const now=Date.now(),wall=gameTime(now);
   const intimidationDue=state.intimidationInbox?.[0]?.at<=now;
   const gameAt=gameTimestamp(now);
-  const mentalDue=mentalRecoveryDue(state,gameAt)||(gameAt>=state.mentalDecayAt&&mentalDecayRate(state)>0);
+  const mentalDue=mentalRecoveryDue(state,gameAt)||(gameAt>=state.mentalDecayAt&&mentalDecayRate(state)!==0);
   const quoteChanged=Math.floor(wall.second/5)!==Math.floor(state.wallSecond/5);
   const markHoldings=state.holdings.some(Boolean)&&quoteChanged;
   const repriceRitual=tab==='ritual'&&(quoteChanged||wall.minute!==state.wallMinute);
@@ -1120,22 +1137,25 @@ function writeToday(action){
     action();
   });
 }
-function purchaseGlasses(offeredPrice){
+function purchaseShopItem(item,offeredPrice){
   const shop=modal;
   if(shop?.type!=='shop')return;
+  const avatar=avatarOffers.find(offer=>'avatar-'+offer.avatar===item);
+  if(item!=='ai-glasses'&&!avatar)return;
   return writeToday(()=>{
     if(modal!==shop)return;
     const next={...state};
-    shop.problem=buyGlasses(next,offeredPrice);
-    if(!shop.problem){
+    let problem=item==='ai-glasses'?buyGlasses(next,offeredPrice):buyAvatar(next,avatar.avatar);
+    if(!problem){
       if(save(next)){
         state=next;
         beep('money');
         renderScreen();
-      }else shop.problem='변경 사항을 저장하지 못했어. 다시 시도해 줘.';
+      }else problem='변경 사항을 저장하지 못했어. 다시 시도해 줘.';
     }
+    shop.problem=problem?{item,message:problem}:null;
     updateModal();
-    if(!shop.problem)overlay.querySelector('[aria-label="상품 설명 닫기"]')?.focus({preventScroll:true});
+    if(!problem)overlay.querySelector('[aria-label="상품 설명 닫기"]')?.focus({preventScroll:true});
   });
 }
 function openGlassesForecast(index){
@@ -1763,7 +1783,7 @@ function act(name, el) {
     case 'bank-loan':case 'bank-repay':case 'desk-loan':openModal(name);break;
     case 'day-summary':openModal('day-summary');break;
     case 'shop':if(tab==='home')openModal('shop');break;
-    case 'shop-glasses-buy':void purchaseGlasses(Number(v));break;
+    case 'shop-buy':void purchaseShopItem(v,Number(el.dataset.price));break;
     case 'ai-forecast':void openGlassesForecast(i);break;
     case 'settlement-history':
       if(modal?.type==='day-summary')openModal('settlement-report',{day:state.history.at(-1)?.day});
@@ -1975,6 +1995,10 @@ window.addEventListener('storage', e => {
   }
   const mentalChanged=state.mental!==previous.mental;
   if(newDay)renderDayChange();
+  else if(equippedAvatar(previous)!==equippedAvatar(state)||
+    modal?.type==='friend-settings'&&previous.avatarPurchases?.length!==state.avatarPurchases?.length){
+    render();if(modal)updateModal();
+  }
   else if(modal?.type==='fortune-ad'&&(state.fortuneRerollReady||state.fortuneRerollUsed)){
     render();returnToFortune();
   }else if(modal?.type==='rehabilitation'){
@@ -2028,7 +2052,7 @@ document.addEventListener('keydown', e => {
   if(e.shiftKey && (document.activeElement===items[0] || !items.includes(document.activeElement))){e.preventDefault();items.at(-1).focus();}
   else if(!e.shiftKey && document.activeElement===items.at(-1)){e.preventDefault();items[0].focus();}
 });
-void withSaveLock(()=>{
+void withSaveLock(async()=>{
   restoreLatestState();
   if(state.resetId===openingState.resetId){
     if(intimidationView)queueIntimidations(state,intimidationView.incoming);
@@ -2036,6 +2060,11 @@ void withSaveLock(()=>{
   }
   openingRituals=null;
   syncAndSave();save();
+  const room=getRoomSession(),avatar=equippedAvatar(state);
+  if(room&&(room.avatar??0)!==avatar){
+    // Migrate old profiles and refresh the public portrait when a new run starts.
+    try{await saveRoomProfile({nickname:room.nickname,avatar,chatAlerts:room.chatAlerts!==false});}catch{}
+  }
 });
 useElectionReset(state.electionReset);
 muteGame(!state.sound);

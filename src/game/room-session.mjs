@@ -1,5 +1,5 @@
 import {displayNickname,validNickname,nicknameHint} from './nickname.mjs';
-import {validFriendAvatar} from './friend-avatar.mjs';
+import {equippedAvatar,validFriendAvatar} from './friend-avatar.mjs';
 import {finishDeskCharge} from './desk-charges.mjs';
 import {lastGuidePage} from './field-guide-model.mjs';
 import {gameApiFetch} from '../storage/game-api-client.mjs';
@@ -27,10 +27,12 @@ function put(storage,key,value){
 }
 
 export const gameSaveBase='stall-street:pixel-week:1';
-export function roomSoundEnabled(){
-  try{return JSON.parse(read('localStorage',roomStorageKey(gameSaveBase)))?.sound!==false;}
-  catch{return true;}
+function savedRoomGame(){
+  try{return JSON.parse(read('localStorage',roomStorageKey(gameSaveBase)));}
+  catch{return null;}
 }
+export const roomSoundEnabled=()=>savedRoomGame()?.sound!==false;
+export const roomGameAvatar=()=>equippedAvatar(savedRoomGame());
 const guideBase='stall-street:field-guide:v2';
 const guideMemory=new Map();
 

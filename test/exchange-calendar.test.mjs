@@ -18,7 +18,7 @@ test('exchange dates use listing records and the same releases as public filings
   const filing=filingOnDay(day),date=civilDate(day);
   const result=calendarEvents(state,date).find(event=>event.kind==='earnings');
   assert.equal(result.time,filing.time);
-  assert.ok(result.companies.includes(asset.name));
+  assert.ok(result.companies.includes(asset));
   const released=publicCompanyHistory(symbolIndex.BMEM,filing.tick).current;
   assert.equal(released.publishedTick,filing.tick);
   assert.equal(released.publishedLabel,date+' '+result.time);
@@ -31,12 +31,17 @@ test('a calendar day sheet shows disclosure details or a message for an empty da
   const state={...initial(),day:start,openingDay:start};
   const listing=renderView(CalendarDaySheet,{state,date:'2026-11-27'});
   assert.match(listing,/<h2 id="dialog-title">Day3<\/h2>/);
-  assert.match(listing,/상장공시.*10:00 · 예정.*한강 중소형주 ETF 상장 예비공시/);
+  assert.match(listing,/상장공시.*>10:00<\/time><span data-upcoming="true">예정<\/span>.*한강 중소형주 ETF 상장 예비공시/);
   const merger=renderView(CalendarDaySheet,{state,date:'2026-11-29'});
   assert.match(merger,/<h2 id="dialog-title">Day5<\/h2>/);
-  assert.match(merger,/합병공시.*11:00 · 예정.*이음철도 물류 자회사 흡수합병 추진/);
+  assert.match(merger,/합병공시.*>11:00<\/time><span data-upcoming="true">예정<\/span>.*이음철도 물류 자회사 흡수합병 추진/);
+  assert.match(merger,/\/art\/companies\/rail\.webp/);
   const earnings=renderView(CalendarDaySheet,{state,date:'2026-11-26'});
   assert.match(earnings,/<h2 id="dialog-title">Day2<\/h2>/);
+  assert.doesNotMatch(earnings,/bk-calendar-event-head|15:00|예정|실적 발표/);
+  assert.match(earnings,/한국 증시.*aria-label="한국 발표 기업".*\/art\/companies\/moon\.webp.*미국 증시.*aria-label="미국 발표 기업"/);
+  const result=calendarEvents(state,'2026-11-26').find(event=>event.kind==='earnings');
+  assert.equal((earnings.match(/class="bk-badge-art/g)||[]).length,result.companies.length);
   assert.doesNotMatch(merger+earnings,/\d{4}-\d{2}-\d{2}|\d+년 \d+월/);
   const day=Array.from({length:7},(_,i)=>state.day+i).find(day=>!calendarEvents(state,civilDate(day)).length);
   assert.match(renderView(CalendarDaySheet,{state,date:civilDate(day)}),/이날 등록된 일정은 없어/);
@@ -47,9 +52,10 @@ test('calendar rows remain consecutive across a civil month boundary and match t
   const openingDay=calendarDay('2026-11-25');
   const state={...initial(),openingDay,day:calendarDay('2026-12-01')};
   const list=renderView(ExchangeCalendar,{state});
-  assert.deepEqual([...list.matchAll(/<strong>Day(\d+)<\/strong>/g)].map(match=>Number(match[1])),
+  assert.deepEqual([...list.matchAll(/<strong class="bk-calendar-day-label">Day(\d+)<\/strong>/g)].map(match=>Number(match[1])),
     Array.from({length:18},(_,i)=>i+4));
   assert.match(list,/이전 일정/);
-  assert.match(list,/data-value="2026-12-01" aria-current="date"[^>]*>.*?<strong>Day7<\/strong>/);
+  assert.match(list,/data-value="2026-12-01" aria-current="date"[^>]*><strong class="bk-calendar-day-label">Day7<\/strong>/);
+  assert.doesNotMatch(list,/>오늘</);
   assert.match(list,/장터마트 지역 유통 자회사 합병 안건/);
 });

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {canonicalCountry, countries, relations, relationKinds} from '../src/game/atlas-data.mjs';
-import {countryPins, territoryPaths, borderPath} from '../src/game/atlas-map.mjs';
+import {countryPins} from '../src/game/atlas-map.mjs';
+import {territoryPaths} from '../src/game/atlas-territories.mjs';
 import {flagPath} from '../src/game/country-flags.mjs';
 
 const expected=['arden','austran','azania','brazin','chai','haeon','kanora','lumen','misran','mora','vietlan'];
@@ -31,7 +32,6 @@ test('the atlas publishes eleven playable territories, with a unique flag and a 
     assert.ok(containsPin,'Pin is outside '+id);
   }
   assert.equal(flags.size,expected.length);
-  assert.ok(borderPath.includes('L'));
 });
 
 test('old members resolve to the same territory and flag as their union',()=>{

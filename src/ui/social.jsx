@@ -1,7 +1,7 @@
 import React, {Component, createRef, useSyncExternalStore} from 'react';
 import {readChat, subscribeChat, chatUpdate, groupFallback, shareTarget, previewMessage, previewTime, publishedTime} from '../game/community.mjs';
 import {getRoomSession, roomInviteUrl} from '../game/room-session.mjs';
-import {friendAvatarSrc,friendAvatars} from '../game/friend-avatar.mjs';
+import {equippedAvatar,friendAvatarSrc,friendAvatars} from '../game/friend-avatar.mjs';
 import {coatColumnWidth,coatSheetHeight,muralCoatCells} from '../game/rank-coats.mjs';
 import {threadRows, presence, reactions} from '../game/friend-threads.mjs';
 import {testFriend, testFriends} from '../game/test-friends.mjs';
@@ -174,13 +174,13 @@ function muralProfiles(people,requestedPage){
   seats.sort((a,b)=>(a.person.rank??unranked)-(b.person.rank??unranked));
   return {seats,page,pages};
 }
-function MuralCoats({seats}){
+function MuralCoats({seats,playerAvatar}){
   const players=seats.filter(({person})=>person.me||person.roomMember);
   if(!players.length)return null;
   return <svg className="rank-coats" viewBox="0 28 144 175" aria-hidden="true" focusable="false">
     <defs><image id="rank-coat-sheet" href="/art/pixel/rank-coats.webp" width={coatColumnWidth*friendAvatars.length} height={coatSheetHeight}/></defs>
     {players.map(({person,cell})=>{
-      const avatar=(person.me?getRoomSession()?.avatar:person.avatar)??0;
+      const avatar=person.me?playerAvatar:person.avatar??0;
       const [x,y,width,height,top]=muralCoatCells[cell];
       return <svg key={person.key} data-member={person.key} data-avatar={avatar} x={x} y={y} width={width} height={height}
         viewBox={[avatar*coatColumnWidth,top,width,height].join(' ')} overflow="hidden"><use href="#rank-coat-sheet"/></svg>;
@@ -197,7 +197,7 @@ function MuralPerson({seat}){
     </span>
   </button>;
 }
-function WeeklyStandings({people,week}){
+function WeeklyStandings({people,week,playerAvatar}){
   return <section className="rank-standings" aria-labelledby="rank-week">
     <header><h3 id="rank-week">{week?week+'주차 마감 기준':'1주차 집계 중'}</h3>
       {week>0&&<span>주간 투자 손익</span>}
@@ -208,7 +208,7 @@ function WeeklyStandings({people,week}){
         return <li key={person.key}><button type="button" data-act="friend-profile" data-value={person.key}
           aria-haspopup="dialog" aria-label={name+' 프로필'+(ranked?', '+badge(person)+', 주간 투자 손익 '+signed(person.profit):'')}>
           <span className="rank-place">{ranked?badge(person):'–'}</span>
-          <ChatAvatar standing={person} avatar={person.me?getRoomSession()?.avatar??0:undefined}/>
+          <ChatAvatar standing={person} avatar={person.me?playerAvatar:undefined}/>
           <strong className="rank-name">{name}</strong>
           {ranked&&<b className="rank-profit" data-tone={color(person.profit)}>{signed(person.profit)}</b>}
           <Icon name="down"/>
@@ -220,7 +220,7 @@ function WeeklyStandings({people,week}){
 export function FriendRanking({state,initialPage=0}) {
   const [requestedPage,setPage]=React.useState(initialPage);
   useSyncExternalStore(subscribeChat,chatUpdate,chatUpdate);
-  const people=muralRoster(state),week=rankingWeek(state);
+  const people=muralRoster(state),week=rankingWeek(state),playerAvatar=equippedAvatar(state);
   const {seats,page,pages}=muralProfiles(people,requestedPage);
   return <section className="sheet friend-ranking" data-witness-page={page} role="dialog" aria-modal="true" aria-labelledby="dialog-title">
     <header className="friend-ranking-head"><h2 id="dialog-title">손익 순위</h2>
@@ -228,7 +228,7 @@ export function FriendRanking({state,initialPage=0}) {
     </header>
     <div className="friend-gallery">
       <div id="rank-mural" className="rank-mural" role="group" aria-label="순위별 고양이 프로필">
-        <MuralCoats seats={seats}/>
+        <MuralCoats seats={seats} playerAvatar={playerAvatar}/>
         {seats.map(seat=><MuralPerson key={seat.person.key} seat={seat}/>)}
       </div>
     </div>
@@ -237,19 +237,21 @@ export function FriendRanking({state,initialPage=0}) {
       <span aria-live="polite">{page+1} / {pages}</span>
       <button type="button" className="ui-control ui-compact" aria-label="다음 구경꾼" aria-controls="rank-mural" disabled={page===pages-1} onClick={()=>setPage(page+1)}>›</button>
     </nav>}
-    <WeeklyStandings people={people} week={week}/>
+    <WeeklyStandings people={people} week={week} playerAvatar={playerAvatar}/>
   </section>;
 }
 export function FriendProfileSheet({state,personKey}){
   useSyncExternalStore(subscribeChat,chatUpdate,chatUpdate);
   const person=findFriendProfile(state,personKey);
   const title=person?.me?'내 프로필':person?person.name+' 프로필':'친구 프로필';
-  return <Sheet title={title} titleId="friend-profile-title" tag="친구"><FriendProfileBody person={person}/></Sheet>;
+  return <Sheet title={title} titleId="friend-profile-title" tag="친구">
+    <FriendProfileBody person={person} playerAvatar={equippedAvatar(state)}/>
+  </Sheet>;
 }
-export function FriendProfileBody({person:p}) {
+export function FriendProfileBody({person:p,playerAvatar=0}) {
   if (!p) return null;
   return <div className="member-profile friend-card"><div className="member-ident"><span className="member-avatar">{p.me||p.roomMember
-    ?<img src={friendAvatarSrc(p.me?getRoomSession()?.avatar:p.avatar)} alt=""/>
+    ?<img src={friendAvatarSrc(p.me?playerAvatar:p.avatar)} alt=""/>
     :<FriendCat standing={p}/>}</span>
     <div><span>{p.me?(getRoomSession()?.nickname||'내 계정'):'친구'}</span><b>{p.rank?badge(p):p.roomMember?'참관':'순위 집계 전'}</b></div></div>
     {p.rank?<dl className="member-stats friend-stats"><div><dt>순자산</dt><dd>{p.assets==null?'기록 없음':won(p.assets)}</dd></div><div><dt>갚을 돈 <small>(이자 포함)</small></dt><dd>{won(p.debt)}</dd></div>

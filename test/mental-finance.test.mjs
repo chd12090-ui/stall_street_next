@@ -79,7 +79,7 @@ test('investment losses use current net worth, positive returns add no drain, an
   const s=startLive(null,at,at);
   s.realizedKRW=-500000;
   assert.equal(reconcileFinancialMood(s),true);
-  assert.deepEqual(mentalRateBreakdown(s),{base:-1.5,investment:-.15,debt:0,connection:1.5,fortunePercent:0,rate:.15});
+  assert.deepEqual(mentalRateBreakdown(s),{base:-1.5,investment:-.15,debt:0,connection:1.5,avatar:0,fortunePercent:0,rate:.15});
   assert.equal(s.mental,75);
   s.cash=2500000;
   assert.equal(reconcileFinancialMood(s),true);

@@ -1,7 +1,9 @@
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {calendarDay,calendarEvents,calendarKinds} from '../game/exchange-calendar.mjs';
 import {civilDate,firstGameDay} from '../game/clock-calendar.mjs';
+import {markets} from '../game/world.mjs';
 import {Icon,Sheet} from './controls.jsx';
+import {CompanyMark} from './exchange-controls.jsx';
 
 const daysPerLoad=14;
 const dateLabel=(state,day)=>'Day'+(day-firstGameDay(state)+1);
@@ -22,7 +24,7 @@ function CalendarDate({state,day}){
   });
   return <li><button type="button" className="bk-calendar-date" data-act="calendar-day" data-value={date}
     aria-current={today?'date':undefined} aria-haspopup="dialog">
-    <span className="bk-calendar-day-label"><strong>{label}</strong>{today&&<small>오늘</small>}</span>
+    <strong className="bk-calendar-day-label">{label}</strong>
     <span className="bk-calendar-schedule">
       {summaries.length?summaries.map(({kind,title})=>
         <span key={kind} className="bk-calendar-summary"><CalendarMark kind={kind}/>{title}</span>)
@@ -70,15 +72,42 @@ export function ExchangeCalendar({state}){
   </div>;
 }
 
+function CalendarCompanies({companies}){
+  const groups=new Map();
+  for(const company of companies){
+    if(!groups.has(company.market))groups.set(company.market,[]);
+    groups.get(company.market).push(company);
+  }
+  return <div className="bk-calendar-companies">
+    {[...groups].map(([market,group])=><section key={market}>
+      <div className="bk-calendar-company-heading">
+        <h3>{markets[market].name} 증시</h3><span>{group.length}개</span>
+      </div>
+      <ul className="bk-calendar-company-grid" aria-label={markets[market].name+' 발표 기업'}>
+        {group.map(company=><li key={company.code}><CompanyMark asset={company} size={24}/><span>{company.name}</span></li>)}
+      </ul>
+    </section>)}
+  </div>;
+}
+
 export function CalendarDaySheet({state,date}){
   const day=calendarDay(date);
   const events=calendarEvents(state,date);
   return <Sheet title={day===null?'일정':dateLabel(state,day)} theme="bk-calendar-sheet">
-    {events.length?<ul className="bk-calendar-events">{events.map(event=><li key={event.id}>
-      <div className="bk-calendar-event-meta"><CalendarMark kind={event.kind}/><b>{calendarKinds[event.kind]}</b>
-        <span>{event.time&&event.time+' · '}{event.upcoming?'예정':'공시 완료'}</span></div>
-      <h3>{event.title}</h3>{event.description&&<p>{event.description}</p>}
-      {event.kind==='earnings'&&<p className="bk-calendar-companies">{event.companies.join(' · ')}</p>}
+    {events.length?<ul className="bk-calendar-events" tabIndex={0} aria-label="일정 상세">{events.map(event=><li key={event.id} data-kind={event.kind}>
+      {event.kind==='earnings'?<CalendarCompanies companies={event.companies}/>:<div className="bk-calendar-event-head">
+        <div className="bk-calendar-event-meta">
+          <span className="bk-calendar-event-kind"><CalendarMark kind={event.kind}/>{calendarKinds[event.kind]}</span>
+          <span className="bk-calendar-event-status">
+            {event.time&&<time dateTime={event.time}>{event.time}</time>}
+            <span data-upcoming={event.upcoming}>{event.upcoming?'예정':'공시 완료'}</span>
+          </span>
+        </div>
+        <div className="bk-calendar-event-title">
+          {event.asset&&<CompanyMark asset={event.asset} size={32}/>}<h3>{event.title}</h3>
+        </div>
+        {event.description&&<p>{event.description}</p>}
+      </div>}
     </li>)}</ul>:<p className="bk-calendar-empty">이날 등록된 일정은 없어.</p>}
   </Sheet>;
 }

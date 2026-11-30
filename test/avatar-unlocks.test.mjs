@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {actualTimestamp,gameDayStart} from '../src/game/clock-calendar.mjs';
+import {avatarUnlocked,equippedAvatar} from '../src/game/friend-avatar.mjs';
+import {startLive,syncLiveClock} from '../src/game/live-clock.mjs';
+import {buyAvatar,equipAvatar,loadable,mentalDecayRate,placeOrder,settle} from '../src/game/market.mjs';
+import {closedAmounts,reviewValues} from '../src/game/day-report.mjs';
+import {restartProgress} from '../src/game/game-progress.mjs';
+import {householdLedger} from '../src/game/status.mjs';
+import {symbolIndex} from '../src/game/world.mjs';
+import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
+
+const firstHour=gameDayStart(26)+9*3_600_000;
+const start=actualTimestamp(firstHour);
+const fundedGame=()=>{
+  const state=startLive(null,start,start);
+  state.cash=state.startWealth=40_000_000;
+  return state;
+};
+
+test('avatar unlocks debit spendable cash once and are recorded as expenses through settlement and reload',()=>{
+  const reserved=fundedGame();
+  reserved.cash=10_000_000;
+  assert.equal(placeOrder(reserved,symbolIndex.MOON,1,24_000),'');
+  assert.match(buyAvatar(reserved,1),/원화가 부족해/);
+  assert.equal(reserved.cash,10_000_000);
+  assert.equal(avatarUnlocked(reserved,1),false);
+  assert.equal(equipAvatar(reserved,1,firstHour),false);
+
+  const state=fundedGame();
+  assert.equal(buyAvatar(state,1),'');
+  assert.equal(buyAvatar(state,2),'');
+  assert.match(buyAvatar(state,1),/이미 해금/);
+  assert.equal(state.cash,10_000_000);
+  assert.equal(state.startWealth,10_000_000);
+  assert.equal(reviewValues(state).extras,30_000_000);
+  assert.equal(equippedAvatar(state),0);
+  assert.equal(mentalDecayRate(state),0);
+  const restored=JSON.parse(JSON.stringify(state));
+  assert.ok(loadable(restored));
+  assert.equal(equipAvatar(restored,2,firstHour),true);
+  assert.equal(equippedAvatar(restored),2);
+  assert.deepEqual(householdLedger(restored).filter(row=>row.type==='shop').map(row=>[row.title,row.legs[0].amount]),
+    [['삼색 고양이 해금',-20_000_000],['회색 고양이 해금',-10_000_000]]);
+  settle(restored);
+  const close=restored.history.at(-1);
+  assert.equal(close.gains,0);
+  assert.deepEqual(closedAmounts(restored,close).avatars.map(row=>row.avatar),[1,2]);
+
+  const fresh=restartProgress(restored,{now:start});
+  assert.equal(avatarUnlocked(fresh,1),false);
+  assert.equal(avatarUnlocked(fresh,2),false);
+  assert.equal(equippedAvatar(fresh),0);
+});
+
+test('a selected cat changes the signed hourly mental clock without adding both ownership bonuses',()=>{
+  const state=fundedGame();
+  assert.equal(buyAvatar(state,1),'');
+  assert.equal(buyAvatar(state,2),'');
+  assert.equal(equipAvatar(state,1,firstHour),true);
+  assert.equal(mentalDecayRate(state),-.2);
+  assert.equal(state.mental,75);
+  assert.equal(state.mentalDecayAt,firstHour+18_000_000);
+  const swap=firstHour+7_200_000;
+  syncLiveClock(state,actualTimestamp(swap),start);
+  assert.equal(equipAvatar(state,2,swap),true);
+  assert.equal(mentalDecayRate(state),-.3);
+  const deadline=state.mentalDecayAt;
+  assert.equal(deadline,swap+7_200_000);
+
+  const resumed=startLive(JSON.parse(JSON.stringify(state)),actualTimestamp(deadline-2),start);
+  assert.equal(resumed.mental,75);
+  syncLiveClock(resumed,actualTimestamp(deadline),start);
+  assert.equal(resumed.mental,76);
+  resumed.mental=100;
+  syncLiveClock(resumed,actualTimestamp(resumed.mentalDecayAt),start);
+  assert.equal(resumed.mental,100);
+  assert.ok(loadable(resumed));
+  const offline=startLive(structuredClone(resumed),actualTimestamp(resumed.mentalConnectedAt+1000));
+  assert.equal(mentalDecayRate(offline),1.2);
+  assert.equal(equipAvatar(resumed,0,resumed.mentalConnectedAt),true);
+  assert.equal(mentalDecayRate(resumed),0);
+});
+
+test('settings show the lock and only the selected, unlocked avatar grants the visible bonus',async()=>{
+  const {FriendSettings}=await loadJsx(new URL('../src/ui/friend-settings.jsx',import.meta.url));
+  const {MentalBody}=await loadJsx(new URL('../src/ui/home-reports.jsx',import.meta.url));
+  const state=fundedGame();
+  const draw=()=>renderView(FriendSettings,{state});
+  assert.equal((draw().match(/class="ico i-lock"/g)||[]).length,2);
+  assert.equal(buyAvatar(state,1),'');
+  assert.match(draw(),/aria-label="회색 고양이" title="회색 고양이" aria-pressed="false"><img/);
+  assert.match(draw(),/aria-label="삼색 고양이 · 암시장에서 해금"[^>]+disabled=""/);
+  assert.doesNotMatch(renderView(MentalBody,{state}),/아바타 버프/);
+  assert.equal(equipAvatar(state,1,firstHour),true);
+  assert.match(renderView(MentalBody,{state}),/시간당 증가.*?data-direction="up".*?data-mental-field="rate">\+0\.2p/);
+  assert.match(draw(),/data-avatar="1"/);
+});

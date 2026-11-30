@@ -1,6 +1,6 @@
 import {useRef,useState} from 'react';
 import {getRoomSession} from '../game/room-session.mjs';
-import {friendAvatars,friendAvatarSrc} from '../game/friend-avatar.mjs';
+import {avatarOffer,avatarUnlocked,equippedAvatar,friendAvatars,friendAvatarSrc} from '../game/friend-avatar.mjs';
 import {limitNickname,nicknameLimit} from '../game/nickname.mjs';
 import {Icon,Sheet} from './controls.jsx';
 
@@ -10,17 +10,19 @@ const alertOptions=[
   ['marketAlerts','거래소 알림','market'],
 ];
 
-export function FriendSettings({onSave}){
+export function FriendSettings({state,onSave}){
   const [initial]=useState(()=>{
     const room=getRoomSession();
     const alerts=Object.fromEntries(alertOptions.map(([key])=>[key,room?.[key]!==false]));
-    return {avatar:room?.avatar??0,nickname:room?.nickname??'',...alerts};
+    return {nickname:room?.nickname??'',...alerts};
   });
   const [draft,setDraft]=useState(initial);
   const [saving,setSaving]=useState(false),[error,setError]=useState('');
   const composing=useRef(false);
   const nickname=draft.nickname.trim().normalize('NFC');
-  const changed=nickname!==initial.nickname||draft.avatar!==initial.avatar||alertOptions.some(([key])=>draft[key]!==initial[key]);
+  const equipped=equippedAvatar(state);
+  const avatar=avatarUnlocked(state,draft.avatar)?draft.avatar:equipped;
+  const changed=nickname!==initial.nickname||avatar!==equipped||alertOptions.some(([key])=>draft[key]!==initial[key]);
   function change(key,value){
     setError('');
     setDraft(current=>({...current,[key]:value}));
@@ -29,7 +31,7 @@ export function FriendSettings({onSave}){
     event.preventDefault();
     if(composing.current||saving||!nickname||!changed)return;
     setSaving(true);
-    try{await onSave({...draft,nickname});}
+    try{await onSave({...draft,avatar,nickname});}
     catch(failure){
       setError(failure instanceof TypeError||failure.name==='TimeoutError'
         ?'연결을 확인하고 다시 저장해 줘.':failure.message||'설정을 저장하지 못했어. 다시 시도해 줘.');
@@ -39,16 +41,21 @@ export function FriendSettings({onSave}){
   return <Sheet title="설정" theme="friend-settings-sheet">
     <form className="friend-settings-form" onSubmit={submit}>
       <section className="friend-avatar-picker" aria-label="아바타 변경">
-        <div className="friend-avatar-stage" data-avatar={draft.avatar} aria-hidden="true">
-          <img src={friendAvatarSrc(draft.avatar)} alt=""/>
+        <div className="friend-avatar-stage" data-avatar={avatar} aria-hidden="true">
+          <img src={friendAvatarSrc(avatar)} alt=""/>
         </div>
         <div className="friend-avatar-strip">
-          <div><b>아바타</b><span aria-live="polite">{friendAvatars[draft.avatar]}</span></div>
+          <div><b>아바타</b><span aria-live="polite">{friendAvatars[avatar]}</span>
+            {avatar>0&&<span>정신력 +{avatarOffer(avatar).mentalBonus}p / 시간</span>}</div>
           <div className="friend-avatar-choices" role="group" aria-label="아바타 선택">
-            {friendAvatars.map((name,id)=><button key={id} type="button" className="ui-control ui-icon friend-avatar-option"
-              aria-label={name} title={name} aria-pressed={id===draft.avatar} disabled={saving} onClick={()=>change('avatar',id)}>
-              <img src={friendAvatarSrc(id)} alt=""/>{id===draft.avatar&&<Icon name="check"/>}
-            </button>)}
+            {friendAvatars.map((name,id)=>{
+              const locked=!avatarUnlocked(state,id),hint=locked?name+' · 암시장에서 해금':name;
+              return <button key={id} type="button" className="ui-control ui-icon friend-avatar-option"
+                aria-label={hint} title={hint} aria-pressed={id===avatar} disabled={saving||locked}
+                data-locked={locked||undefined} onClick={()=>change('avatar',id)}>
+                <img src={friendAvatarSrc(id)} alt=""/>{locked?<Icon name="lock"/>:id===avatar&&<Icon name="check"/>}
+              </button>;
+            })}
           </div>
         </div>
       </section>
