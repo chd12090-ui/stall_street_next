@@ -6,7 +6,7 @@ import {fmtMoney} from '../game/world.mjs';
 import {characterPose, floorBleed, handOrigins, homeHandSize, petDuration, whenHomePoseReady} from '../game/player-character.mjs';
 import {shortcutState} from '../game/election.mjs';
 import {Icon} from './controls.jsx';
-import {MentalBrain, MentalGauge, PixelArt} from './home-art.jsx';
+import {MentalBrain, MentalGauge, PixelArt, StallMouse} from './home-art.jsx';
 import {newsCategories} from '../game/news-category.mjs';
 import {homeClockUpdates} from '../game/exchange-events.mjs';
 import {useViewUpdate} from './exchange-controls.jsx';
@@ -127,6 +127,7 @@ export function HomePage({state,options}) {
     <span id="home-today-action" hidden>오늘 할 일</span>
     <div className="pov-art-plane">
       <PixelArt id="room-stall" className="pov-art" width={160} height={320} eager/>
+      <StallMouse/>
       <figure className="pov-character-stage"><HomeCharacter pose={characterPose(value,characterPreview)}/></figure>
     </div>
     <div className="pov-top">

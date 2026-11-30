@@ -11,6 +11,41 @@ export const PixelArt=memo(function PixelArt({id,className='',alt='',width,heigh
   </picture>:image;
 });
 
+// Switching between home and the workshop shares the same real-time cooldown.
+let nextMouseVisitAt=0;
+export function StallMouse() {
+  const sprite=useRef(null);
+  useEffect(()=>{
+    const image=sprite.current;
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    let timer;
+    function visit() {
+      // Assigning src again restarts the one-shot WebP. Its last frame is transparent.
+      image.src='/art/pixel/stall-mouse.webp';
+      image.hidden=false;
+      nextMouseVisitAt=performance.now()+90_000;
+      schedule();
+    }
+    function schedule() {
+      clearTimeout(timer);
+      if(document.hidden || motion.matches){
+        image.hidden=true;
+        return;
+      }
+      timer=setTimeout(visit,Math.max(5_000,nextMouseVisitAt-performance.now()));
+    }
+    schedule();
+    document.addEventListener('visibilitychange',schedule);
+    motion.addEventListener('change',schedule);
+    return ()=>{
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange',schedule);
+      motion.removeEventListener('change',schedule);
+    };
+  },[]);
+  return <img ref={sprite} className="pov-stall-mouse" width="56" height="224" alt="" draggable={false} hidden/>;
+}
+
 export function MentalBrain({value}) {
   const pose=characterPose(value);
   return <i className="mental-brain" data-brain-stage={pose.brainStage??pose.id} aria-hidden="true"/>;
