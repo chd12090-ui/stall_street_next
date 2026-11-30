@@ -12,7 +12,7 @@ function petPressure(stroke, now) {
 }
 
 export function mountRhythmGame(root, {
-  scope, sound, onReady, onReturn, onPayout, onPlayingChange, onNegotiate, getShifts, getWorkDayLabel, getAssemblyPay,
+  scope, onReady, onPayout, onPlayingChange, onNegotiate, getShifts, getWorkDayLabel, getAssemblyPay,
 }) {
   const $ = id => root.querySelector('#'+id);
   const listeners = new AbortController();
@@ -27,9 +27,11 @@ export function mountRhythmGame(root, {
   const modal = $('dialog');
   const scene = $('scene');
   const gameScreen = $('game-screen');
-  const returnHome = $('return-home');
   const field = $('field');
   const host = root.getRootNode().host;
+  const hostScreen = host.closest('#screen');
+  const returnHome = host.querySelector('.pov-workshop-link');
+  const investmentCard = host.querySelector('.pov-investment');
   const petTargets = {beam:$('pet-beam'),worker:$('pet-worker')};
   const petHands = Object.fromEntries([...host.querySelectorAll('[data-workshop-cat]')]
     .map(hand=>[hand.dataset.workshopCat,hand]));
@@ -61,31 +63,26 @@ export function mountRhythmGame(root, {
   let playAttempt = 0;
   let controlsLocked = false;
   let status = 'idle';
-  let mutePreference = null;
-  let gameSound = sound;
+  let muted = false;
   let leaving = false;
   let judgementShownAt = -Infinity;
   let judgementStamp;
   let comboRise;
   let impactShake;
 
-  function readMutePreference(value) {
-    mutePreference=value==='1' ? true : value==='0' ? false : null;
-  }
-  const workshopMuted = () => mutePreference ?? !gameSound;
   function playMenuClick() {
-    if (workshopMuted()) return;
+    if (muted) return;
     prepareGameAudio();
     playGameSound('menu');
   }
   // The main game's click listener sees the shadow host in place of these buttons.
   root.addEventListener('click',event=>{
-    if (event.target.closest?.('button:enabled:not(#primary,#sound,[data-pet-target])')) playMenuClick();
+    if (root.contains(event.target) && event.target.closest?.('button:enabled:not(#primary,#sound,[data-pet-target])')) playMenuClick();
   },{capture:true,signal:listeners.signal});
 
   function readPreferences() {
     try {
-      readMutePreference(localStorage.getItem(mutedKey));
+      muted=localStorage.getItem(mutedKey)==='1';
       selectedChart = charts.get(localStorage.getItem(beatKey)) ?? SEAT_CHART;
       try {
         const stored = JSON.parse(localStorage.getItem(playlistKey));
@@ -123,8 +120,8 @@ export function mountRhythmGame(root, {
   }
   listen(window,'storage',event=>{
     if (event.key !== mutedKey) return;
-    readMutePreference(event.newValue);
-    engine.setMuted(workshopMuted());
+    muted=event.newValue==='1';
+    engine.setMuted(muted);
   });
 
   function write(id,value) {
@@ -145,7 +142,6 @@ export function mountRhythmGame(root, {
   function lockControls(locked) {
     if (controlsLocked===locked) return;
     controlsLocked=locked;
-    returnHome.disabled=locked;
     musicToggle.hidden=locked;
     musicToggle.disabled=locked;
     pauseButton.hidden=!locked;
@@ -259,7 +255,7 @@ export function mountRhythmGame(root, {
   if (selectedChart) engine.prepare(selectedChart);
   function updateSound(state=engine.getState()) {
     const playbackFailed = engine.running && !state.audioAvailable;
-    const muted=workshopMuted();
+    if (state.audioAvailable) write('announce','');
     const enabled=!muted && !playbackFailed;
     const label=muted?'사운드 꺼짐':playbackFailed?'사운드 다시 켜기':'사운드 켜짐';
     const button=$('sound');
@@ -269,7 +265,7 @@ export function mountRhythmGame(root, {
     button.querySelector('.ico').className='ico '+(enabled?'sound-ico':'mute-ico');
   }
   function setMuted(value) {
-    mutePreference=value;
+    muted=value;
     engine.setMuted(value);
     try {localStorage.setItem(mutedKey,value?'1':'0');} catch {}
   }
@@ -277,7 +273,7 @@ export function mountRhythmGame(root, {
     const button=$('sound');
     if (button.hasAttribute('aria-busy')) return;
     const retry=engine.running && !engine.getState().audioAvailable;
-    setMuted(retry ? false : !workshopMuted());
+    setMuted(retry ? false : !muted);
     playMenuClick();
     if (!retry) return;
     button.setAttribute('aria-busy','true');
@@ -330,7 +326,7 @@ export function mountRhythmGame(root, {
         await engine.start(selectedChart);
       }
       if (listeners.signal.aborted || playAttempt!==attempt) return;
-      if (!engine.getState().audioAvailable && !workshopMuted()) {
+      if (!engine.getState().audioAvailable && !muted) {
         $('announce').textContent='이 브라우저에서 소리를 시작할 수 없어 화면 박자로 진행합니다.';
       }
     } catch {
@@ -393,7 +389,6 @@ export function mountRhythmGame(root, {
     openDialog('pause');
   }
   listen(pauseButton,'click',showPauseMenu);
-  listen(returnHome,'click',onReturn);
   listen(negotiationButton,'click',()=>{if(!controlsLocked)onNegotiate(negotiationButton);});
 
   listen(root,'keydown',event=>{
@@ -468,7 +463,7 @@ export function mountRhythmGame(root, {
     const continuing = prior && now-prior.startedAt<petDuration;
     catStrokes[cat] = {startedAt:now-(continuing ? petDuration*.29 : 0)};
     previousFrame=-Infinity;
-    if (!workshopMuted()) {
+    if (!muted) {
       prepareGameAudio();
       playGameSound('pet');
     }
@@ -477,11 +472,24 @@ export function mountRhythmGame(root, {
     const {clientWidth:width,clientHeight:height} = gameScreen;
     if (width>0 && height>0) {
       const fieldEnd = field.offsetTop + field.clientHeight;
-      const arrowTop = returnHome.offsetTop;
-      const shortcut = {left:returnHome.offsetLeft,top:arrowTop,bottom:arrowTop+returnHome.offsetHeight};
+      const screen = gameScreen.getBoundingClientRect();
+      const arrow = returnHome.getBoundingClientRect();
+      const shortcut = {left:arrow.left-screen.left,top:arrow.top-screen.top,bottom:arrow.bottom-screen.top};
       camera = workshopCamera(width,height,Math.max(72,fieldEnd-84),field.offsetTop,shortcut);
+      const card = investmentCard.getBoundingClientRect();
+      const menu = negotiationButton.getBoundingClientRect();
       for (const [cat,area] of Object.entries(workshopCatAreas)) {
         const target = projectSceneArea(area,camera,width,height);
+        let shift = 0;
+        if (cat==='beam' && screen.top+target.top<card.bottom && screen.top+target.top+target.height>card.top) {
+          // On short screens the cat can sit farther along the beam, between the two HUD panels.
+          shift = Math.max(0,Math.ceil((card.right-screen.left+2-target.left)*camera.width/width));
+          camera.beamOffset = shift;
+          target.left += shift*width/camera.width;
+          if (screen.top+target.top<menu.bottom && screen.top+target.top+target.height>menu.top) {
+            target.width = Math.min(target.width,Math.max(0,menu.left-screen.left-target.left));
+          }
+        }
         Object.assign(petTargets[cat].style,{
           left:target.left+target.width/2+'px',
           top:target.top+target.height/2+'px',
@@ -489,7 +497,7 @@ export function mountRhythmGame(root, {
           height:target.height+'px',
         });
         const [x,y]=area.crown;
-        const hand=projectSceneArea({x:x-13,y:y-10,width:22,height:14},camera,width,height);
+        const hand=projectSceneArea({x:x+shift-13,y:y-10,width:22,height:14},camera,width,height);
         Object.assign(petHands[cat].style,{left:hand.left+'px',top:hand.top+'px',width:hand.width+'px'});
       }
       // World y=0 is around the cat's ears. Leave room for its jump.
@@ -499,7 +507,11 @@ export function mountRhythmGame(root, {
     }
   }
   const resizeObserver = window.ResizeObserver ? new ResizeObserver(resizeScene) : null;
-  if (resizeObserver) resizeObserver.observe(field);
+  if (resizeObserver) {
+    resizeObserver.observe(field);
+    resizeObserver.observe(host.querySelector('.pov-accounts'));
+    resizeObserver.observe(investmentCard);
+  }
   else listen(window,'resize',resizeScene);
   resizeScene();
 
@@ -532,7 +544,6 @@ export function mountRhythmGame(root, {
       nextTrack.style.opacity=still ? '1' : String(Math.min(1,state.transitionElapsed/.16,state.nextRemaining/.11));
     }
   }
-  const hostScreen=host.closest('#screen');
   function suspendBehindSheet() {
     if (!hostScreen?.inert) return;
     closeDialog();
@@ -541,7 +552,7 @@ export function mountRhythmGame(root, {
   const sheetObserver = new MutationObserver(suspendBehindSheet);
   if (hostScreen) sheetObserver.observe(hostScreen,{attributes:true,attributeFilter:['inert']});
   suspendBehindSheet();
-  engine.setMuted(workshopMuted());
+  engine.setMuted(muted);
   animationFrame = requestAnimationFrame(animate);
 
   void outbox.flush();
@@ -553,10 +564,6 @@ export function mountRhythmGame(root, {
   listen(window,'pagehide',settleUnfinished);
   return {
     pet:petCat,
-    setSound(enabled) {
-      gameSound=enabled;
-      engine.setMuted(workshopMuted());
-    },
     destroy() {
       leaving=true;
       lockControls(false);

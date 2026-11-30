@@ -95,25 +95,6 @@ button:focus-visible{outline:3px solid #3078a0;outline-offset:2px;z-index:3}butt
   -webkit-mask:var(--close-glyph) center/contain no-repeat;mask:var(--close-glyph) center/contain no-repeat;
 }
 .sound-ico{--i:1}.mute-ico{--i:2}.key-ico{--i:5}.pause-ico{--i:7}.check-ico{--i:11}.hammer-ico{--i:12}
-.screen-arrow{
-  position:absolute;z-index:1;top:calc(50% - var(--home-switch-offset));display:grid;justify-items:center;gap:3px;
-  color:var(--home-switch-text);
-}
-.screen-arrow .home-switch-arrow{
-  display:grid;place-items:center;width:var(--home-switch-size);height:var(--home-switch-size);background:var(--home-switch-bg)
-}
-.screen-arrow .home-switch-label{padding-inline:3px;background:var(--home-switch-label-bg);font:700 var(--body-size)/1.35 var(--ui);white-space:nowrap}
-.screen-arrow-next{right:max(var(--gutter),env(safe-area-inset-right,0px))}
-.screen-arrow-next:disabled{opacity:var(--workshop-locked-opacity)}
-.screen-arrow:focus-visible{z-index:1}
-.screen-arrow .ico{
-  --size:22px;
-  --arrow-icon:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMklEQVR42mNgGAUUA0Y0/n9S9TIRMJCgxUxEuAqvPBORXsMpzkRC+DCSG9D/R9MajQEAQ/ECEbnNDgEAAAAASUVORK5CYII=");
-  -webkit-mask:var(--arrow-icon) center/contain no-repeat;mask:var(--arrow-icon) center/contain no-repeat;
-}
-.screen-arrow-next .ico{transform:rotate(-90deg)}
-.screen-arrow:enabled:active .home-switch-arrow{background:var(--home-switch-hover)}
-@media(hover:hover){.screen-arrow:enabled:hover .home-switch-arrow{background:var(--home-switch-hover)}}
 .field{
   --count-size:46px;--cue-padding:8px;--cue-line:40%;
   position:relative;flex:1;min-height:0;overflow:hidden;user-select:none;touch-action:none;
@@ -219,9 +200,5 @@ dialog::backdrop{background:rgba(20,34,26,.72)}
   .control-deck{padding-top:7px}
   .control-deck .press-control{min-height:62px}
 }
-@media(max-height:530px){
-  .topbar{--status-bar-space:max(16px,calc(env(safe-area-inset-top,0px) + 6px))}
-}
-
 #payout-status{padding:0 16px 12px;color:var(--muted);font:600 var(--label-size)/1.4 var(--body)}
 #retry-payout{margin:0 16px 12px;min-height:44px;padding:6px 10px;background:var(--sage)}

@@ -111,10 +111,33 @@ function HomeTime({initial}){
     </span></div>;
 }
 
-export function WorkshopHud({state,playing=false}){
-  return <div className="workshop-hud" inert={playing}>
-    <HomeTime initial={state}/>
-    <HomeInvestment state={state} disabled={playing}/>
+export function HomeHud({state,workshop=false,playing=false}){
+  const value=state.mental;
+  return <div className={'pov-top'+(workshop?' workshop-hud':'')} slot={workshop?'home-hud':undefined} inert={playing}>
+    <div className="pov-widget-column pov-accounts">
+      <HomeTime initial={state}/>
+      <div className="pov-budget-stack" inert={workshop} aria-hidden={workshop||undefined}>
+        <button type="button" className="pov-budget" data-act="tab" data-tab="assets">
+          <span className="pov-widget-title"><Icon name="coin"/><b>내 순자산</b></span>
+          <strong data-pov-net="">{panelMoney(netWealth(state))}</strong></button>
+        <button type="button" className="pov-budget" data-act="spending" aria-haspopup="dialog">
+          <span className="pov-widget-title"><Icon name="receipt"/><b>오늘 소비</b></span>
+          <strong data-pov-budget="">{fmtMoney(todayLiveSpending(state)?.total??0)}</strong></button>
+      </div>
+      <HomeInvestment state={state} disabled={playing}/>
+    </div>
+    {!workshop&&<div className="pov-widget-column pov-indicators">
+      <button className="pov-settings ui-control ui-icon" data-act="settings" aria-label="게임 설정"><Icon name="menu"/></button>
+      <button className={'pov-condition'+(value<25?' pov-low':'')} data-act="mental" aria-haspopup="dialog" aria-label={mentalLabel(value)}>
+        <MentalBrain value={value}/>
+        <MentalGauge value={value}/>
+      </button>
+      <ElectionShortcut/>
+    </div>}
+    <button type="button" className="pov-workshop-link" data-act="tab" data-tab={workshop?'home':'home/workshop'} disabled={playing}>
+      <span className="home-switch-arrow"><Icon name="down"/></span>
+      <span className="home-switch-label">{workshop?'화장실':'일하기'}</span>
+    </button>
   </div>;
 }
 
@@ -122,7 +145,7 @@ export function HomePage({state,options}) {
   const value=state.mental;
   const dayOpen=state.phase==='open';
   const {latest,characterPreview}=options;
-  return <><section className="pov-stage" aria-labelledby="pov-title">
+  return <section className="pov-stage" aria-labelledby="pov-title">
     <h1 id="pov-title" className="pov-sr">변기투자</h1>
     <span id="home-today-action" hidden>오늘 할 일</span>
     <div className="pov-art-plane">
@@ -130,28 +153,7 @@ export function HomePage({state,options}) {
       <StallMouse/>
       <figure className="pov-character-stage"><HomeCharacter pose={characterPose(value,characterPreview)}/></figure>
     </div>
-    <div className="pov-top">
-      <div className="pov-widget-column">
-        <HomeTime initial={state}/>
-        <div className="pov-budget-stack">
-          <button type="button" className="pov-budget" data-act="tab" data-tab="assets">
-            <span className="pov-widget-title"><Icon name="coin"/><b>내 순자산</b></span>
-            <strong data-pov-net="">{panelMoney(netWealth(state))}</strong></button>
-          <button type="button" className="pov-budget" data-act="spending" aria-haspopup="dialog">
-            <span className="pov-widget-title"><Icon name="receipt"/><b>오늘 소비</b></span>
-            <strong data-pov-budget="">{fmtMoney(todayLiveSpending(state)?.total??0)}</strong></button>
-        </div>
-        <HomeInvestment state={state}/>
-      </div>
-      <div className="pov-widget-column">
-        <button className="pov-settings ui-control ui-icon" data-act="settings" aria-label="게임 설정"><Icon name="menu"/></button>
-        <button className={'pov-condition'+(value<25?' pov-low':'')} data-act="mental" aria-haspopup="dialog" aria-label={mentalLabel(value)}>
-          <MentalBrain value={value}/>
-          <MentalGauge value={value}/>
-        </button>
-        <ElectionShortcut/>
-      </div>
-    </div>
+    <HomeHud state={state}/>
     <div className="pov-dock">{latest && <Headline latest={latest}/>}
       <div className="pov-actions"><button className="scene-action pov-fortune ui-control" data-act="fortune"
         {...todayAction(dayOpen&&!state.luck)}><Icon name="fortune-slot"/><span data-pov-fortune="">{state.luck?'운세 확인':'운세 뽑기'}</span></button>
@@ -159,10 +161,5 @@ export function HomePage({state,options}) {
         <button type="button" className="scene-action ui-control" data-act="shop" aria-haspopup="dialog"><Icon name="news-stock"/>쇼핑하기</button>
       </div>
     </div>
-  </section>
-    <button type="button" className="pov-workshop-link" data-act="tab" data-tab="home/workshop">
-      <span className="home-switch-arrow"><Icon name="down"/></span>
-      <span className="home-switch-label">일하기</span>
-    </button>
-  </>;
+  </section>;
 }

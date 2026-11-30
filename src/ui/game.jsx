@@ -1,7 +1,7 @@
 import {lazy,Suspense,useCallback,useLayoutEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
-import {HomePage,WorkshopHud,AssetsPage,MentalBody,SpendingBody,DayReview,DaySlip,SettlementSummary} from './home.jsx';
+import {HomePage,HomeHud,AssetsPage,MentalBody,SpendingBody,DayReview,DaySlip,SettlementSummary} from './home.jsx';
 import {MarketPage,MarketSearchSheet,NewsPage,ChartSettings} from './exchange.jsx';
 import {FriendsPage,ElectionPage,FriendRanking,FriendProfileBody,ShareBody,InviteBody} from './social.jsx';
 import {BankPage,DeskPage,FinanceBody} from './finance.jsx';
@@ -49,8 +49,9 @@ function WorkshopHome({state,workshop}){
     return finishLoading;
   },[finishLoading]);
   return <Suspense fallback={null}>
-    <RhythmWorkshop {...workshop} onPlayingChange={updateControls} onReady={finishLoading}/>
-    <WorkshopHud state={state} playing={playing}/>
+    <RhythmWorkshop {...workshop} onPlayingChange={updateControls} onReady={finishLoading}>
+      <HomeHud state={state} workshop playing={playing}/>
+    </RhythmWorkshop>
   </Suspense>;
 }
 function GamePage({tab,state,options,workshop,assetsView,articleId,articleView,assetId,marketCalendar,leagueView,chatInvite}){

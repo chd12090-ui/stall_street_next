@@ -4,10 +4,10 @@ import {rehabilitationPaperImpactMs,rehabilitationSlapImpactMs} from './rehabili
 let context, master, grain, resumePending, muted = false;
 let muteVersion = 0;
 
-function audio() {
+export function gameAudioContext() {
   const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
   if (!Audio) return null;
-  if (!context) {
+  if (!context || context.state === 'closed') {
     context = new Audio();
     master = context.createGain();
     master.gain.value = muted ? 0 : .58;
@@ -271,7 +271,7 @@ export async function playRitualAudio(started, reducedMotion = false) {
   if (muted || globalThis.document?.hidden) return;
   const version = ritualVersion;
   try {
-    const ctx = audio();
+    const ctx = gameAudioContext();
     if (!ctx) return;
     const [sample] = await Promise.all([ritualSample(ctx), ctx.state === 'running' || resumeAudio(ctx)]);
     if (version !== ritualVersion || muted || globalThis.document?.hidden) return;
@@ -495,7 +495,7 @@ function resumeAudio(ctx, fromGesture = false) {
 export function prepareGameAudio({unmuting = false} = {}) {
   if (muted && !unmuting) return;
   try {
-    const ctx = audio();
+    const ctx = gameAudioContext();
     if (ctx && ctx.state !== 'running') void resumeAudio(ctx, true).catch(() => {});
   } catch { /* Audio can be unavailable until the next user gesture. */ }
 }
@@ -505,7 +505,7 @@ export function playGameSound(name, detail) {
   const slot = slotCues.has(name);
   if (!play || muted || (slot && globalThis.document?.hidden)) return;
   try {
-    const ctx = audio();
+    const ctx = gameAudioContext();
     if (!ctx) return;
     if (ctx.state === 'running') play(ctx.currentTime + .02, detail);
     else {

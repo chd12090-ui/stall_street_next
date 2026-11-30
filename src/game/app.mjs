@@ -165,7 +165,7 @@ function renderScreen(rebuildHeadlines=false){
   const options=tab==='home'&&!workshopOpen?(rebuildHeadlines?homeOptions():{latest:homeNews[headlineIndex],characterPreview}):undefined;
   const run=state.resetId;
   const workshop=workshopOpen?{
-    scope:storeKey+':'+run, sound:state.sound, shifts:state.workshopShifts,
+    scope:storeKey+':'+run, shifts:state.workshopShifts,
     onReturn:returnToStall, onPayout:receipt=>saveWorkshopShift(run,receipt), onPlayingChange:setWorkshopPlaying,
     onNegotiate:openWorkshopNegotiation, negotiationDue:state.phase==='open'&&!todaysNegotiation(state),
     getAssemblyPay:()=>assemblyPay(state),
@@ -735,15 +735,20 @@ function orderMath(draft=modal){
   const {i,qty,side}=draft,stock=stocks[i],price=priceDraft(draft);
   const estimate=price??quoteAt(state,i),valid=Number.isFinite(estimate)&&estimate>0;
   const max=valid?limit(state,i,side,price):0;
-  const signed=Number.isFinite(qty)?qty*(side==='sell'?-1:1):0;
+  const currentQty=Number.isFinite(qty)?qty:0;
+  const signed=currentQty*(side==='sell'?-1:1);
   const next=state.orders.slice(),levels=state.orderPrices.slice();next[i]=signed;levels[i]=price;
   const available=valid?projected(state,next,levels,stock.currency,i):NaN;
   const fitsLot=Number.isFinite(qty)&&qty>0&&Math.abs(qty/stock.lot-Math.round(qty/stock.lot))<1e-6;
   const foreignBuy=side==='buy'&&!stock.archiveOnly&&stock.currency!=='KRW'&&isExchangeCurrency(stock.currency);
+  const raised=quantityRound(currentQty+stock.lot);
+  // Foreign buys can fund a larger order through the order screen's currency exchange.
+  const increase=valid&&raised>currentQty&&raised<1e13&&(foreignBuy||raised<=max)?raised:null;
+  const decrease=currentQty>0?quantityRound(Math.max(0,currentQty-stock.lot)):null;
   const feeRate=orderFeeRate(state,i,signed,price);
   const amounts=orderAmounts(i,signed,valid?estimate:NaN,feeRate);
   const funding=foreignBuy&&fitsLot&&available<0?-available:0;
-  return {valid,max,available,fitsLot,foreignBuy,funding,feeRate,...amounts};
+  return {valid,max,available,fitsLot,foreignBuy,funding,feeRate,increase,decrease,...amounts};
 }
 function defaultOrderQuantity(i,side){
   const queued=state.orders[i];
@@ -1773,6 +1778,12 @@ function act(name, el) {
     case 'qty-key':
       if(modal?.type==='trade'&&(/^[0-9]$/.test(v)||v==='00'||v==='backspace'||v==='.'&&orderQuantityDigits(modal.i)))enterOrderDigit(v);
       break;
+    case 'qty-step':{
+      if(modal?.type!=='trade'||!['up','down'].includes(v))break;
+      const {increase,decrease}=orderMath(),next=v==='up'?increase:decrease;
+      if(next!==null)setOrderQuantity(next);
+      break;
+    }
     case 'qty-proportion':{
       if(modal?.type!=='trade'||!['10','25','50','100'].includes(v))break;
       const {max}=orderMath(),{lot}=stocks[modal.i];

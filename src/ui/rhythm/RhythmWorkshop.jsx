@@ -86,14 +86,14 @@ function GameField() {
   );
 }
 
-function WorkshopField({ options, scope, sound, negotiationDue }) {
+function WorkshopField({ options, scope, negotiationDue }) {
   const root = useRef(null);
   const controller = useRef(null);
   useEffect(() => {
     const game = mountRhythmGame(root.current, {
-      scope, sound: options.current.sound,
+      scope,
       onReady: options.current.onReady,
-      onReturn: options.current.onReturn, onPayout: options.current.onPayout,
+      onPayout: options.current.onPayout,
       onNegotiate: button => options.current.onNegotiate(button),
       onPlayingChange: locked => options.current.onPlayingChange(locked),
       getShifts: () => options.current.shifts,
@@ -106,7 +106,6 @@ function WorkshopField({ options, scope, sound, negotiationDue }) {
       controller.current = null;
     };
   }, [scope, options]);
-  useEffect(() => controller.current?.setSound(sound), [sound]);
   return (
     <div className="rhythm-game" ref={root}>
       <div className="phone" id="game-screen">
@@ -119,6 +118,7 @@ function WorkshopField({ options, scope, sound, negotiationDue }) {
         <header className="topbar">
           <GameMenu negotiationDue={negotiationDue}/>
         </header>
+        <slot name="home-hud"/>
         <GameField />
         <slot name="pet-hands" />
         <PetTarget id="pet-beam" className="workshop-pet-target" label="프레스 위 고양이 쓰다듬기" onPet={()=>controller.current?.pet('beam')}/>
@@ -146,10 +146,6 @@ function WorkshopField({ options, scope, sound, negotiationDue }) {
           <button id="retry-payout" type="button" hidden>성과급 기록 다시 시도</button>
           <div id="dialog-actions" />
         </dialog>
-        <button className="screen-arrow screen-arrow-next" id="return-home" type="button">
-          <span className="home-switch-arrow"><i className="ico" aria-hidden="true" /></span>
-          <span className="home-switch-label">화장실</span>
-        </button>
       </div>
       <div className="sr" role="status" id="announce" />
     </div>
@@ -159,12 +155,12 @@ function WorkshopField({ options, scope, sound, negotiationDue }) {
 // The arcade's canvas, keyboard controls and dialogs share the home frame;
 // its original artwork styles are isolated from the other game screens.
 export default function RhythmWorkshop({
-  onReady, onReturn, onPayout, onPlayingChange, onNegotiate, getWorkDayLabel, getAssemblyPay, negotiationDue, sound, scope, shifts = []
+  onReady, onReturn, onPayout, onPlayingChange, onNegotiate, getWorkDayLabel, getAssemblyPay, negotiationDue, scope, shifts = [], children
 }) {
   const host = useRef(null);
   const [shadow, setShadow] = useState(null);
   const [stylesReady, setStylesReady] = useState(false);
-  const options = {onReady, onReturn, onPayout, onPlayingChange, onNegotiate, getWorkDayLabel, getAssemblyPay, shifts, sound};
+  const options = {onReady, onPayout, onPlayingChange, onNegotiate, getWorkDayLabel, getAssemblyPay, shifts};
   const latest = useRef(options);
   useLayoutEffect(() => { latest.current = options; });
   useLayoutEffect(() => {
@@ -173,6 +169,7 @@ export default function RhythmWorkshop({
   return <>
     <div ref={host} className="rhythm-workshop" role="region" aria-label="리듬 조립공장"
       style={{display:'block',height:'100%',width:'100%'}}>
+      {children}
       {/* The slot keeps the hands in the scene while using the same animation styles as home. */}
       {['beam','worker'].map(cat=><div key={cat} slot="pet-hands" className="workshop-pet-hand"
         data-workshop-cat={cat} data-pet-stage="" style={{'--pet-duration':petDuration+'ms'}}>
@@ -181,7 +178,7 @@ export default function RhythmWorkshop({
     </div>
     {shadow && createPortal(<>
       <link rel="stylesheet" href="/rhythm/workshop.css" onLoad={()=>setStylesReady(true)} onError={onReturn}/>
-      {stylesReady&&<WorkshopField options={latest} scope={scope} sound={sound} negotiationDue={negotiationDue}/>}
+      {stylesReady&&<WorkshopField options={latest} scope={scope} negotiationDue={negotiationDue}/>}
     </>, shadow)}
   </>;
 }

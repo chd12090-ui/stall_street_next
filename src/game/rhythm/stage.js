@@ -7,6 +7,7 @@ const FRONT_BELT_Y = STATION.beltTop;
 const PRESS_BEAM_Y = 14;
 const beamCat = {x:STATION.x-30,y:PRESS_BEAM_Y};
 const workerCat = {x:123,y:60};
+const workerFace = {x:workerCat.x-10,y:workerCat.y-16,width:21,height:18};
 export const workshopCatAreas = {
   beam:{x:beamCat.x-1,y:beamCat.y-15,width:45,height:20,crown:[beamCat.x+8,beamCat.y-10]},
   worker:{x:workerCat.x-11,y:workerCat.y-17,width:25,height:32,crown:[workerCat.x-2,workerCat.y-15]},
@@ -44,25 +45,28 @@ export function projectSceneArea(area,view,width,height) {
 }
 
 export function workshopCamera(width,height,beltLimit=height-66,hudBottom=0,shortcut) {
-  // Keep the press cat visible below the toolbar when the field is short.
-  const catTop = Math.min(hudBottom,Math.max(0,beltLimit-72));
-  const scale = Math.min(width/WIDTH,height/136,beltLimit/72,catTop?(beltLimit-catTop)/94:Infinity,3.2);
-  function frameAt(size) {
-    const w = Math.round(width/size);
-    const h = Math.round(height/size);
-    const beltY = Math.min(h*.72,beltLimit/size);
-    const y = Math.round(beltY)-94;
-    return {width:w,height:h,x:Math.floor((w-WIDTH)/2),y:catTop?Math.max(y,Math.ceil(catTop*h/height)):y};
-  }
-  const view = frameAt(scale);
+  // Frame the original 144-pixel-wide artwork independently of the overlay controls.
+  const scale = Math.min(width/WIDTH,height/136,3.2);
+  const w = Math.round(width/scale);
+  const h = Math.round(height/scale);
+  const minY = hudBottom ? Math.ceil(hudBottom*h/height) : -Infinity;
+  const maxY = Math.round(beltLimit*h/height)-94;
+  const y = Math.max(minY,Math.min(Math.round(h*.72)-94,maxY));
+  const view = {width:w,height:h,x:Math.floor((w-WIDTH)/2),y};
   if (!shortcut) return view;
-  const area = workshopCatAreas.worker;
-  const worker = projectSceneArea(area,view,width,height);
-  if (worker.top>=shortcut.bottom || worker.top+worker.height<=shortcut.top || worker.left+worker.width<=shortcut.left) return view;
 
-  // Pull back only where the return button would otherwise cover the worker.
-  const safeScale = (shortcut.left-width/2-4)/(area.x+area.width-WIDTH/2);
-  return safeScale>0 ? frameAt(Math.min(scale,safeScale)) : view;
+  // Keep the worker's face and the center of its pet target clear of the doorway.
+  const guard = 4;
+  const above = Math.floor((shortcut.top-guard)*h/height)-workerFace.y-workerFace.height;
+  const below = Math.ceil((shortcut.bottom+guard)*h/height)-workerFace.y;
+  const beside = Math.floor((shortcut.left-guard)*w/width)-workerFace.x-workerFace.width;
+  if (y>above && y<below && view.x>beside) {
+    // Pan just enough to keep the worker reachable while the belt and press stay in frame.
+    if (below<=maxY) view.y=below;
+    else if (above>=minY) view.y=above;
+    else view.x=beside;
+  }
+  return view;
 }
 
 function stretchCat(ctx,x,y,pressure) {
@@ -348,7 +352,7 @@ function drawPressFrame(ctx) {
   rect(ctx,right-4,27,7,4,'#6B8573');
 }
 
-function drawPressCat(ctx,combo,impactAge,still,pressure) {
+function drawPressCat(ctx,combo,impactAge,still,pressure,offsetX) {
   const {awake,startled,lift} = pressCatPose(combo,impactAge,still);
   const fur = '#AEB3BC';
   const shade = '#848C96';
@@ -356,7 +360,7 @@ function drawPressCat(ctx,combo,impactAge,still,pressure) {
   const ink = '#504D53';
   const pink = '#C08579';
   ctx.save();
-  ctx.translate(beamCat.x,beamCat.y-lift);
+  ctx.translate(beamCat.x+offsetX,beamCat.y-lift);
   stretchCat(ctx,22,0,pressure);
 
   // When alert, the cat pulls its paw up and braces against the beam.
@@ -498,7 +502,7 @@ export function drawStage(canvas,frame,still=false,view=defaultCamera,pets={}) {
   }
   drawRearBelt(ctx,visibleNotes,beat,lineBeat,chart.bpm,left,right,frame.rearPreviewFrom);
   drawPressFrame(ctx);
-  drawPressCat(ctx,frame.combo ?? 0,frame.catImpactAge ?? Infinity,still,pets.beam);
+  drawPressCat(ctx,frame.combo ?? 0,frame.catImpactAge ?? Infinity,still,pets.beam,view.beamOffset ?? 0);
   drawWorker(ctx,beat,lineBeat,waiting ? [] : notes,press.reach,pets.worker);
   drawBelt(ctx,left,right,FRONT_BELT_Y,beltTravel,1,frontBelt);
   if (frame.mode==='playing' && lineBeat<.6) {

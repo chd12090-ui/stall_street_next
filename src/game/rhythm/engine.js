@@ -3,6 +3,7 @@ import {makeKit} from './sound-kit.js';
 import {SEAT_CHART, makeScore, nextChart} from './score.js';
 import {cuePitch, endingGroove, endingPitches, makeBacking, makeIntro, pitchRate} from './music.js';
 import {startingAssemblyPay} from '../salary-negotiation.mjs';
+import {gameAudioContext} from '../game-audio.mjs';
 
 const masterLevel = .9;
 const mixRange = 2.1;
@@ -16,7 +17,7 @@ const peakCurve = Float32Array.from({length:2049},(_,i) => {
   return level <= threshold ? value : Math.sign(value) * (1 - knee * Math.exp((threshold - level) / knee));
 });
 const nowSeconds = () => performance.now() / 1000;
-const audioStartLimit = 380;
+const audioStartLimit = 1200;
 const lookahead = .14;
 const startupSeconds = 3;
 const startupHold = 1;
@@ -59,8 +60,6 @@ class SoundDesk {
   }
 
   async unlock() {
-    const Audio = window.AudioContext || window.webkitAudioContext;
-    if (!Audio) return false;
     try {
       // Let phones expose the game's music to their normal media volume control.
       // Some embedded browsers expose a read-only or partial Audio Session API.
@@ -71,11 +70,14 @@ class SoundDesk {
           session.type='playback';
         }
       } catch {}
-      if (!this.context || this.context.state === 'closed') {
-        this.attach(new Audio({latencyHint:'interactive'}));
-      }
-      const ctx = this.context;
+      // Reuse the device output unlocked by the game's first tap. Ask it to resume
+      // inside this gesture, before building the workshop instruments.
+      const ctx = gameAudioContext();
+      if (!ctx) return false;
       const startTime = ctx.currentTime;
+      let rejected = false;
+      if (ctx.state !== 'running') Promise.resolve(ctx.resume()).catch(() => { rejected = true; });
+      if (this.context !== ctx) this.attach(ctx);
       // Start a source inside the actual gesture, also on older iOS WebKit.
       const prime = ctx.createBufferSource();
       prime.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
@@ -84,8 +86,6 @@ class SoundDesk {
       prime.start();
       // Safari can leave resume() unsettled when playback is interrupted or
       // withheld. Watch the render clock within a bounded startup window.
-      let rejected = false;
-      if (ctx.state !== 'running') Promise.resolve(ctx.resume()).catch(() => { rejected = true; });
       const deadline = performance.now() + audioStartLimit;
       return await new Promise(resolve => {
         function checkClock() {
@@ -267,6 +267,7 @@ export class RhythmEngine {
       if (!this.activeAudio || !this.running || state === 'running') return;
       if (this.mode !== 'playing' && !document.hidden) {
         this.useScreenClock(this.currentBeat());
+        this.waitingForAudioAt = this.desk.context.currentTime;
         this.onChange(this.getState());
       } else this.pause();
     };
@@ -356,18 +357,20 @@ export class RhythmEngine {
 
   async openAudio(chart) {
     const audible = await this.desk.unlock();
-    if (!audible || !chart.recording) return {audible};
+    if (!audible) return {audible:false,waitingAt:this.desk.context?.currentTime};
+    if (!chart.recording) return {audible};
     const buffer = await this.desk.loadRecording(chart.recording);
     return {audible:Boolean(buffer) && this.desk.context.state === 'running',buffer};
   }
 
   async begin(readyBeat,countLength) {
     const attempt = ++this.serial;
-    const {audible,buffer} = await this.openAudio(this.chart);
+    const {audible,buffer,waitingAt} = await this.openAudio(this.chart);
     if (attempt !== this.serial) return;
     this.activeAudio = audible;
+    this.waitingForAudioAt = waitingAt;
     this.recording = buffer;
-    if (this.desk.context) this.desk.context.onstatechange = this._interrupted;
+    this.desk.context?.addEventListener('statechange',this._interrupted);
     const starting = countLength === 0;
     const pickupSeconds = starting ? startupHold+this.spb/2 : 0;
     this.armClock(readyBeat,countLength,this.clock+(starting ? startupDuration+.025 : .055),pickupSeconds);
@@ -496,15 +499,19 @@ export class RhythmEngine {
   async restoreAudio() {
     if (!this.running || this.activeAudio) return false;
     const attempt = this.serial;
-    const {audible,buffer} = await this.openAudio(this.chart);
-    if (!audible || attempt !== this.serial || !this.running) return false;
+    this.waitingForAudioAt = undefined;
+    const {audible,buffer,waitingAt} = await this.openAudio(this.chart);
+    if (attempt !== this.serial || !this.running) return false;
+    if (this.activeAudio) return true;
+    this.waitingForAudioAt = waitingAt;
+    if (!audible) return false;
     const beat = this.currentBeat();
     this.origin = this.desk.audibleTime() - beat * this.spb;
     this.activeAudio = true;
     this.recording = buffer;
     this.recordingScheduled = false;
     this.step = this.audioStepAt((this.clock-this.origin)/this.spb);
-    this.desk.context.onstatechange = this._interrupted;
+    this.desk.context.addEventListener('statechange',this._interrupted);
     if (this.mode === 'transition') {
       this.segue.at = this.origin+this.countStartBeat*this.spb-transitionSeconds;
       this.segue.step = Math.max(0,Math.ceil((this.clock-this.segue.at-this.segue.phase)*4/this.segue.spb));
@@ -517,6 +524,10 @@ export class RhythmEngine {
 
   update() {
     if (!this.running) return;
+    // A slow device can begin rendering after the startup deadline. Rejoin at
+    // the current beat once its clock moves, including in the middle of a recording.
+    if (this.waitingForAudioAt != null && !this.desk.muted && this.desk.context?.state === 'running' &&
+        this.desk.context.currentTime > this.waitingForAudioAt) void this.restoreAudio();
     const beat = this.currentBeat();
     if (this.mode === 'transition') {
       this.recording ??= this.segue.following.buffer;
@@ -525,6 +536,7 @@ export class RhythmEngine {
         this.segue = this.previousRound = null;
         if (this.activeAudio && this.chart.recording && !this.recording) this.useScreenClock(beat);
         this.prepareFollowing();
+        if (!this.activeAudio && !this.desk.muted && this.desk.context?.state === 'running') void this.restoreAudio();
       }
     }
     if (this.mode === 'countdown' && beat >= this.readyBeat) this.mode = 'playing';
@@ -736,6 +748,7 @@ export class RhythmEngine {
     this.lineMotion = null;
     this.rearPreviewFrom = -Infinity;
     this.activeAudio = false;
+    this.waitingForAudioAt = undefined;
     this.notes = [];
     this.resetStats();
     if (notify) this.onChange(this.getState());
@@ -757,8 +770,8 @@ export class RhythmEngine {
     document.removeEventListener('visibilitychange', this._hidden);
     window.removeEventListener('pagehide', this._hiddenOnExit);
     if (this.desk.context) {
-      this.desk.context.onstatechange = null;
-      this.desk.context.close().catch(() => {});
+      this.desk.context.removeEventListener('statechange',this._interrupted);
+      this.desk.master.disconnect();
     }
   }
 }

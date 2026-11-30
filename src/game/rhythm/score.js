@@ -80,6 +80,17 @@ const drillImpactSteps = [
   drillEnding
 ].flatMap((phrase,index)=>phrase.map(step=>index*32+step));
 
+// Two-bar phrases in beats. The kick sets the pulse; the offbeat pairs leave a rest.
+const spinHook = [0,1,2,3, 4,5,5.5,7];
+const spinAnswer = [0,1,1.5,3, 4,5,6,6.5];
+const spinFill = [0,1,1.5,2,3, 4,5,6,6.5];
+const spinBreak = [0,1,1.5,3, 4,5,6];
+const reverseSpinSections = [
+  [2,3,4,5,6,7],spinHook,spinHook,spinAnswer,spinAnswer,spinBreak,
+  // The riff returns at 20 s. Extend the familiar pair to three taps, then land on the last kick.
+  spinHook,spinAnswer,spinFill,spinFill,spinFill,spinBreak
+].map(hits=>({hits}));
+
 function recordedSections(steps,firstBeat,count) {
   const sections = Array.from({length:count},()=>({hits:[]}));
   for (const step of steps) {
@@ -90,8 +101,7 @@ function recordedSections(steps,firstBeat,count) {
   return sections;
 }
 
-function seatChart(id,beatName,sections,melodyName) {
-  const bpm = 120;
+function seatChart(id,beatName,sections,melodyName,bpm=120) {
   const bars = sections.length * 2;
   return {
     id,beatName,melodyName,title:'시트 조립',bpm,bars,belt:101,sections,
@@ -112,13 +122,17 @@ export const THRESHOLD_CHART = {
 };
 export const FACTORY_CHART = {
   ...seatChart('factory','공장 박동',recordedSections(factoryImpactSteps,factoryGridOffset,10)),
-  recording:'/rhythm/factory-melody-edited.m4a',belt:144,pickupBass:31
+  recording:'/rhythm/factory-melody-edited.mp3',belt:144,pickupBass:31
 };
 export const DRILL_CHART = {
   ...seatChart('drill','드릴 비트',recordedSections(drillImpactSteps,.55,6)),
-  recording:'/rhythm/drill-music-edit.m4a',belt:120,pickupBass:36
+  recording:'/rhythm/drill-music-edit.mp3',belt:120,pickupBass:36
 };
-export const BEAT_CHARTS = [SEAT_CHART,CHAIN_CHART,PULSE_CHART,THRESHOLD_CHART,FACTORY_CHART,DRILL_CHART];
+export const REVERSE_SPIN_CHART = {
+  ...seatChart('reverse-spin','리버스 스핀',reverseSpinSections,'Reverse Spin',144),
+  recording:'/rhythm/reverse-spin.mp3',belt:112,pickupBass:35
+};
+export const BEAT_CHARTS = [SEAT_CHART,CHAIN_CHART,PULSE_CHART,THRESHOLD_CHART,FACTORY_CHART,DRILL_CHART,REVERSE_SPIN_CHART];
 
 export function nextChart(chart,excludedCharts) {
   const current = BEAT_CHARTS.findIndex(beat=>beat.id===chart.id);
