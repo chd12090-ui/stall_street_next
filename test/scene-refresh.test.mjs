@@ -49,6 +49,7 @@ test('the home widgets follow their column order and the net assets match the st
   assert.match(netCard,/i-coin[^>]*><\/i><b>내 순자산<\/b>/);
   assert.ok(netCard.includes('data-pov-net="">'+amount));
   assert.ok(assets.includes('data-status-net="">'+amount));
+  assert.match(assets,/<h1>자산<\/h1><nav class="section-switch" aria-label="자산 메뉴"><button[^>]*data-value="overview" aria-current="page"><i[^>]*class="ico i-coin"><\/i>자산<\/button>/);
   assert.match(home,/class="pov-time".*?class="pov-budget-stack".*?data-tab="assets".*?data-act="spending"/);
   assert.match(home,/data-act="settings".*?data-act="mental".*?data-tab="election"/);
   const gauge=home.match(/<svg class="pov-mental-gauge"[^>]*>.*?<\/svg>/)[0];

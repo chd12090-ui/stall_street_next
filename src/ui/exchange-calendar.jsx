@@ -38,6 +38,7 @@ export function ExchangeCalendar({state}){
   const opening=firstGameDay(state);
   const [range,setRange]=useState(()=>({start:Math.max(opening,state.day-3),end:state.day+daysPerLoad}));
   const start=Math.max(opening,range.start),end=Math.max(state.day,range.end);
+  const labelWidth=Math.max(6,dateLabel(state,end).length);
   const target=useRef(null),list=useRef(null);
 
   useLayoutEffect(()=>{
@@ -65,7 +66,7 @@ export function ExchangeCalendar({state}){
       {Object.entries(calendarKinds).map(([kind,label])=><li key={kind}><CalendarMark kind={kind}/>{label}</li>)}
     </ul>
     {start>opening&&<button className="ui-control bk-calendar-more" type="button" onClick={()=>loadDays(-1)}>이전 일정</button>}
-    <ol className="bk-calendar-days" ref={list} aria-label="게임 일자별 일정">
+    <ol className="bk-calendar-days" ref={list} aria-label="게임 일자별 일정" style={{'--calendar-day-chars':labelWidth}}>
       {Array.from({length:end-start+1},(_,i)=><CalendarDate key={start+i} day={start+i} state={state}/>)}
     </ol>
     <button className="ui-control bk-calendar-more" type="button" onClick={()=>loadDays(1)}>이후 일정</button>

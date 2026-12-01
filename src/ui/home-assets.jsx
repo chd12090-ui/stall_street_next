@@ -106,11 +106,14 @@ function Ledger({state}){
 
 export function AssetsPage({state,view='overview'}) {
   const overview=view==='overview';
-  return <div className="status-desk"><header className="st-header view-heading"><h1>자산</h1></header>
-    <nav className="st-tabs ui-tabs" aria-label="자산 메뉴">
-      <button data-act="status-view" data-value="overview" aria-pressed={overview}>자산 현황</button>
-      <button data-act="status-view" data-value="ledger" aria-pressed={!overview}>내역</button>
-    </nav>
+  return <div className="status-desk">
+    <header className="st-header view-heading">
+      <h1>자산</h1>
+      <nav className="section-switch" aria-label="자산 메뉴">
+        <button type="button" data-act="status-view" data-value="overview" aria-current={overview?'page':undefined}><Icon name="coin"/>자산</button>
+        <button type="button" data-act="status-view" data-value="ledger" aria-current={!overview?'page':undefined}><Icon name="receipt"/>내역</button>
+      </nav>
+    </header>
     {overview?<AssetOverview state={state}/>:<Ledger state={state}/>}
   </div>;
 }

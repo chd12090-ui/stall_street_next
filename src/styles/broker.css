@@ -50,15 +50,15 @@
 :is(.bk-calendar-mark,.bk-calendar-events>li)[data-kind="merger"]{--calendar-tone:var(--px-up)}
 .bk-calendar-days{display:grid;gap:7px;padding:0;margin:0;list-style:none}
 .broker .bk-calendar-date{
-  display:grid;grid-template-columns:minmax(4.2em,22%) minmax(0,1fr) 14px;gap:10px;align-items:center;
+  display:grid;grid-template-columns:calc(var(--calendar-day-chars) * 1ch) minmax(0,1fr) 14px;gap:10px;align-items:center;
   width:100%;min-height:57px;padding:8px 12px;border:1px solid var(--px-line);
-  background:var(--px-paper);color:var(--px-ink);font-size:var(--calendar-text);text-align:start;
+  background:var(--px-paper);color:var(--px-ink);font:normal var(--section-title)/1.2 var(--pixel);text-align:start;
 }
 .broker .bk-calendar-date[aria-current=date]{
   border-color:var(--px-pine);background:var(--px-soft);box-shadow:inset 3px 0 var(--px-pine)
 }
-.bk-calendar-day-label{font:normal var(--section-title)/1.2 var(--pixel);overflow-wrap:anywhere}
-.bk-calendar-schedule{display:grid;gap:4px}
+.bk-calendar-day-label{font-weight:inherit;white-space:nowrap}
+.bk-calendar-schedule{display:grid;gap:4px;font:normal var(--calendar-text)/1.4 var(--ui)}
 .bk-calendar-summary{display:flex;gap:6px;align-items:baseline;overflow-wrap:anywhere;word-break:keep-all}
 .bk-calendar-summary .bk-calendar-mark{align-self:start;margin-block-start:.45em}
 .bk-calendar-no-events{color:var(--px-muted)}

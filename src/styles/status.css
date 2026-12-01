@@ -9,10 +9,12 @@
 .status-desk :is(button,summary){min-height:var(--control-height);color:inherit;cursor:pointer}
 .status-desk :is(button,summary):focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 .status-desk :is(h1,h2,h3,p,dl,dd){margin:0}
-.st-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.st-header{flex-wrap:wrap;margin-block-end:var(--page-gap)}
+.st-header .section-switch{
+  --section-selected-bg:var(--px-pine);--section-selected-text:var(--scene-text);--feed-selected-rule:var(--px-ink);
+}
 .st-note{color:var(--st-muted)}
 .st-data dd,.st-entry-amount{font-variant-numeric:tabular-nums}
-.st-tabs{margin:var(--page-gap) 0}
 .status-desk section+section{margin-top:var(--page-gap)}
 .status-desk .st-detail-group+.st-detail-group{margin-block-start:var(--section-gap)}
 .status-desk .st-detail-group>h2{margin-bottom:8px;font:normal var(--section-title)/1.26 var(--pixel)}

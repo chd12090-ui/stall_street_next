@@ -83,7 +83,7 @@ test('asset history includes older records inline and does not count accrued int
   assert.deepEqual(rows.map(row=>row.accruedInterest).sort((a,b)=>a-b),[45,55,125]);
   assert.deepEqual(householdLedgerTotals(rows).byCurrency,{});
   const html=renderView(AssetsPage,{state:s,view:'ledger'});
-  assert.match(html,/>내역<\/button>.*고정급 입금.*환전 수수료.*시작 자금/);
+  assert.match(html,/data-value="ledger" aria-current="page"><i[^>]*class="ico i-receipt"><\/i>내역<\/button>.*고정급 입금.*환전 수수료.*시작 자금/);
   const fxRow=html.match(/<li class="st-entry">(?:(?!<\/li>).)*환전 수수료.*?<\/li>/)?.[0];
   assert.deepEqual(fxRow?.match(/<b[^>]*>([^<]+)<\/b>/g),[
     '<b class="st-entry-amount st-out">−'+fmtMoney(fx.cost,'KRW')+'</b>',

@@ -145,7 +145,7 @@ function Article({state,article:a,view}){
 }
 export function NewsPage({state,articleId,articleView,world,ritual}){
   if(!world&&!ritual&&articleId){const article=articleById(state,articleId);return article?<Article key={articleId} state={state} article={article} view={articleView}/>:<NewspaperStand initial={state}/>;}
-  const heading=<header className={'feed-switch view-heading'+(ritual?' ritual-heading':world?'':' newsstand-heading')}><h1>{ritual?'살굿':'소식'}</h1><nav aria-label="소식 분야">
+  const heading=<header className={'feed-switch view-heading'+(ritual?' ritual-heading':world?'':' newsstand-heading')}><h1>{ritual?'살굿':'소식'}</h1><nav className="section-switch" aria-label="소식 분야">
     {[['paper','news','신문'],['world','globe','국제'],['ritual','spark','살굿']].map(([id,pic,label])=><button key={id} type="button" data-act="tab" data-tab={'news/'+id} aria-current={id===(ritual?'ritual':world?'world':'paper')?'page':undefined}>
       <i className={'ico i-'+pic+' '} aria-hidden="true"/>{label}</button>)}</nav></header>;
   return <>{heading}{ritual?<RitualPage state={state}/>:world?<Suspense fallback={null}><AtlasPage state={state}/></Suspense>:<NewspaperStand initial={state}/>}</>;
