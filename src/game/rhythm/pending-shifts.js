@@ -48,6 +48,7 @@ export function pendingShifts(scope, deliver, getShifts, onChange = () => {}) {
   return {
     get waiting() { return pending.size; },
     get sending() { return [...pending.keys()].some(id => inFlight.has(prefix + id)); },
+    get receipts() { return [...pending.values()]; },
     add(record) {
       pending.set(record.id,record);
       const key = prefix + record.id;

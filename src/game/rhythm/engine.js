@@ -3,7 +3,8 @@ import {makeKit} from './sound-kit.js';
 import {SEAT_CHART, makeScore, nextChart} from './score.js';
 import {cuePitch, endingGroove, endingPitches, makeBacking, makeIntro, pitchRate} from './music.js';
 import {maxAssemblyPay,startingAssemblyPay} from '../salary-negotiation.mjs';
-import {gameAudioContext} from '../game-audio.mjs';
+import {gameAudioContext, recording} from '../game-audio.mjs';
+import {feverCombo, feverRechargeHits, feverSeconds} from './fever.js';
 
 const masterLevel = .9;
 const mixRange = 2.1;
@@ -27,6 +28,7 @@ const startupCountdown = remaining => Math.max(0,Math.min(startupSeconds,Math.ce
 const rewardComboLimit = 100;
 const rewardGrowth = .75;
 const fullRewardProgress = Math.log1p((rewardComboLimit-1)*rewardGrowth);
+const feverSample = recording('/rhythm/fever.mp3');
 
 function comboReward(base,cap,combo) {
   // Log growth reaches about halfway by hit 10, then tapers to the cap at hit 100.
@@ -242,6 +244,30 @@ class SoundDesk {
     this.sample(undefined,'factoryImpact',level,this.effects);
   }
 
+  playFeverCue(remaining) {
+    const context = this.context;
+    const cue = this.feverCue = {};
+    void feverSample(context).then(buffer => {
+      if (this.feverCue !== cue || context.state !== 'running') return;
+      const time = remaining();
+      const offset = feverSeconds-time;
+      if (time <= 0 || offset >= buffer.duration) return;
+      const source = cue.source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(this.effects);
+      this.trackSource(source);
+      source.start(0,offset);
+    }).catch(() => {});
+  }
+
+  stopFeverCue() {
+    const source = this.feverCue?.source;
+    this.feverCue = null;
+    if (source && this.sources.has(source)) {
+      try { source.stop(); } catch {}
+    }
+  }
+
   cadence(chart) {
     const at = this.context.currentTime + .006;
     for (const pitch of endingPitches(chart)) this.sample(at,'stab',.25,this.music,pitchRate(pitch+12,69));
@@ -249,6 +275,7 @@ class SoundDesk {
   }
 
   silence() {
+    this.feverCue = null;
     for (const source of this.sources) {
       try { source.stop(); } catch {}
     }
@@ -257,13 +284,15 @@ class SoundDesk {
 
 export class RhythmEngine {
   constructor({loop = false, excludedCharts, getAssemblyPay = () => startingAssemblyPay,
-    onChange = () => {}, onJudge = () => {}, onRoundEnd = () => {}} = {}) {
+    getFeverCharge, onChange = () => {}, onJudge = () => {}, onRoundEnd = () => {}} = {}) {
     this.loop = loop;
     this.excludedCharts = excludedCharts;
     this.onChange = onChange;
     this.onJudge = onJudge;
     this.onRoundEnd = onRoundEnd;
     this.getAssemblyPay = getAssemblyPay;
+    this.getFeverCharge = getFeverCharge;
+    this.feverCharge = getFeverCharge?.() ?? feverRechargeHits;
     this.assemblyPay = startingAssemblyPay;
     this.desk = new SoundDesk();
     this.mode = 'idle';
@@ -291,12 +320,14 @@ export class RhythmEngine {
 
   resetSession() {
     this.combo = this.maxCombo = this.pay = this.perfect = this.good = this.miss = this.stray = 0;
+    this.endFever();
     this.resetRound();
   }
 
   resetRound() {
     const {pay,perfect,good,miss,stray} = this;
     this.roundOpening = {pay,perfect,good,miss,stray};
+    this.roundFever = {spent:false,recharge:0};
     this.roundMaxCombo = this.combo;
     this.lastPress = -Infinity;
     this.pressNote = null;
@@ -342,6 +373,7 @@ export class RhythmEngine {
       outgoing:transition ? this.previousRound : null, transitionElapsed:transition ? Math.max(0,bridgeTime) : 0,
       notes:this.notes, section, combo:this.combo, maxCombo:this.maxCombo, perfect:this.perfect,
       good:this.good, miss:this.miss, stray:this.stray, pay:this.pay, total:this.notes.length,
+      feverTime:this.feverTime(now), feverCharge:this.feverCharge,
       accuracy:hitAccuracy(this),
       endedEarly:this.endedEarly,
       pressAge:this.running ? now-this.lastPress : Infinity, pressNote:this.pressNote,
@@ -352,6 +384,7 @@ export class RhythmEngine {
 
   async start(chart=SEAT_CHART) {
     this.stop(false);
+    this.feverCharge = this.getFeverCharge?.() ?? this.feverCharge;
     this.loadChart(chart);
     await this.begin(0,0);
   }
@@ -374,11 +407,13 @@ export class RhythmEngine {
 
   prepare(chart) {
     if (chart.recording) void this.desk.prepareRecording(chart.recording);
+    void feverSample().catch(() => {});
   }
 
   async openAudio(chart) {
     const audible = await this.desk.unlock();
     if (!audible) return {audible:false,waitingAt:this.desk.context?.currentTime};
+    void feverSample(this.desk.context).catch(() => {});
     if (!chart.recording) return {audible};
     const buffer = await this.desk.loadRecording(chart.recording);
     return {audible:Boolean(buffer) && this.desk.context.state === 'running',buffer};
@@ -532,6 +567,8 @@ export class RhythmEngine {
     this.recordingScheduled = false;
     this.step = this.audioStepAt((this.clock-this.origin)/this.spb);
     this.desk.context.addEventListener('statechange',this._interrupted);
+    if (this.feverEndsAt !== null && this.feverTime() > 0)
+      this.desk.playFeverCue(() => this.feverTime());
     if (this.mode === 'transition') {
       this.segue.at = this.origin+this.countStartBeat*this.spb-transitionSeconds;
       this.segue.step = Math.max(0,Math.ceil((this.clock-this.segue.at-this.segue.phase)*4/this.segue.spb));
@@ -544,6 +581,9 @@ export class RhythmEngine {
 
   update() {
     if (!this.running) return;
+    const feverExpired = this.feverEndsAt !== null && this.feverTime() <= 0;
+    if (feverExpired) this.endFever();
+    const previousMode = this.mode;
     // A slow device can begin rendering after the startup deadline. Rejoin at
     // the current beat once its clock moves, including in the middle of a recording.
     if (this.waitingForAudioAt != null && !this.desk.muted && this.desk.context?.state === 'running' &&
@@ -561,6 +601,7 @@ export class RhythmEngine {
     }
     if (this.mode === 'countdown' && beat >= this.readyBeat) this.mode = 'playing';
     if (this.mode === 'starting' && beat >= this.countStartBeat) this.mode = 'playing';
+    if (this.mode === 'playing' && previousMode !== 'playing') this.resumeFever();
     if (this.activeAudio) {
       try {
         if (this.mode === 'starting') this.scheduleStartup();
@@ -577,7 +618,7 @@ export class RhythmEngine {
       this.finish(false);
     } else {
       const uiBeat = this.mode === 'starting' ? startupCountdown((this.countStartBeat-beat)*this.spb) : Math.floor(beat);
-      if (uiBeat === this.uiBeat && this.lastMode === this.mode) return;
+      if (!feverExpired && uiBeat === this.uiBeat && this.lastMode === this.mode) return;
       this.uiBeat = uiBeat;
       this.lastMode = this.mode;
       this.onChange(this.getState());
@@ -671,21 +712,64 @@ export class RhythmEngine {
     return this.judge(nearest,grade,error,'input');
   }
 
-  judge(note, kind, offset, reason) {
-    if (note) {
-      note.status = kind;
-      note.judgedBeat = this.currentBeat();
-      if (kind !== 'miss') note.pressOffset = offset;
-      this[kind]++;
+  feverTime(now=nowSeconds()) {
+    return this.feverEndsAt === null ? this.feverRemaining : Math.max(0,this.feverEndsAt-now);
+  }
+
+  resumeFever(now=nowSeconds()) {
+    if (!this.feverRemaining || this.feverEndsAt !== null) return;
+    this.feverEndsAt = now+this.feverRemaining;
+    if (this.activeAudio) this.desk.playFeverCue(() => this.feverTime());
+  }
+
+  freezeFever() {
+    this.feverRemaining = this.feverTime();
+    this.feverEndsAt = null;
+    this.desk.stopFeverCue();
+  }
+
+  endFever() {
+    this.feverRemaining = 0;
+    this.feverEndsAt = null;
+    this.desk.stopFeverCue();
+  }
+
+  rewardFever() {
+    if (this.feverTime() > 0) return true;
+    if (this.feverCharge < feverRechargeHits) {
+      this.feverCharge++;
+      this.roundFever.recharge++;
     }
-    let earned = 0;
-    if (kind === 'miss') this.combo = 0;
-    else {
+    if (this.feverCharge < feverRechargeHits || this.combo < feverCombo) return false;
+    this.feverCharge = 0;
+    this.roundFever = {spent:true,recharge:0};
+    this.feverRemaining = feverSeconds;
+    this.resumeFever();
+    return true;
+  }
+
+  judge(note, kind, offset, reason) {
+    let earned = 0, fever = false;
+    if (kind === 'miss') {
+      this.combo = 0;
+      this.endFever();
+    } else {
       this.combo++;
       this.maxCombo = Math.max(this.maxCombo, this.combo);
       this.roundMaxCombo = Math.max(this.roundMaxCombo,this.combo);
-      earned = comboReward(this.assemblyPay[kind],maxAssemblyPay[kind],this.combo);
+      fever = this.rewardFever();
+      if (fever) kind = 'perfect';
+      earned = comboReward(this.assemblyPay[kind],maxAssemblyPay[kind],this.combo) * (fever ? 2 : 1);
       this.pay += earned;
+    }
+    if (note) {
+      note.status = kind;
+      note.judgedBeat = this.currentBeat();
+      if (kind !== 'miss') {
+        note.pressOffset = offset;
+        note.fever = fever;
+      }
+      this[kind]++;
     }
     if (kind !== 'miss') this.pressNote = note;
     if (kind === 'perfect' && this.combo >= CAT_AWAKE_COMBO) this.catBounceBeat = note.judgedBeat;
@@ -695,7 +779,7 @@ export class RhythmEngine {
       catch { this.useScreenClock(this.currentBeat()); }
     }
     const result = {kind, offset, early:offset === null ? null : offset < 0,
-      reason, pay:this.pay, earned, combo:this.combo, accent};
+      reason, pay:this.pay, earned, combo:this.combo, accent, fever};
     const state = this.getState();
     this.onJudge(result, state);
     this.onChange(state);
@@ -708,6 +792,7 @@ export class RhythmEngine {
       if (this.mode === 'starting') { this.stop(); return; }
       if (this.mode === 'transition') { this.cancelNext(); return; }
     }
+    this.freezeFever();
     // Explicit pauses can also interrupt audio loading, the lead-in or the next
     // track's countdown. Resume those phases at the first pending beat.
     this.serial++;
@@ -745,6 +830,8 @@ export class RhythmEngine {
         segue = this.makeSegue(this.clock+.025);
       } else segue = this.segue ?? this.makeSegue();
     }
+    if (segue) this.freezeFever();
+    else this.endFever();
     this.serial++;
     clearInterval(this.timer);
     this.frozenBeat = endBeat;
@@ -755,6 +842,7 @@ export class RhythmEngine {
     const opening = this.roundOpening;
     const round = {pay:this.roundPay,perfect:this.perfect-opening.perfect,good:this.good-opening.good,
       miss:this.miss-opening.miss,stray:this.stray-opening.stray,maxCombo:this.roundMaxCombo};
+    if (this.roundFever.spent || this.roundFever.recharge) round.fever = this.roundFever;
     this.onRoundEnd({...completed,...round,accuracy:hitAccuracy(round)});
     if (segue) { this.continueRound(segue,completed); return; }
     this.segue = null;

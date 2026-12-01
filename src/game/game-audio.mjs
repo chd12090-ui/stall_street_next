@@ -84,7 +84,7 @@ export const jackpotRiseNotes = Object.freeze([392,494,587,784,988,1175,1568]);
 const assetUrl = path => new URL(path, globalThis.document?.baseURI ?? globalThis.location?.href ?? 'http://localhost/');
 
 // Before the first gesture, fetch the recording without opening an audio context.
-function recording(path) {
+export function recording(path) {
   let file, decoded;
   return function load(ctx) {
     if (decoded) return decoded;

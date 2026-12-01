@@ -36,6 +36,50 @@ test('manual pause survives pending audio and resumes the next track without pay
   }
 });
 
+test('Fever spends its remaining time only while the player can work, including across songs', async t => {
+  let now = 1_000;
+  t.mock.method(performance,'now',()=>now);
+  globalThis.document = new EventTarget();
+  globalThis.window = new EventTarget();
+  const receipts = [];
+  const engine = new RhythmEngine({loop:true,onRoundEnd:receipt=>receipts.push(receipt)});
+  engine.desk.unlock = async () => false;
+  try {
+    await engine.start();
+    clearInterval(engine.timer);
+    engine.mode = 'playing';
+    for (let i=0;i<50;i++) engine.judge({},'perfect',0,'input');
+    now += 3_000;
+    engine.finish(false);
+    clearInterval(engine.timer);
+    assert.equal(engine.mode,'transition');
+    assert.deepEqual(receipts[0].fever,{spent:true,recharge:0});
+    now += 2_000;
+    assert.equal(engine.getState().feverTime,7);
+
+    engine.pause({keepRound:true});
+    now += 12_000;
+    assert.equal(engine.getState().feverTime,7);
+    await engine.resume();
+    clearInterval(engine.timer);
+    assert.equal(engine.mode,'countdown');
+    assert.equal(engine.getState().feverTime,7);
+    engine.origin = now/1000-engine.readyBeat*engine.spb;
+    engine.update();
+    assert.equal(engine.mode,'playing');
+    now += 1_000;
+    assert.equal(engine.getState().feverTime,6);
+    const good = engine.judge({},'good',0,'input');
+    assert.equal(good.fever,true);
+    assert.equal(engine.getState().perfect,51);
+    assert.equal(engine.getState().feverCharge,0);
+  } finally {
+    engine.destroy();
+    delete globalThis.document;
+    delete globalThis.window;
+  }
+});
+
 test('a late audio output joins the current beat of the recording once, then stays available to the main game', async t => {
   t.mock.method(performance,'now',()=>10_000);
   globalThis.document=new EventTarget();

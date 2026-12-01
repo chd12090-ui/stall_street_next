@@ -124,6 +124,7 @@ function WorkshopField({ options, scope, negotiationDue }) {
         <slot name="pet-hands" />
         <PetTarget id="pet-beam" className="workshop-pet-target" label="프레스 위 고양이 쓰다듬기" onPet={()=>controller.current?.pet('beam')}/>
         <PetTarget id="pet-worker" className="workshop-pet-target" label="작업대 고양이 쓰다듬기" onPet={()=>controller.current?.pet('worker')}/>
+        <div id="fever-battery" className="sr" role="meter" aria-label="피버 배터리" aria-valuemin={0} />
         <p id="combo" className="combo-count" hidden />
         <footer className="control-deck">
           <div className="control-caption">

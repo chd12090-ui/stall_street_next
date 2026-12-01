@@ -2,6 +2,7 @@ import { RhythmEngine } from './engine.js';
 import { BEAT_CHARTS, SEAT_CHART, nextChart, waitingFrame } from './score.js';
 import { drawStage, loadStageArt, projectSceneArea, workshopCamera, workshopCatAreas } from './stage.js';
 import { pendingShifts } from './pending-shifts.js';
+import { feverCombo, feverRechargeHits, feverSeconds, savedFeverCharge } from './fever.js';
 import { playGameSound, prepareGameAudio } from '../game-audio.mjs';
 import { petCharacter, petDuration } from '../player-character.mjs';
 
@@ -46,6 +47,8 @@ export function mountRhythmGame(root, {
   const primary = $('primary');
   const clock = $('round-clock');
   const combo = $('combo');
+  const judgement = $('judgement');
+  const battery = $('fever-battery');
   const liveStats = $('live-stats');
   const quitNext = $('quit-next');
   const nextTrack = $('next-track');
@@ -114,7 +117,7 @@ export function mountRhythmGame(root, {
     firstWorkDay ??= lastWorkDay;
     outbox.add({id:roundKey,time,chartId:state.chart.id,pay:state.pay,
       accuracy:state.accuracy,perfect:state.perfect,good:state.good,
-      miss:state.miss,stray:state.stray,maxCombo:state.maxCombo,endedEarly:state.endedEarly});
+      miss:state.miss,stray:state.stray,maxCombo:state.maxCombo,endedEarly:state.endedEarly,fever:state.fever});
     roundKey='';
   }
   function newRoundKey() {
@@ -154,6 +157,17 @@ export function mountRhythmGame(root, {
     for (const hand of Object.values(petHands)) hand.hidden=locked;
     if (locked) setPicker(false);
     onPlayingChange(locked);
+  }
+  function syncFever(state) {
+    const seconds = Math.min(feverSeconds,Math.ceil(state.feverTime));
+    const charge = state.feverCharge;
+    const active = Boolean(seconds);
+    if (!active && gameScreen.hasAttribute('data-fever') && judgement.classList.contains('fever')) judgement.style.opacity='0';
+    gameScreen.toggleAttribute('data-fever',active);
+    battery.setAttribute('aria-valuemax',String(active ? feverSeconds : feverRechargeHits));
+    battery.setAttribute('aria-valuenow',String(active ? seconds : charge));
+    battery.setAttribute('aria-valuetext',active ? `피버 ${seconds}초 남음` : charge===feverRechargeHits
+      ? `충전 완료. ${feverCombo} 콤보에 피버 발동` : `${charge} / ${feverRechargeHits}회 충전`);
   }
   function syncInterface(state) {
     if (leaving) return;
@@ -196,6 +210,7 @@ export function mountRhythmGame(root, {
       write('session-pay','+'+money(live ? state.pay : 0));
       write('assembled',String(live ? state.perfect+state.good : 0));
     }
+    syncFever(state);
     const comboText = status==='playing' && state.combo>=2 ? state.combo+' Combo!' : '';
     combo.hidden = !comboText;
     if (combo.textContent !== comboText) {
@@ -221,9 +236,9 @@ export function mountRhythmGame(root, {
     }
   }
   function onJudge(judge) {
-    const notice=$('judgement');
-    notice.className='judgement '+judge.kind+(judge.accent?' accent':'');
-    notice.textContent=judge.kind==='perfect'?'PERFECT!':judge.kind==='good'?'GOOD!':'MISS';
+    const notice=judgement;
+    notice.className='judgement '+(judge.fever?'fever':judge.kind)+(judge.accent?' accent':'');
+    notice.textContent=judge.fever?'Fever!':judge.kind==='perfect'?'PERFECT!':judge.kind==='good'?'GOOD!':'MISS';
     if (judge.earned || judge.reason==='defective') {
       const detail=document.createElement('small');
       detail.textContent=judge.reason==='defective' ? '금 간 변기는 흘려보내세요'
@@ -254,7 +269,9 @@ export function mountRhythmGame(root, {
   }
 
   readPreferences();
-  const engine = new RhythmEngine({loop:true,excludedCharts,getAssemblyPay,onChange:syncInterface,onJudge,onRoundEnd:recordResult});
+  const engine = new RhythmEngine({loop:true,excludedCharts,getAssemblyPay,
+    getFeverCharge:()=>savedFeverCharge(getShifts() ?? [],outbox.receipts),
+    onChange:syncInterface,onJudge,onRoundEnd:recordResult});
   if (selectedChart) engine.prepare(selectedChart);
   function updateSound(state=engine.getState()) {
     const playbackFailed = engine.running && !state.audioAvailable;
@@ -523,7 +540,8 @@ export function mountRhythmGame(root, {
       }
       // World y=0 is around the cat's ears. Leave room for its jump.
       const comboBottom = Math.round((camera.y-8)*height/camera.height);
-      combo.style.top = Math.max(32,comboBottom)+'px';
+      combo.style.setProperty('--combo-top',Math.max(32,comboBottom)+'px');
+      combo.style.setProperty('--fever-combo-lift',Math.round(20*height/camera.height)+'px');
       previousFrame = -Infinity;
     }
   }
@@ -551,7 +569,7 @@ export function mountRhythmGame(root, {
     const state=engine.getState();
     const waiting=status==='idle'||status==='result';
     const beat=still ? .12 : (now-waitingSince)*SEAT_CHART.bpm/60000;
-    const frame=waiting ? waitingFrame(beat) : state;
+    const frame=waiting ? {...waitingFrame(beat),feverCharge:state.feverCharge} : state;
     if (waiting && registering) frame.notes=[];
     drawStage(scene,frame,still,camera,pets,getAvatar());
     if (!painted) {
@@ -559,7 +577,7 @@ export function mountRhythmGame(root, {
       onReady();
       if (!hostScreen?.inert) primary.focus({preventScroll:true});
     }
-    if (now-judgementShownAt>290 || (!running && !transition)) $('judgement').style.opacity='0';
+    if (now-judgementShownAt>290 || (!running && !transition)) judgement.style.opacity='0';
     primary.classList.toggle('pressed',running && state.pressAge<.088);
     if (transition) {
       nextTrack.style.opacity=still ? '1' : String(Math.min(1,state.transitionElapsed/.16,state.nextRemaining/.11));

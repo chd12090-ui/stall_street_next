@@ -1,5 +1,6 @@
 import {assemblyHeight, assemblyPose, FIELD_WIDTH as WIDTH, PRESS, pressCatPose, pressGrade, pressPadY, pressStroke, railProgress, REAR_PREVIEW_SECONDS, releaseBeat, SEAT_FIT, STATION, THROW_LEAD_BEATS} from './motion.js';
 import {ceramic, loadCeramics} from './ceramics.js';
+import {feverRechargeHits, feverSeconds} from './fever.js';
 
 const HEIGHT = 116;
 const FOOT = 19;
@@ -22,6 +23,18 @@ export const workshopCatAreas = {
 };
 const frontBelt = {edge:'#ACBDA0',rail:'#7B9783',face:'#648370',clip:'#9CAE96',slot:'#506E5F',lip:'#879C86'};
 const rearBelt = {edge:'#849886',rail:'#708679',face:'#617769',clip:'#7B8F80',slot:'#586F62',lip:'#748A78'};
+const timerDigits = [
+  ['111','101','101','101','111'],
+  ['010','110','010','010','111'],
+  ['111','001','111','100','111'],
+  ['111','001','111','001','111'],
+  ['101','101','111','001','001'],
+  ['111','100','111','001','111'],
+  ['111','100','111','101','111'],
+  ['111','001','010','010','010'],
+  ['111','101','111','101','111'],
+  ['111','101','111','001','111'],
+];
 const defaultCamera = {width:WIDTH,height:HEIGHT,x:0,y:0};
 const pictures = {};
 let backdrop,artReady;
@@ -29,11 +42,11 @@ const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi,n));
 const phase = (n,length) => ((n % length) + length) % length;
 export function loadStageArt() {
   if (artReady) return artReady;
-  const picturesReady = ['workshop',...workerCoats.map(coat=>coat.face)].map(name => new Promise(resolve => {
+  const picturesReady = ['workshop',...workerCoats.map(coat=>coat.face),'beam-fever'].map(name => new Promise(resolve => {
     const image = new Image();
     pictures[name] = image;
     image.onload = image.onerror = resolve;
-    image.src = '/rhythm/'+name+'.webp';
+    image.src = '/rhythm/'+name+(name==='beam-fever' ? '.svg' : '.webp');
   }));
   artReady = Promise.all([...picturesReady, loadCeramics()]);
   return artReady;
@@ -282,10 +295,11 @@ function drawBase(ctx,pose,scale,left,right,defective=false) {
   if (pose.joined) drawPart(ctx,pose.part);
   if (scale !== 1) ctx.restore();
 }
-function drawJoin(ctx,note,pose,age,scale,still) {
+function drawJoin(ctx,note,pose,age,scale,still,activeFever) {
   const perfect = note.status === 'perfect';
-  const hot = perfect ? '#73CFFC' : '#FFD89F';
-  const white = perfect ? '#EDFAFF' : '#FFFFEF';
+  const fever = activeFever && note.fever;
+  const hot = fever ? '#F26451' : perfect ? '#73CFFC' : '#FFD89F';
+  const white = fever ? '#FFE3CC' : perfect ? '#EDFAFF' : '#FFFFEF';
   const lamps = perfect ? 9 : 4;
   const touchLeft = Math.max(STATION.x-PRESS.padHalf,pose.hitX-PRESS.seatHalf);
   const touchRight = Math.min(STATION.x+PRESS.padHalf,pose.hitX+PRESS.seatHalf);
@@ -310,7 +324,7 @@ function drawJoin(ctx,note,pose,age,scale,still) {
       const x = center + side*radius;
       const yWave = y-3-age*22;
       rect(ctx,x-2,yWave,5,2,hot);
-      rect(ctx,x-1,yWave-2,3,1,'#B9EFFF');
+      rect(ctx,x-1,yWave-2,3,1,fever ? '#FFA78A' : '#B9EFFF');
       rect(ctx,x+side*3,yWave-3,2,1,white);
     }
   }
@@ -330,14 +344,14 @@ function drawJoin(ctx,note,pose,age,scale,still) {
   }
 }
 
-function drawFixture(ctx,grade) {
+function drawFixture(ctx,grade,fever) {
   const x = STATION.x;
   rect(ctx,x-11,FIXTURE_TOP,22,FIXTURE_BOTTOM-FIXTURE_TOP,'#496455');
   rect(ctx,x-9,FIXTURE_TOP,18,3,'#78917A');
   rect(ctx,x-13,89,26,4,'#3E584B');
   rect(ctx,x-13,88,7,3,'#9CAD96');
   rect(ctx,x+6,88,7,3,'#9CAD96');
-  const lamp = grade==='perfect' ? '#83D6FF' : grade==='good' ? '#E0AD75' : '#9F9270';
+  const lamp = fever ? '#EA765E' : grade==='perfect' ? '#83D6FF' : grade==='good' ? '#E0AD75' : '#9F9270';
   rect(ctx,x-5,97,10,3,lamp);
   rect(ctx,x-3,101,6,1,'#607964');
 }
@@ -360,7 +374,40 @@ function drawPressFrame(ctx) {
   rect(ctx,right-4,27,7,4,'#6B8573');
 }
 
-function drawPressCat(ctx,combo,impactAge,still,pressure,offsetX) {
+function drawFeverBattery(ctx,time=0,charge=feverRechargeHits) {
+  const x = STATION.x-44, y = PRESS_BEAM_Y+2;
+  const active = time > 0;
+  rect(ctx,x,y,25,6,active ? '#71352F' : '#486455');
+  rect(ctx,x+25,y+2,2,2,active ? '#BF6754' : '#78917E');
+  if (active) {
+    const barWidth = 12;
+    const filled = Math.min(barWidth,Math.ceil(time/feverSeconds*barWidth));
+    rect(ctx,x+2,y+1,barWidth,4,'#4A2D28');
+    rect(ctx,x+2,y+1,filled,4,'#E86954');
+    rect(ctx,x+2,y+1,filled,1,'#FF9E7F');
+    const seconds = String(Math.min(feverSeconds,Math.ceil(time)));
+    let left = x+(seconds.length===2 ? 16 : 18);
+    for (const digit of seconds) {
+      for (const [row,pixels] of timerDigits[Number(digit)].entries()) {
+        for (let column=0;column<3;column++) {
+          if (pixels[column]==='1') rect(ctx,left+column,y+row+1,1,1,'#FFE2C7');
+        }
+      }
+      left += 4;
+    }
+    return;
+  }
+  const segments = 5;
+  const capacity = Math.floor(charge/feverRechargeHits*segments*3);
+  for (let i=0;i<segments;i++) {
+    const left = x+3+i*4;
+    rect(ctx,left,y+2,3,2,'#3E594B');
+    const filled = clamp(capacity-i*3,0,3);
+    if (filled) rect(ctx,left,y+2,filled,2,'#829A83');
+  }
+}
+
+function drawPressCat(ctx,combo,impactAge,still,pressure,offsetX,fever) {
   const {awake,startled,lift} = pressCatPose(combo,impactAge,still);
   const fur = '#AEB3BC';
   const shade = '#848C96';
@@ -370,6 +417,11 @@ function drawPressCat(ctx,combo,impactAge,still,pressure,offsetX) {
   ctx.save();
   ctx.translate(beamCat.x+offsetX,beamCat.y-lift);
   stretchCat(ctx,22,0,pressure);
+  if (fever) {
+    blit(ctx,'beam-fever',0,-32);
+    ctx.restore();
+    return;
+  }
 
   // When alert, the cat pulls its paw up and braces against the beam.
   const tailY = startled ? -8 : awake ? -6 : -2;
@@ -420,7 +472,7 @@ function drawPressCat(ctx,combo,impactAge,still,pressure,offsetX) {
   ctx.restore();
 }
 
-function drawPress(ctx,visible,chart,press,still) {
+function drawPress(ctx,visible,chart,press,still,fever) {
   const {reach,age,contact}=press;
   let nearest = Infinity;
   for (const {note,pose} of visible) {
@@ -429,7 +481,7 @@ function drawPress(ctx,visible,chart,press,still) {
     }
   }
   const grade = reach>0 ? contact?.note.status ?? 'miss' : pressGrade(nearest,chart);
-  drawFixture(ctx,grade);
+  drawFixture(ctx,grade,fever);
   const x = STATION.x;
   const half = PRESS.padHalf;
   const rimTop = STATION.lowerTop+SEAT_FIT.mountY-SEAT_FIT.padInset;
@@ -437,7 +489,7 @@ function drawPress(ctx,visible,chart,press,still) {
   const bottom = Math.round(pressPadY(reach,surface));
 
   const lit = contact && reach>.75;
-  const lightColor = grade==='perfect' ? '#AAE8FF' : '#FFE4A4';
+  const lightColor = fever ? '#FF9A7D' : grade==='perfect' ? '#AAE8FF' : '#FFE4A4';
   rect(ctx,x-4,28,8,bottom-34,'#496758');
   rect(ctx,x-2,29,4,bottom-35,'#92A68E');
   rect(ctx,x-12,16,24,4,'#8A9F89');
@@ -453,7 +505,7 @@ function drawPress(ctx,visible,chart,press,still) {
   if (!still && lit && age>=PRESS.drop && age<PRESS.drop+.038) {
     rect(ctx,x-half-2,bottom-20,2,9,lightColor);
     rect(ctx,x+half+2,bottom-24,1,11,lightColor);
-    if (grade==='perfect') rect(ctx,x-half-5,bottom-16,1,6,'#73CFFC');
+    if (grade==='perfect') rect(ctx,x-half-5,bottom-16,1,6,fever ? '#F26451' : '#73CFFC');
   }
 }
 
@@ -494,6 +546,7 @@ export function drawStage(canvas,frame,still=false,view=defaultCamera,pets={},av
   ctx.setTransform(1,0,0,1,view.x,view.y);
   const left = -view.x, right = left+view.width;
   const {beat,chart,lineBeat=beat,beltTravel=beat*chart.belt,outgoing}=frame;
+  const fever = frame.feverTime > 0;
   const waiting = frame.mode==='idle';
   const notes = frame.mode==='countdown' ? frame.notes.filter(n=>n.status==='pending') : frame.notes;
   const visibleNotes = frame.mode==='starting' || frame.mode==='transition' ? [] : notes;
@@ -510,7 +563,8 @@ export function drawStage(canvas,frame,still=false,view=defaultCamera,pets={},av
   }
   drawRearBelt(ctx,visibleNotes,beat,lineBeat,chart.bpm,left,right,frame.rearPreviewFrom);
   drawPressFrame(ctx);
-  drawPressCat(ctx,frame.combo ?? 0,frame.catImpactAge ?? Infinity,still,pets.beam,view.beamOffset ?? 0);
+  drawFeverBattery(ctx,frame.feverTime,frame.feverCharge);
+  drawPressCat(ctx,frame.combo ?? 0,frame.catImpactAge ?? Infinity,still,pets.beam,view.beamOffset ?? 0,fever);
   drawWorker(ctx,beat,lineBeat,waiting ? [] : notes,press.reach,pets.worker,view.workerOffset ?? 0,workerCoats[avatar]??workerCoats[0]);
   drawBelt(ctx,left,right,FRONT_BELT_Y,beltTravel,1,frontBelt);
   if (frame.mode==='playing' && lineBeat<.6) {
@@ -533,8 +587,8 @@ export function drawStage(canvas,frame,still=false,view=defaultCamera,pets={},av
     drawPart(ctx,pose.part);
   }
 
-  drawPress(ctx,waiting ? [] : visible,chart,press,still);
+  drawPress(ctx,waiting ? [] : visible,chart,press,still,fever);
   for (const {note,pose,scale,impactAge} of assemblies) {
-    if (pose.joined && impactAge>=0 && impactAge<(note.status==='perfect' ? .25 : .18)) drawJoin(ctx,note,pose,impactAge,scale,still);
+    if (pose.joined && impactAge>=0 && impactAge<(note.status==='perfect' ? .25 : .18)) drawJoin(ctx,note,pose,impactAge,scale,still,fever);
   }
 }
