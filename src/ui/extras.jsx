@@ -1,8 +1,6 @@
-import {gameClockRate} from '../game/clock-calendar.mjs';
 import {fortuneSymbols,idleGrid,bingoOdds,bingoReductions,canDrawFortune,canUnlockFortuneReroll,fortuneGridFor,fortuneRerollAdSeconds,lineWins} from '../game/fortune-rules.mjs';
 import {characterPose,characterPoses,playerPoseSrc} from '../game/player-character.mjs';
 import {recoveryDuration,recoverySpot} from '../game/recovery-ad.mjs';
-import {getRoomSession} from '../game/room-session.mjs';
 import {DataRow,Icon,LabDialog} from './controls.jsx';
 import {PixelArt} from './home-art.jsx';
 
@@ -148,45 +146,6 @@ export function CharacterPreviewDialog({state,characterPreview,avatar=0}) {
         aria-pressed={characterPreview===id}><span>{index+1}번</span><b>{label}</b></button>)}
     </div>
   </LabDialog>;
-}
-
-export function SettingsBody({state}) {
-  const room = getRoomSession();
-  const solo = room.mode==='guest';
-  return <div className="settings-content">
-    <dl className="settings-profile" aria-label="플레이 정보">
-      <div><dt>게스트 이름</dt><dd>{room.nickname}</dd></div>
-      <div>{solo?<><dt>플레이 방식</dt><dd>게스트 모드</dd></>:<><dt>방 코드</dt><dd>{room.code}</dd></>}</div>
-    </dl>
-    <section className="settings-group" aria-label="게임 옵션">
-      <button type="button" className="settings-command ui-control" data-act="sound" aria-label="효과음" aria-pressed={Boolean(state.sound)}>
-        <Icon name={state.sound?'speaker':'mute'}/>효과음
-        <span className="settings-audio-value">{state.sound?'켜짐':'꺼짐'}<i aria-hidden="true"/></span>
-      </button>
-      <details className="settings-help">
-        <summary className="settings-command ui-disclosure"><Icon name="info"/>플레이 방법</summary>
-        <ol>
-          <li>오늘 운세를 뽑고 새 기사를 읽어.</li><li>장이 열리면 주문의 체결가를 확인할 수 있어.</li>
-          <li>게임 시계는 {gameClockRate}배속이야. 하루 정산은 매일 자정에 진행돼. 손익 순위는 게임 시작 후 7일마다 그 주의 투자 손익으로 정해져.</li>
-        </ol>
-      </details>
-      <button type="button" className="settings-command ui-control" data-act="tutorial-replay">
-        <Icon name="bookmark"/>튜토리얼 다시 보기<i className="settings-forward" aria-hidden="true"/>
-      </button>
-    </section>
-    <section className="settings-group" aria-label="방과 기록">
-      {!solo && <button type="button" className="settings-command ui-control" data-act="chat-invite">
-        <Icon name="users"/>친구 초대<i className="settings-forward" aria-hidden="true"/>
-      </button>}
-      <button type="button" className="settings-command ui-control" data-act="change-room">
-        <Icon name="home"/>시작 화면으로<i className="settings-forward" aria-hidden="true"/>
-      </button>
-      <button type="button" className="settings-command settings-reset ui-control" data-act="reset-save" aria-haspopup="dialog">
-        <Icon name="reload"/>게임 기록 초기화<i className="settings-forward" aria-hidden="true"/>
-      </button>
-    </section>
-    <p className="settings-storage">내 플레이 기록은 따로 저장돼.</p>
-  </div>;
 }
 
 export function ResetBody({modal}) {

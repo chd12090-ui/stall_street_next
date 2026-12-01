@@ -14,6 +14,7 @@ const workerCoats = [
   {face:'worker-face',left:-9,body:'#DBB27E',throwArm:'#DBB27E',pressArm:'#CFA477',paw:'#F1D4A2'},
   {face:'worker-face-1',left:-10,body:'#8A98A0',throwArm:'#8A98A0',pressArm:'#5B6D7D',paw:'#BABCAD'},
   {face:'worker-face-2',left:-10,body:'#EBDAC2',throwArm:'#AD7855',pressArm:'#57515D',paw:'#EBDAC2'},
+  {face:'worker-face-3',left:-10,body:'#424A50',chest:'#EEE5D0',throwArm:'#424A50',pressArm:'#30383E',paw:'#EEE5D0'},
 ];
 export const workshopCatAreas = {
   beam:{x:beamCat.x-1,y:beamCat.y-15,width:45,height:20,crown:[beamCat.x+8,beamCat.y-10]},
@@ -205,6 +206,7 @@ function drawWorker(ctx,beat,lineBeat,notes,pressReach,pressure,offsetX,coat) {
   // Work shirt and bib share the three large value planes of the original cat sprites.
   rect(ctx,cx-6,cy,15,16,coat.body);
   rect(ctx,cx-8,cy+5,19,11,coat.body);
+  if(coat.chest)rect(ctx,cx-1,cy,6,6,coat.chest);
   rect(ctx,cx-6,cy+2,3,9,'#688472');
   rect(ctx,cx+5,cy+2,3,9,'#688472');
   rect(ctx,cx-7,cy+7,16,12,'#65816F');

@@ -18,7 +18,7 @@ const app = {
 };
 const tabs=[['chart','차트'],['history','시세'],['flow','동향'],['info','종목정보']];
 export const productFilters=[
-  ['all','전체','market-grid'],['domestic','국내주식','market'],['overseas','해외주식','market-globe'],
+  ['all','전체','market-grid'],['domestic','국내주식','market-domestic'],['overseas','해외주식','market-globe'],
   ['fund','ETF','market-fund'],['coin','코인','coin'],
 ];
 export const etfFilters=[['index','지수'],['leverage','레버리지'],['inverse','인버스']];

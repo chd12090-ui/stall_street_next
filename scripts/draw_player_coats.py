@@ -1,4 +1,4 @@
-"""Dress each registered player pose with the two coats from the profile portraits.
+"""Dress each registered player pose with the coats from the profile portraits.
 
 Markings are drawn in whole pixels in the local coordinates of each moving part.
 Only fur is repainted, so tears, glasses, tissue, phone and porcelain keep their layers.
@@ -20,6 +20,17 @@ FACE_ORIGIN = {4: (4, 6), 6: (20, 11)}
 SMOKE_FACE = ((0,-2,3,3), (13,-2,20,3), (16,4,20,6), (17,8,21,13), (15,12,17,14))
 CALICO_LEFT = ((-2,-2,5,6), (-2,7,4,8), (-2,9,2,11), (0,12,3,13))
 CALICO_RIGHT = ((12,-2,22,4), (15,5,22,9), (16,10,22,12), (15,12,19,13))
+TUXEDO_BLAZE = ((8,6,9,8), (8,9,10,10), (5,11,13,13), (6,14,12,15))
+TUXEDO_FACE_ORIGIN = {4: (3,5), 6: (23,12)}
+TUXEDO_BODY = {
+    1: ((2,18,6,21), (7,19,10,21)),
+    2: ((4,5,9,9), (4,10,7,11), (2,18,6,21), (7,19,10,21)),
+    3: ((1,15,10,17), (19,16,22,17)),
+    4: ((1,34,9,37), (11,34,19,37)),
+    5: ((0,14,4,17), (28,15,35,17)),
+    6: ((11,33,16,37), (25,33,31,37), (25,23,29,26)),
+}
+TUXEDO_PAWS = {'gripping-paw': ((25,16,31,21),), 'wiping-paw': ((4,17,10,21),)}
 # Place the shoulder patch and the dark rump/tail patch on each body's own grid.
 CALICO_BODY = {
     1: (((13,5,18,9), (14,10,20,11), (16,12,20,12)), ((19,15,23,18), (21,5,27,8))),
@@ -76,12 +87,13 @@ def patches(shape, rectangles, offset, color):
 
 def draw_pose(number, coat):
     root = ET.parse(ART/f'pose-{number}.svg')
-    calico = coat.pattern == 'calico'
+    calico, tuxedo = coat.pattern == 'calico', coat.pattern == 'tuxedo'
     for part in root.iter(SVG+'g'):
         name = part.get('data-part')
         if name not in ('head', 'body', 'gripping-paw', 'wiping-paw'):
             continue
         muzzle = next((path for path in part if path.get('fill') == '#F1D4A2'),None)
+        eyes = next((path for path in part if path.get('fill') == '#423633'),None)
         for path in list(part):
             fill = path.get('fill')
             if fill == '#AC8059':
@@ -93,12 +105,22 @@ def draw_pose(number, coat):
                 tooth = name == 'head' and path is not muzzle
                 path.set('fill', '#f4e7d3' if calico or tooth else coat.muzzle)
             elif fill == '#C3986B':
-                path.set('fill', '#c4ae96' if calico else '#70828d')
+                path.set('fill', '#c4ae96' if calico else coat.shade if tuxedo else '#70828d')
+            elif tuxedo and name == 'head' and number in (2,4) and path is eyes:
+                path.set('fill', coat.eyes)
+            elif tuxedo and fill == '#484C46':
+                path.set('fill', '#252b2c')
             elif fill == '#DBB27E':
                 path.set('fill', coat.coat)
                 marks = []
                 origin = (0,0)
-                if name == 'head':
+                if tuxedo:
+                    if name == 'head':
+                        origin = TUXEDO_FACE_ORIGIN.get(number, (0,0))
+                        marks = [(TUXEDO_BLAZE,coat.muzzle)]
+                    else:
+                        marks = [(TUXEDO_BODY[number] if name == 'body' else TUXEDO_PAWS[name],coat.muzzle)]
+                elif name == 'head':
                     origin = FACE_ORIGIN.get(number, (0,0))
                     marks = [(CALICO_LEFT,coat.shade),(CALICO_RIGHT,coat.muzzle)] if calico else [(SMOKE_FACE,coat.shade)]
                 elif name == 'body' and calico:
@@ -118,7 +140,7 @@ def draw_pose(number, coat):
 
 
 if __name__ == '__main__':
-    for ident in ('avatar-1','avatar-2'):
+    for ident in ('avatar-1','avatar-2','avatar-3'):
         coat = GUIDE_CATS[ident]
         out = ART/coat.pattern
         out.mkdir(exist_ok=True)

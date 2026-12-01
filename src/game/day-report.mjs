@@ -74,11 +74,18 @@ export function reviewValues(state){
   const estimate=dailySpendingEstimate(state);
   const salary=dailySalary(state),workshopPay=workshopWages(state);
   const rehabilitation=rehabilitationIncomeOnDay(state,day);
-  const extras=ritualSpend(state,day)+glassesSpend(state,day)+sumOnDay(state.avatarPurchases,day,'cost')+
-    sumOnDay(state.intimidationCharges,day,'cost')+sumOnDay(state.spyCharges,day,'cost')+
-    sumOnDay(state.fxLog,day,'cost')+sumOnDay(state.credit?.ledger,day,'interest')+
-    sumOnDay(state.loanDesk?.ledger,day,'interest')+sumOnDay(state.loanDesk?.ledger,day,'upfrontInterest');
-  return {extras,rehabilitation,values:{
+  const otherExpenses=[
+    ['살굿 제물',ritualSpend(state,day)],
+    ['AI 안경',glassesSpend(state,day)],
+    ['아바타 해금',sumOnDay(state.avatarPurchases,day,'cost')],
+    ['협박 비용',sumOnDay(state.intimidationCharges,day,'cost')],
+    ['염탐 보고서',sumOnDay(state.spyCharges,day,'cost')],
+    ['환전 비용',sumOnDay(state.fxLog,day,'cost')],
+    ['낸 대출 이자',sumOnDay(state.credit?.ledger,day,'interest')+
+      sumOnDay(state.loanDesk?.ledger,day,'interest')+sumOnDay(state.loanDesk?.ledger,day,'upfrontInterest')],
+  ].filter(([,amount])=>amount>0);
+  const extras=otherExpenses.reduce((sum,[,amount])=>sum+amount,0);
+  return {extras,otherExpenses,rehabilitation,values:{
     mental:String(mental),
     profit:flow(profit),
     extra:flow(-extras),

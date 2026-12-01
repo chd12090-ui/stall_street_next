@@ -82,11 +82,11 @@
 }
 #frame[data-section="international"] #screen{background:var(--atlas-sea)}
 #frame[data-section="international"] .feed-switch{padding-bottom:0;background:var(--atlas-sea);color:var(--atlas-foam)}
-#frame[data-section="international"] .feed-switch nav{background:var(--atlas-panel);border-color:var(--atlas-edge)}
-#frame[data-section="international"] .feed-switch button+button{border-color:var(--atlas-edge)}
-#frame[data-section="international"] .feed-switch [aria-current=page]{
-  background:var(--atlas-selected);color:var(--atlas-sea);--feed-selected-rule:var(--atlas-edge)
+#frame[data-section="international"] .feed-switch nav{
+  --section-selected-bg:var(--atlas-selected);--section-selected-text:var(--atlas-sea);--section-selected-shadow:var(--atlas-edge);
+  background:var(--atlas-panel);border-color:var(--atlas-edge)
 }
+#frame[data-section="international"] .feed-switch button+button{border-color:var(--atlas-edge)}
 #frame[data-section="international"] .feed-switch button:focus-visible{outline:2px solid var(--atlas-focus);outline-offset:1px}
 #frame[data-section="international"] #tabbar{
   --scene-pine:var(--atlas-sea);--scene-rule:var(--atlas-edge);--scene-muted:var(--atlas-foam);

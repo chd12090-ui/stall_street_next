@@ -61,6 +61,7 @@ GUIDE_CATS = {
     'avatar-0': Cat('', 'box', 'tabby', '#dbb27e', '#a27753', '#f1d4a2', '#a1b29a'),
     'avatar-1': Cat('', 'round', 'smoke', '#8a98a0', '#5b6d7d', '#babcad', '#b5afc2'),
     'avatar-2': Cat('', 'lean', 'calico', '#ebdac2', '#ad7855', '#57515d', '#b2a48c'),
+    'avatar-3': Cat('', 'box', 'tuxedo', '#424a50', '#30383e', '#eee5d0', '#a7b7af', '#d7bb82'),
 }
 
 # The face and ear silhouettes sit on the same fixed pixel grid.
@@ -165,6 +166,8 @@ def portrait(cat, index, pose, attire=None):
         draw.rectangle((0,23,25,25), fill=FIELDS[index % len(FIELDS)])
         draw.rectangle((8,19,18,23), fill=cat.shade)
         draw.rectangle((5,21,20,23), fill=cat.coat)
+        if cat.pattern == 'tuxedo':
+            blocks(draw, ((9,19,17,21), (11,22,16,22), (12,23,15,23)), cat.muzzle)
     face, silhouette = face_pixels(cat, pose)
     image.paste(face, (0,-2 if attire else 0), silhouette)
     return image

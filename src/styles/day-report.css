@@ -64,6 +64,9 @@
 }
 .day-cash-flow dd{text-align:end}
 .day-cash-flow dt{word-break:keep-all;overflow-wrap:anywhere}
+.day-extra-items{display:grid;gap:3px;margin-block-start:5px}
+.day-extra-items>span{display:flex;align-items:baseline;justify-content:space-between;gap:4px 8px;flex-wrap:wrap}
+.day-extra-items b{font-variant-numeric:tabular-nums}
 .day-midnight{padding-top:4px}
 .day-cash-flow>div+div{border-top:1px dashed var(--day-row-rule)}
 .day-midnight .day-net,.day-slip :is(.settlement-report,.live-spending) .spent-total{

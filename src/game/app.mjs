@@ -28,7 +28,7 @@ import {intimidateTestFriend,testFriend,testFriends} from './test-friends.mjs';
 import {sendBotChat,threadForStorage} from './friend-threads.mjs';
 import {bindFortuneLever} from './fortune.mjs';
 import {canDrawFortune,canUnlockFortuneReroll,fortuneRerollAdSeconds,lineWins,unlockFortuneReroll} from './fortune-rules.mjs';
-import {muteGame,bindSelectionAudio,playGameSound,prepareGameAudio,preparePaperAudio,stopPaperAudio,stopFortuneAudio,prepareRitualAudio,playRitualAudio,stopRitualAudio} from './game-audio.mjs';
+import {answerSound,muteGame,bindSelectionAudio,playGameSound,prepareGameAudio,preparePaperAudio,stopPaperAudio,stopFortuneAudio,prepareRitualAudio,playRitualAudio,stopRitualAudio} from './game-audio.mjs';
 import {mentalRecoveryDue,startLive,syncLiveClock} from './live-clock.mjs';
 import {dayLabel,gameClockRate,gameTime,gameTimestamp,usesKst} from './clock-calendar.mjs';
 import {amountFromText,applyAmountGrouping,groupAmount} from './number-entry.mjs';
@@ -151,7 +151,8 @@ function setWorkshopPlaying(playing){
   if(finished)queueMicrotask(presentGameAlerts);
 }
 function renderNavigation() {
-  const navSection=['credit','loan-desk'].includes(tab)?'assets':['international','ritual'].includes(tab)?'news':tab==='election'?'home':tab;
+  const navSection=['credit','loan-desk'].includes(tab)?'assets':['international','ritual'].includes(tab)?'news':
+    tab==='election'?'home':tab==='settings'?'league':tab;
   const avatar=String(equippedAvatar(state));
   if(frame.dataset.playerAvatar!==avatar)frame.dataset.playerAvatar=avatar;
   if(frame.dataset.section!==tab)frame.dataset.section=tab;
@@ -188,7 +189,8 @@ function renderScreen(rebuildHeadlines=false){
       return dayLabel(state,day).replace(/^Day /,'Day');
     },
   }:null;
-  paintScreen(screen,{tab,state,options,workshop,assetsView,articleId,articleView:articleViews.get(articleId),assetId,marketCalendar,leagueView,chatInvite});
+  paintScreen(screen,{tab,state,options,workshop,assetsView,articleId,articleView:articleViews.get(articleId),
+    assetId,marketCalendar,leagueView,chatInvite,saveFriendSettings});
 }
 function render(){
   chartRenderPending=false;
@@ -220,32 +222,36 @@ async function chatPulse(){
   }
 }
 
-async function saveFriendSettings(profile){
-  const active=modal,run=state.resetId;
+async function saveFriendSettings(changes){
+  const run=state.resetId;
   const result=await withSaveLock(async()=>{
-    if(!stillCurrentGame(run)||modal!==active)return null;
-    if(!avatarUnlocked(state,profile.avatar))throw new Error('암시장에서 먼저 해금해 줘.');
-    await saveRoomProfile(profile);
-    if(equippedAvatar(state)===profile.avatar)return {rolled:false};
+    if(!stillCurrentGame(run)||tab!=='settings')return null;
+    const {avatar}=changes;
+    if(avatar!==undefined){
+      restoreLatestState();
+      if(!avatarUnlocked(state,avatar))throw new Error('암시장에서 먼저 해금해 줘.');
+    }
+    const room=await saveRoomProfile(changes);
+    if(avatar===undefined||equippedAvatar(state)===avatar)return {room,rolled:false};
     const now=Date.now(),tick=syncAndSave(false,now);
     const next={...state};
-    equipAvatar(next,profile.avatar,gameTimestamp(now));
+    equipAvatar(next,avatar,gameTimestamp(now));
     if(!save(next,{syncPortfolio:false})){
-      await saveRoomProfile({...profile,avatar:equippedAvatar(state)}).catch(()=>{});
+      await saveRoomProfile({avatar:equippedAvatar(state)}).catch(()=>{});
       throw new Error('아바타를 저장하지 못했어. 다시 시도해 줘.');
     }
     state=next;
-    return tick;
+    return {room,rolled:tick.rolled};
   });
   if(!result)return;
-  if(modal===active){
+  if(tab==='settings'&&changes.nickname!==undefined){
     beep('menu');
-    dismiss();
-    feedback('설정을 저장했어.');
+    feedback('프로필을 저장했어.');
   }
   if(result.rolled)renderDayChange();
   else render();
   void chatPulse();
+  return result.room;
 }
 async function chatAction(action,value){
   const update=await changeChat(action,value);
@@ -364,13 +370,14 @@ function rememberArticleView() {
   });
   if(articleViews.size>12)articleViews.delete(articleViews.keys().next().value);
 }
-const validSection=section=>['status','credit','loan-desk','international','ritual','election'].includes(section)||tabs.some(([id])=>id===section);
+const validSection=section=>['status','credit','loan-desk','international','ritual','election','settings'].includes(section)||tabs.some(([id])=>id===section);
 function route(path,write=false){
   const [first,second,third]=path.split('/');
   const isWorld=first==='international'||(first==='news'&&second==='world');
   const isRitual=first==='ritual'||(first==='news'&&second==='ritual');
   if(first==='credit'&&second==='account')return route('assets',write);
-  const section=isRitual?'ritual':isWorld?'international':first==='status'?'assets':first==='league'&&second==='election'?'election':first;
+  const section=isRitual?'ritual':isWorld?'international':first==='status'?'assets':
+    first==='league'&&['election','settings'].includes(second)?second:first;
   const item=first==='news'&&(second==='paper'||second==='world'||second==='ritual')?third:second;
   if(!validSection(section))return;
   if(tab==='news'&&(section!=='news'||(item||null)!==articleId))stopPaperAudio();
@@ -379,6 +386,8 @@ function route(path,write=false){
   if(isRitual&&state.sound&&state.mental>0&&!state.ritualPending&&!ritualUsedToday(state))prepareRitualAudio();
   if(first==='news'||isWorld||isRitual)lastFeed=isRitual?'ritual':isWorld?'world':'paper';
   const returningFromRank=modal?.type==='friend-rank'&&section==='league'&&!item;
+  const returningFromSettings=tab==='settings'&&section==='league'&&!item;
+  const openedSettings=section==='settings'&&tab==='league'&&!leagueView;
   const fromMarket=tab==='market';
   const viewingList=(fromMarket&&assetId===null&&!marketCalendar)||(tab==='news'&&articleId===null);
   if(viewingList)listPosition[tab]=screen.scrollTop;
@@ -410,9 +419,9 @@ function route(path,write=false){
   if(isWorld)openAtlasRoute(item);
   const investmentSection=section==='assets'&&['investment','holdings'].includes(item);
   const paperId=articleId||pendingArticle;
-  const canonical=isRitual?'news/ritual':bankEntry?'credit':isWorld?'news/world'+atlasRouteSuffix():section==='news'?'news/paper'+(paperId?'/'+paperId:''):section==='assets'?'assets'+(investmentSection?'/investment':item==='ledger'?'/ledger':''):section==='league'?'league'+(rankEntry?'/rank':leagueView?'/'+leagueView:'')+(chatInvite?'/'+chatInvite:''):section==='election'?'election':marketCalendar?'market/calendar':section==='market'&&assetId===null?'market':path;
+  const canonical=isRitual?'news/ritual':bankEntry?'credit':isWorld?'news/world'+atlasRouteSuffix():section==='news'?'news/paper'+(paperId?'/'+paperId:''):section==='assets'?'assets'+(investmentSection?'/investment':item==='ledger'?'/ledger':''):section==='league'?'league'+(rankEntry?'/rank':leagueView?'/'+leagueView:'')+(chatInvite?'/'+chatInvite:''):section==='election'?'election':section==='settings'?'league/settings':marketCalendar?'market/calendar':section==='market'&&assetId===null?'market':path;
   if(location.hash.slice(1)!==canonical&&(write||location.hash||section==='election')){
-    const entry=write&&rankEntry?{openedRank:true}:write&&articleId?{openedArticle:articleId}:null;
+    const entry=write&&rankEntry?{openedRank:true}:write&&openedSettings?{openedSettings:true}:write&&articleId?{openedArticle:articleId}:null;
     try{history[write?'pushState':'replaceState'](entry,'','#'+canonical);}catch{}
   }
   render();
@@ -421,6 +430,7 @@ function route(path,write=false){
   screen.focus({preventScroll:true});
   if(investmentSection)screen.querySelector('[data-status-investment]')?.scrollIntoView({block:'start'});
   if(bankEntry)openModal(bankEntry==='rehabilitation'?bankEntry:'bank-'+bankEntry);
+  if(returningFromSettings)screen.querySelector('[data-act="friend-settings"]')?.focus({preventScroll:true});
   if(rankEntry||returningFromRank)screen.querySelector('[data-act="friend-rank"]')?.focus({preventScroll:true});
   if(rankEntry){
     openModal('friend-rank');
@@ -553,7 +563,7 @@ function updateModal() {
   const key=focused?.dataset.act, val=focused?.dataset.value;
   const notices=modal.type==='settlement-report'&&modal.day===undefined?intimidationReportNotices(state):[];
   if(modal.type==='settlement-report')modal.noticeIds=notices.map(notice=>notice.id);
-  paintDialog(overlay,{state,modal,session:dialogSession,characterPreview,notices,intimidationView,saveFriendSettings,closeGuide:()=>go('home'),
+  paintDialog(overlay,{state,modal,session:dialogSession,characterPreview,notices,intimidationView,closeGuide:()=>go('home'),
     math:modal.type==='trade'?orderMath():undefined});
   const sheet=overlay.querySelector('.sheet');
   if(sheet.scrollTop!==y)sheet.scrollTop=y;
@@ -707,13 +717,13 @@ function finishSalaryAd(proposal){
     }
     if(attempted){
       state=next;
+      beep(answerSound(state.salaryNegotiation.success));
       render();
     }
     delete proposal.stage;
     delete proposal.stopAd;
     updateModal();
     focusSalaryOutcome();
-    if(attempted)beep(next.salaryNegotiation.success?'fill':'guideWrong');
   });
 }
 async function playRehabilitation(action,button){
@@ -1023,7 +1033,7 @@ function paintLive(clockOnly=false){
 }
 function publishClock(tick){
   if(tick.rolled){renderDayChange();void electionPulse();beep('morning');return;}
-  // Home headlines follow market slots. The live paint handles minute and second changes.
+  // Home headlines follow market slots.
   const changed=tick.advanced||tick.filled||tick.expired;
   const summaryChanged=changed||tick.minuteChanged&&tab==='home';
   let homePainted=false;
@@ -1051,7 +1061,7 @@ function publishClock(tick){
   if(tick.mentalChanged&&modal?.type==='character-test'&&characterPreview==='auto')updateModal();
   if((changed||tick.spent||tick.markHoldings||tick.financeChanged)&&
     ['desk-loan','bank-loan','bank-repay'].includes(modal?.type))refreshFinancialView(overlay,state);
-  if(!homePainted)paintLive(tick.clockOnly);
+  if(!homePainted&&(!tick.clockOnly||tick.minuteChanged||tab!=='home'))paintLive(tick.clockOnly);
 }
 async function clockPulse(checkpoint=false){
   const now=Date.now(),wall=gameTime(now);
@@ -1709,11 +1719,18 @@ function act(name, el) {
     case 'market-search':if(tab==='market'&&assetId===null&&!marketCalendar)openModal('market-search');break;
     case 'dismiss':dismiss();break;
     case 'change-room':location.assign('?lobby=1');break;
-    case 'reset-save':if(modal?.type==='settings')openModal('reset-save');break;
-    case 'reset-cancel':if(modal?.type==='reset-save')openModal('settings');break;
+    case 'reset-save':if(tab==='settings'&&!modal)openModal('reset-save');break;
+    case 'reset-cancel':if(modal?.type==='reset-save')dismiss();break;
     case 'reset-confirm':void resetGame();break;
     case 'election-repair':void repairOldBallot();break;
-    case 'chat-invite':case 'friend-settings':openModal(name);break;
+    case 'chat-invite':openModal(name);break;
+    case 'friend-settings':go('league/settings');break;
+    case 'settings-back':
+      if(tab==='settings'){
+        if(history.state?.openedSettings)history.back();
+        else route('league');
+      }
+      break;
     case 'chat-join':if(chatCode(v)){void chatAction('join',v);}break;
     case 'chat-earlier':void chatAction('earlier');break;
     case 'chat-copy':{
@@ -1740,7 +1757,9 @@ function act(name, el) {
       break;
     case 'friend-reaction':void sendReactionTo(el.dataset.room,v);break;
     case 'sound':void writeToday(()=>{
-      state.sound=!state.sound;muteGame(!state.sound);save();beep('soundOn');if(modal?.type==='settings'||modal?.type==='fortune')updateModal();
+      state.sound=!state.sound;muteGame(!state.sound);save();beep('soundOn');
+      if(tab==='settings')renderScreen();
+      if(modal?.type==='fortune')updateModal();
       feedback(state.sound?'효과음을 켰어.':'효과음을 껐어.');
     });break;
     case 'calendar-day':
@@ -1753,7 +1772,7 @@ function act(name, el) {
       const buttons=[...overlay.querySelectorAll('[data-act="activity-day"]:enabled')];
       (buttons.find(b=>b.getAttribute('aria-label')===el.getAttribute('aria-label'))??buttons[0])?.focus({preventScroll:true});
     }break;
-    case 'settings':case 'wallet':case 'mental':case 'spending':case 'tutorial-replay':openModal(name);break;
+    case 'wallet':case 'mental':case 'spending':case 'tutorial-replay':openModal(name);break;
     case 'salary-watch':startSalaryAd(Number(v),el.dataset.target);break;
     case 'salary-history':if(modal?.type==='salary-negotiation'&&!modal.stage)showSalarySubview('history');break;
     case 'salary-back':returnToSalaryOffer();break;
@@ -1987,7 +2006,8 @@ window.addEventListener('storage', e => {
   state=usesKst(updated)?updated:startLive(updated);muteGame(!state.sound);
   queueMicrotask(presentGameAlerts);
   if(tab==='ritual'&&(previous.ritualPending?.id!==state.ritualPending?.id||previous.ritualLast?.id!==state.ritualLast?.id))renderScreen();
-  if(state.sound!==previous.sound&&(modal?.type==='settings'||modal?.type==='fortune'))updateModal();
+  const soundChanged=state.sound!==previous.sound;
+  if(soundChanged&&modal?.type==='fortune')updateModal();
   if(modal?.type==='desk-spy'&&!modal.report&&
     (previous.spyPending?.id!==state.spyPending?.id||previous.spyCharges?.length!==state.spyCharges?.length)){
     redrawSpy(modal);
@@ -1996,7 +2016,7 @@ window.addEventListener('storage', e => {
   const mentalChanged=state.mental!==previous.mental;
   if(newDay)renderDayChange();
   else if(equippedAvatar(previous)!==equippedAvatar(state)||
-    modal?.type==='friend-settings'&&previous.avatarPurchases?.length!==state.avatarPurchases?.length){
+    tab==='settings'&&(soundChanged||previous.avatarPurchases?.length!==state.avatarPurchases?.length)){
     render();if(modal)updateModal();
   }
   else if(modal?.type==='fortune-ad'&&(state.fortuneRerollReady||state.fortuneRerollUsed)){
@@ -2063,7 +2083,7 @@ void withSaveLock(async()=>{
   const room=getRoomSession(),avatar=equippedAvatar(state);
   if(room&&(room.avatar??0)!==avatar){
     // Migrate old profiles and refresh the public portrait when a new run starts.
-    try{await saveRoomProfile({nickname:room.nickname,avatar,chatAlerts:room.chatAlerts!==false});}catch{}
+    try{await saveRoomProfile({avatar});}catch{}
   }
 });
 useElectionReset(state.electionReset);

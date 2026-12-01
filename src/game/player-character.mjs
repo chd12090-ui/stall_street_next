@@ -22,8 +22,9 @@ export function characterPose(mental, preview){
     ?? characterPoses.at(-1);
 }
 
+const coatDirectories=['','smoke/','calico/','tuxedo/'];
 export function playerPoseSrc(id,avatar=0){
-  const directory=avatar===1?'smoke/':avatar===2?'calico/':'';
+  const directory=coatDirectories[avatar]??'';
   return '/art/player/'+directory+'pose-'+id+'.svg';
 }
 

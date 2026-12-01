@@ -13,6 +13,7 @@ test('weekly scores publish on the seventh game-day close, independent of the ca
   assert.equal(rankingWeek(state),0);
   assert.equal(ranking(state).length,6);
   assert.ok(ranking(state).every(p=>p.rank===null&&p.profit===null));
+  assert.deepEqual(new Set(ranking(state).filter(p=>!p.me).map(p=>p.avatar)),new Set([0,1,2,3]));
   syncLiveClock(state,atDay(firstDay+7));
   assert.equal(rankingWeek(state),1);
   const standings=ranking(state),self=standings.find(p=>p.me),last=state.history.at(-1);

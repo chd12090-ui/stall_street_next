@@ -6,7 +6,7 @@ import {QuoteSparkline} from './quote-sparkline.jsx';
 import {canBuy,canContinue,firstAvailablePage,guideSteps,inputLimit,lastGuidePage,practiceAmounts,practiceMental,practiceQuote,practiceStocks,practiceTicker,restorePractice} from '../game/field-guide-model.mjs';
 import {clockText} from '../game/clock-calendar.mjs';
 import {dailyMentalRecoveryMinute,dailyMentalRecoveryPoints,recoverDailyMental,spendingPerTick} from '../game/mental-rules.mjs';
-import {playGameSound,prepareGameAudio} from '../game/game-audio.mjs';
+import {answerSound,playGameSound,prepareGameAudio} from '../game/game-audio.mjs';
 
 const won=amount=>amount.toLocaleString('ko-KR')+'원';
 const cutscenes={
@@ -50,8 +50,6 @@ const resultChoices=[
   ['valuation','보유 주식의 평가액이 줄었다'],
   ['cash','남은 현금에서 손실만큼 빠졌다'],
 ];
-const answerSound=correct=>correct?'fill':'guideWrong';
-
 function Choices({label,items,answer,correct,select}){
   return <div className="guide-choices" role="group" aria-label={label}>
     {items.map(([id,text])=><button key={id} type="button" className="guide-choice" aria-pressed={answer===id}

@@ -31,7 +31,7 @@
   position:absolute;z-index:3;top:calc(100% + 3px);width:min(224px,calc(100cqw - 24px));padding:8px 10px;
   border:1px solid var(--scene-rule);background:var(--px-pine);color:var(--scene-text);
   box-shadow:var(--panel-shadow-offset) var(--px-shadow);text-align:start;font:500 var(--body-size)/1.45 var(--ui);
-  white-space:normal;word-break:keep-all;overflow-wrap:anywhere
+  white-space:normal;word-break:keep-all;overflow-wrap:anywhere;overflow:auto;overscroll-behavior:contain
 }
 .term-hint[data-side="above"]{top:auto;bottom:calc(100% + 3px)}
 .ui-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--px-rule)}

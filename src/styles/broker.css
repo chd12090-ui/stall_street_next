@@ -429,6 +429,29 @@
 .activity-history li>div:last-child,.activity-breakdown dd,.activity-total strong{text-align:end;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .activity-history small,.activity-note,.activity-empty{color:var(--px-muted)}
 .activity-history small{display:block;font-size:var(--body-size);margin-top:3px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+.order-history{list-style:none;margin:0;padding:0}
+.order-history-entry{border-block-end:1px solid var(--px-rule)}
+.order-history-heading,#frame .order-history-details>summary{padding:9px 22px 9px 0}
+#frame .order-history-details>summary::after{right:0;color:var(--px-muted)}
+.order-history-main{
+  display:grid;grid-template-columns:24px minmax(0,1fr) fit-content(55%);align-items:start;gap:8px;
+  width:100%;font:500 var(--body-size)/1.38 var(--ui);font-variant-numeric:tabular-nums
+}
+.order-history-mark{width:24px;height:24px;display:grid;place-items:center;margin-block-start:1px;color:var(--px-muted)}
+.order-history-company,.order-history-result{display:grid;min-width:0;gap:3px;overflow-wrap:anywhere;word-break:keep-all}
+.order-history-company strong{font-weight:700}
+.order-history-company time,.order-history-price>span{color:var(--px-muted)}
+.order-history-result{text-align:end}
+.order-history-state,.order-history-price{display:flex;align-items:baseline;justify-content:flex-end;flex-wrap:wrap;gap:2px 6px}
+.order-history-state b[data-side="buy"]{color:var(--px-up)}
+.order-history-state b[data-side="sell"]{color:var(--px-down)}
+.order-history-badge{padding:1px 5px;color:var(--px-muted);background:var(--px-soft);font-weight:var(--control-label-weight)}
+.order-history-badge[data-status="체결"]{color:var(--px-ink);background:#dfebd5}
+.order-history-badge[data-status="대기"]{color:#72502b;background:#f4e8cc}
+.order-history-details dl{margin:0 0 9px 32px;padding:6px 8px;background:var(--px-soft);color:var(--px-muted)}
+.order-history-details dl>div{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.order-history-details dd{margin:0;color:var(--px-ink);text-align:end;font-variant-numeric:tabular-nums}
+.order-history-edit{display:block;margin:0 22px 9px auto}
 .activity-breakdown{margin:0}
 .activity-breakdown dd{margin:0;font-weight:700}
 .activity-total{padding:15px 10px;background:var(--px-soft);font-weight:700}

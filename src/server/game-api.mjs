@@ -56,18 +56,22 @@ function roomStatus({code,nickname,mode,host,participants,started,progressId,ava
 async function updateFriendProfile(db,code,identity,body){
   const member=await roomContext(db,code,identity);
   if(!member)return roomError('이 방에 먼저 참가해 줘.',403);
-  const nickname=typeof body.nickname==='string'?body.nickname.trim().normalize('NFC'):'';
-  if(!nickname)return roomError('닉네임을 입력해 줘.',400);
-  if(!validNickname(nickname))return roomError(nicknameHint,400);
-  const {avatar,chatAlerts,newsAlerts,marketAlerts}=body;
-  const invalidAlerts=[newsAlerts,marketAlerts].some(value=>value!==undefined&&typeof value!=='boolean');
-  if(!validFriendAvatar(avatar)||typeof chatAlerts!=='boolean'||invalidAlerts)
+  let nickname=null;
+  if(body.nickname!==undefined){
+    nickname=typeof body.nickname==='string'?body.nickname.trim().normalize('NFC'):'';
+    if(!nickname)return roomError('닉네임을 입력해 줘.',400);
+    if(!validNickname(nickname))return roomError(nicknameHint,400);
+  }
+  const {avatar}=body,alerts=[body.chatAlerts,body.newsAlerts,body.marketAlerts];
+  if(avatar!==undefined&&!validFriendAvatar(avatar)||alerts.some(value=>value!==undefined&&typeof value!=='boolean'))
     return roomError('아바타와 알림 설정을 확인해 줘.',400);
-  await db.prepare(`UPDATE friend_room_members SET nickname=?,avatar=?,chat_alerts=?,
+  if(nickname===null&&avatar===undefined&&alerts.every(value=>value===undefined))
+    return roomError('변경할 설정을 확인해 줘.',400);
+  await db.prepare(`UPDATE friend_room_members SET nickname=COALESCE(?,nickname),avatar=COALESCE(?,avatar),
+    chat_alerts=COALESCE(?,chat_alerts),
     news_alerts=COALESCE(?,news_alerts),market_alerts=COALESCE(?,market_alerts)
     WHERE room_code=? AND member_id=?`)
-    .bind(nickname,avatar,Number(chatAlerts),newsAlerts===undefined?null:Number(newsAlerts),
-      marketAlerts===undefined?null:Number(marketAlerts),code,member.id).run();
+    .bind(nickname,avatar??null,...alerts.map(value=>value===undefined?null:Number(value)),code,member.id).run();
   return roomStatus(await roomContext(db,code,identity));
 }
 

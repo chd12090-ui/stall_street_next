@@ -20,6 +20,7 @@ COATS = {
     'tabby': ('#dbb27e', '#ac8059', '#f1d4a2'),
     'smoke': ('#8a98a0', '#5b6d7d', '#babcad'),
     'calico': ('#ebdac2', '#ad7855', '#f4e7d3'),
+    'tuxedo': ('#424a50', '#30383e', '#eee5d0'),
 }
 CALICO_DARK = '#57515d'
 JACKET, FABRIC, PAW = '#526e65', '#425b54', '#474d48'
@@ -169,13 +170,13 @@ def player_head(skin):
     return ImageOps.mirror(Image.open(BytesIO(png)).convert('RGBA'))
 
 
-def startled_head(head):
+def startled_head(head,eye='#423633'):
     # Keep the muzzle and coat markings registered during the wince.
     squint=head.copy()
     d=ImageDraw.Draw(squint)
     for x in (12,28):
         box(d,(x,16,x+1,19),head.getpixel((x,15)))
-        box(d,(x-1,18,x+2,19),'#423633')
+        box(d,(x-1,18,x+2,19),eye)
     return squint
 
 
@@ -206,6 +207,9 @@ def player(im, head, pose, skin):
                  (55,86),(51,86),(51,82),(48,82),(48,79),(47,79)], paw)
         if skin == 'calico':
             box(d,(52,99,59,103),CALICO_DARK)
+        elif skin == 'tuxedo':
+            box(d,(36,101,43,103),paw)
+            box(d,(52,101,58,103),paw)
     # Far paw stays close to the tummy, the near paw handles the red paper.
     slab(d, [(54,77),(57,77),(60,81),(64,82),(64,85),(58,86),(54,83)], paw)
     if pose=='cock':
@@ -221,7 +225,8 @@ def player(im, head, pose, skin):
         box(d,(57,86,60,88),paw)
     head_at = {'hit':(34,43),'recoil':(29,42),'recover':(33,44),'cry':(34,43)}.get(pose,(36,41))
     hurting = pose in ('hit','recoil','recover','cry')
-    layer.alpha_composite(startled_head(head) if hurting else head, head_at)
+    eye = '#d7bb82' if skin == 'tuxedo' else '#423633'
+    layer.alpha_composite(startled_head(head,eye) if hurting else head, head_at)
     if pose in ('recoil','recover','cry'):
         x,y=head_at
         box(d,(x+11,y+20,x+12,y+23),TEAR)
@@ -364,16 +369,17 @@ def actors(frame, head, staff, skin):
     return im
 
 
-def build():
+def build(skins=COATS):
     prefix=ART/'pixel'
-    entrance().save(prefix/'rehab-alley.webp',lossless=True,method=6)
+    if 'tabby' in skins:
+        entrance().save(prefix/'rehab-alley.webp',lossless=True,method=6)
     with Image.open(prefix/'bank-staff-still.webp') as sprite:
         staff=sprite.convert('RGBA')
     layout=json.loads(subprocess.check_output(['node','--input-type=module','-e',
         "import {rehabilitationAtlas} from './src/game/rehabilitation-motion.mjs'; console.log(JSON.stringify(rehabilitationAtlas));"],cwd=ROOT))
     left,top,width,height,frames=(layout[key] for key in ('left','top','width','height','frames'))
     rig=(left,top,left+width,top+height)
-    for skin in COATS:
+    for skin in skins:
         head = player_head(skin)
         atlas=Image.new('RGBA',(width*frames,height))
         for i in range(frames):

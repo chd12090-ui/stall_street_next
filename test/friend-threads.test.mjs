@@ -62,6 +62,7 @@ test('five bots have independent chat rooms and appear in the settled ranking',a
   for(const [action,label,icon] of [['chat-invite','초대하기','friend-invite'],['friend-rank','순위보기','trophy'],['friend-settings','설정','gear']]){
     assert.match(waiting,new RegExp('data-act="'+action+'" aria-label="'+label+'"[^>]*><i aria-hidden="true" class="ico i-'+icon+'"></i></button>'));
   }
+  assert.doesNotMatch(waiting,/data-act="friend-settings"[^>]*aria-haspopup/);
   assert.match(renderView(InviteBody,{}),/data-act="change-room">친구 방 만들러 가기<\/button>/);
   assert.match(waiting,/<section class="friend-chat-list" aria-label="친구 채팅방"><ul aria-label="채팅 목록"><li/);
   assert.doesNotMatch(waiting,/friends-footwashing|friend-podium|친구 메뉴|<h2[^>]*>채팅<\/h2>/);

@@ -26,12 +26,13 @@ SEATS = [
         [(54,174),(57,173),(62,176),(66,179),(66,183),(62,184),(57,181),(52,178)]]),
 ]
 
-# Warm, muted versions of the three portrait palettes for the indoor painting.
+# Warm, muted versions of the portrait palettes for the indoor painting.
 # The first three ramps follow left, center and right patches; the last is the muzzle.
 COATS = [
     [('967150','c99968','deba89')]*3 + [('b99a74','dfbf93','ead2ab')],
     [('58616a','7b8385','9da2a0')]*3 + [('88897e','acac9d','c3c2ad')],
     [('926648','b08460','c89973'),('b09b80','d7c1a1','e6d2b6'),('585058','73676a','918286'),('bba487','d7c1a1','e6d2b6')],
+    [('363b3d','47494a','5a5752')]*3 + [('ad9f87','cbbc9f','e3d4b7')],
 ]
 INK = {'49312c','51332e','553b32'}
 # Keep garments, frame timbers, foliage and gaps out of the fur masks.
@@ -66,11 +67,11 @@ def sprite(source, index, head, paws):
     shades = sorted(set(pixels.values()))
     shadow, light = shades[len(shades)//3], shades[len(shades)*2//3]
     variants = []
-    for ramps in COATS:
+    for skin,ramps in enumerate(COATS):
         layer = Image.new('RGBA', (bounds[2]-bounds[0], bounds[3]-bounds[1]))
         for (x,y), luma in pixels.items():
             nx,ny = (x-x0)/(x1-x0), (y-y0)/(y1-y0)
-            if ny > 1 or (.63 < ny and .23 < nx < .76):
+            if ny > 1 or (.63 < ny and .23 < nx < .76) or (skin == 3 and .33 < ny < .68 and .43 < nx < .56):
                 patch = 3
             elif nx < .36+(ny//.16 % 2)*.06:
                 patch = 0

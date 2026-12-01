@@ -67,10 +67,11 @@ test('a returning v74 player reopens the pinned room with its muted game, debts,
   }
   assert.equal(game.sound,false);
   assert.equal(game.loanDesk.loan.upfrontInterest,3760);
-  const {SettingsBody,FortuneBody} = await loadJsx(new URL('../src/ui/extras.jsx',import.meta.url));
-  const settings = renderView(SettingsBody,{state:game});
+  const {FortuneBody} = await loadJsx(new URL('../src/ui/extras.jsx',import.meta.url));
+  const {SettingsPage} = await loadJsx(new URL('../src/ui/friend-settings.jsx',import.meta.url));
+  const settings = renderView(SettingsPage,{state:game});
   assert.ok(settings.includes(room.nickname) && settings.includes(room.code));
-  assert.match(settings,/<p class="settings-storage">내 플레이 기록은 따로 저장돼\.<\/p>/);
+  assert.match(settings,/>게임 관리<.*<dt>플레이 방식<\/dt><dd>친구와 플레이<\/dd>.*<dt>방 코드<\/dt>/);
   const audioButton = settings.match(/<button[^>]+data-act="sound"[^>]*>.*?<\/button>/s)?.[0] ?? '';
   assert.match(audioButton,/aria-pressed="false"/);
   assert.match(audioButton,/꺼짐/);

@@ -500,6 +500,8 @@ export function prepareGameAudio({unmuting = false} = {}) {
   } catch { /* Audio can be unavailable until the next user gesture. */ }
 }
 
+export const answerSound = correct => correct ? 'fill' : 'guideWrong';
+
 export function playGameSound(name, detail) {
   const play = cues[name];
   const slot = slotCues.has(name);

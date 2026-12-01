@@ -1,5 +1,6 @@
 import React, {useLayoutEffect, useRef} from 'react';
 import {DataRow, Icon} from './controls.jsx';
+import {CompanyMark} from './exchange-controls.jsx';
 import {clockText, dayLabel, firstGameDay, usesKst} from '../game/clock-calendar.mjs';
 import {flagPath} from '../game/country-flags.mjs';
 import {exchangeCurrencies, fxQuote} from '../game/fx.mjs';
@@ -118,22 +119,47 @@ export function ActivityLinks({state}) {
 function ActivityRow({name, detail, value, amountClass = '', children}) {
   return <li><div><strong>{name}</strong><small>{detail}</small></div><div><b className={amountClass}>{value}</b>{children}</div></li>;
 }
+function OrderHistoryEntry({state, order}) {
+  const {at, i, qty, status, limit, price, fee, reason} = order;
+  const day = Math.floor(at / 86400), seconds = at - day * 86400, live = usesKst(state);
+  const time = clockText(Math.floor(seconds / 300), live, live ? Math.floor(seconds / 60) : null);
+  const asset = stocks[i], currency = order.currency ?? asset.currency;
+  const pending = status === '대기', filled = status === '체결', buy = qty > 0;
+  const fillPrice = filled && Number.isFinite(price) ? fmtMoney(price, currency) : '';
+  const limitPrice = Number.isFinite(limit) ? fmtMoney(limit, currency) : '';
+  const difference = fillPrice && limitPrice && fillPrice !== limitPrice;
+  const commission = Number.isFinite(fee) && fee > 0;
+  const cancellation = reason && reason !== '직접 취소';
+  const headline = <span className="order-history-main">
+    <span className="order-history-mark"><CompanyMark asset={asset} size={24}/></span>
+    <span className="order-history-company"><strong>{asset.name}</strong><time dateTime={time}>{relativeDay(state, day)} {time}</time></span>
+    <span className="order-history-result">
+      <span className="order-history-state">
+        <b data-side={buy?'buy':'sell'}>{buy?'매수 ':'매도 '}{quantity(qty, i)}</b>
+        <span className="order-history-badge" data-status={status}>{pending?'체결 대기':status}</span>
+      </span>
+      {(fillPrice || limitPrice || !filled) && <span className="order-history-price">
+        {fillPrice ? <><span>체결가</span><b>{fillPrice}</b></> : limitPrice ? <><span>지정가</span><b>{limitPrice}</b></> : '시장가'}
+      </span>}
+    </span>
+  </span>;
+  return <li className="order-history-entry">
+    {difference || commission || cancellation ? <details className="order-history-details">
+      <summary className="order-history-heading ui-disclosure">{headline}</summary>
+      <dl>
+        {difference && <div><dt>지정가</dt><dd>{limitPrice}</dd></div>}
+        {commission && <div><dt>수수료</dt><dd>{fmtMoney(fee, currency)}</dd></div>}
+        {cancellation && <div><dt>사유</dt><dd>{reason}</dd></div>}
+      </dl>
+    </details> : <div className="order-history-heading">{headline}</div>}
+    {pending && <button type="button" className="order-history-edit ui-control ui-compact" data-act="trade" data-id={i}>주문 수정</button>}
+  </li>;
+}
 function ActivityOrders({state, orders}) {
   if (!orders.length) return <p className="activity-empty">아직 낸 주문이 없어.</p>;
-  return <ol className="activity-history">{orders.map((r, index) => {
-    const day = Math.floor(r.at / 86400), seconds = r.at - day * 86400;
-    const time = clockText(Math.floor(seconds / 300), usesKst(state), usesKst(state) ? Math.floor(seconds / 60) : null);
-    const stock = stocks[r.i], currency = r.currency ?? stock.currency;
-    const orderPrice = r.limit == null ? '시장가' : '지정가 ' + fmtMoney(r.limit, currency);
-    const execution = r.status === '체결' && Number.isFinite(r.price) ? ' · 체결가 ' + fmtMoney(r.price, currency) : '';
-    return <ActivityRow key={[r.i, r.at, r.seq ?? index].join('-')} name={stock.name}
-      detail={relativeDay(state, day) + ' ' + time + ' · ' + orderPrice + execution}
-      value={(r.qty > 0 ? '매수 ' : '매도 ') + quantity(r.qty, r.i)}>
-      {r.status === '대기' ? <><small>체결 대기</small>
-        <button type="button" className="ui-control ui-compact" data-act="trade" data-id={r.i}>주문 수정</button></> :
-        <small>{r.reason === '주문 변경' ? '변경으로 취소' : r.status}{r.fee>0?' · 수수료 '+fmtMoney(r.fee,currency):''}</small>}
-    </ActivityRow>;
-  })}</ol>;
+  return <ol className="order-history" aria-label="최근 주문부터">{orders.map((order, index) =>
+    <OrderHistoryEntry key={[order.i, order.at, order.seq ?? index].join('-')} state={state} order={order}/>
+  )}</ol>;
 }
 
 function ActivitySales({state, sales}) {
@@ -176,13 +202,13 @@ export function ActivityBody({state, modal}) {
   const first = Math.min(state.day, firstGameDay(state), state.history[0]?.day ?? state.day);
   const selected = kind === 'analysis' ? Math.max(first, Math.min(modal.day ?? state.day, state.day)) : null;
   const activity = collectActivity(state, selected);
-  const labels = {orders: '전체 주문', sales: '누적 판매수익', dividends: '누적 배당금·채권 이자'};
+  const labels = {sales: '누적 판매수익', dividends: '누적 배당금·채권 이자'};
   return <div className="investment-activity">
     {kind === 'analysis' ? <nav className="activity-period" aria-label="투자 기록 날짜">
       <DayButton value={selected - 1} label="이전 날" disabled={selected === first}/>
       <strong aria-live="polite">{dayLabel(state, selected)}</strong>
       <DayButton value={selected + 1} label="다음 날" disabled={selected === state.day}/>
-    </nav> : <div className="activity-total"><span>{labels[kind]}</span>
+    </nav> : kind !== 'orders' && <div className="activity-total"><span>{labels[kind]}</span>
       <strong className={kind === 'sales' && !activity.incomplete ? tone(activity.saleProfit) : ''}>{activityValue(kind, activity)}</strong></div>}
     {kind === 'orders' && <ActivityOrders state={state} orders={activity.orders}/>}
     {kind === 'dividends' && <><ActivityDividends state={state} dividends={activity.dividends}/>

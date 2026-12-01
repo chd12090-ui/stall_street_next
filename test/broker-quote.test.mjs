@@ -130,6 +130,7 @@ test('the exchange uses the five icon categories and separates stock venues and 
   const state=initial();
   const market=detail(state,null);
   assert.match(market,/aria-label="상품 종류">.*i-market-grid.*>전체<.*>국내주식<.*>해외주식<.*>ETF<.*>코인</);
+  assert.match(market,/data-value="domestic"[^>]*><i[^>]*class="ico i-market-domestic"><\/i><span>국내주식<\/span>/);
   assert.match(market,/<h2>시장 탐색<\/h2><div class="bk-selects">.*id="bk-sector".*id="bk-sort"/);
   assert.doesNotMatch(market,/aria-label="ETF 종류"|모든 시장|>관심<|>채권<|>옵션</);
   try{
@@ -300,7 +301,7 @@ test('continuous listings show regular buy and sell actions without the market-h
   assert.doesNotMatch(detail(state,i),/data-value="book"|bk-bookrow|time-sheet|장 마감|매수 예약|거래량/);
 
   assert.equal(placeOrder(state,i,1,1),'');
-  assert.match(activityBody(state,'orders'),/체결 대기<\/small>.*주문 수정/);
+  assert.match(activityBody(state,'orders'),/data-status="대기">체결 대기<\/span>.*data-act="trade"[^>]*>주문 수정/);
   handleBroker('bk-tab',{dataset:{value:'history'}},state);
   assert.doesNotMatch(detail(state,i),/거래량/);
 

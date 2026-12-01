@@ -6,7 +6,7 @@ import {coatColumnWidth,coatSheetHeight,muralCoatCells} from '../game/rank-coats
 import {threadRows, presence, reactions} from '../game/friend-threads.mjs';
 import {testFriend, testFriends} from '../game/test-friends.mjs';
 import {ranking, muralRoster, findFriendProfile, badge, signed, color, rate, rankingWeek, won} from '../game/league-profile.mjs';
-import {characterPoses} from '../game/player-character.mjs';
+import {characterPoses,playerPoseSrc} from '../game/player-character.mjs';
 import {Icon,Sheet} from './controls.jsx';
 import {Select} from './dropdown.jsx';
 export {ElectionPage} from './social-election.jsx';
@@ -19,7 +19,7 @@ function FriendCat({standing,className}) {
   const pose=characterPoses[rank>=1&&rank<=3?rank-1:1];
   return <svg className={className} viewBox={faceBounds[pose.id]} preserveAspectRatio="xMidYMax meet"
     shapeRendering="crispEdges" aria-hidden="true" focusable="false">
-    <use href={'/art/player/pose-'+pose.id+'.svg#cat'}/>
+    <use href={playerPoseSrc(pose.id,standing?.avatar)+'#cat'}/>
   </svg>;
 }
 function ChatAvatar({standing,room=false,avatar}) {
@@ -33,9 +33,9 @@ function Reactions({room}) {
       data-act="friend-reaction" data-room={room} data-value={id}>{name}</button>)}
   </div>;
 }
-function FriendAction({action,label,icon}) {
+function FriendAction({action,label,icon,popup=true}) {
   return <button type="button" className="ui-control ui-icon" data-act={action}
-    aria-label={label} title={label} aria-haspopup="dialog"><Icon name={icon}/></button>;
+    aria-label={label} title={label} aria-haspopup={popup?'dialog':undefined}><Icon name={icon}/></button>;
 }
 function ChatRow({person,standing,messages,state}) {
   const room=person?.room??'chat', latest=messages.at(-1), time=previewTime(latest);
@@ -54,7 +54,7 @@ function ChatList({chat, state}) {
     <header className="view-heading"><h1>친구</h1><div className="friend-chat-actions">
       <FriendAction action="chat-invite" label="초대하기" icon="friend-invite"/>
       <FriendAction action="friend-rank" label="순위보기" icon="trophy"/>
-      <FriendAction action="friend-settings" label="설정" icon="gear"/>
+      <FriendAction action="friend-settings" label="설정" icon="gear" popup={false}/>
     </div></header>
     <p className="friend-chat-notice" role="status">{chat.notice}</p>
     <section className="friend-chat-list" aria-label="친구 채팅방">
@@ -175,11 +175,9 @@ function muralProfiles(people,requestedPage){
   return {seats,page,pages};
 }
 function MuralCoats({seats,playerAvatar}){
-  const players=seats.filter(({person})=>person.me||person.roomMember);
-  if(!players.length)return null;
   return <svg className="rank-coats" viewBox="0 28 144 175" aria-hidden="true" focusable="false">
     <defs><image id="rank-coat-sheet" href="/art/pixel/rank-coats.webp" width={coatColumnWidth*friendAvatars.length} height={coatSheetHeight}/></defs>
-    {players.map(({person,cell})=>{
+    {seats.map(({person,cell})=>{
       const avatar=person.me?playerAvatar:person.avatar??0;
       const [x,y,width,height,top]=muralCoatCells[cell];
       return <svg key={person.key} data-member={person.key} data-avatar={avatar} x={x} y={y} width={width} height={height}

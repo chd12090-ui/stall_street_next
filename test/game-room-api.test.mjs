@@ -118,6 +118,12 @@ test('a member can edit their own public profile and private notification settin
   assert.equal(reset.marketAlerts,false);
   const fromOlderTab=await accepted(call(rooms,a,{action:'profile',nickname:'야근냥',avatar:0,chatAlerts:true,spyAlerts:false}));
   assert.deepEqual(fromOlderTab,reset);
+  await Promise.all([
+    accepted(call(rooms,a,{action:'profile',nickname:'새벽냥',avatar:3})),
+    accepted(call(rooms,a,{action:'profile',newsAlerts:false})),
+  ]);
+  assert.deepEqual(await accepted(call(rooms,a)),{...reset,nickname:'새벽냥',avatar:3,newsAlerts:false});
+  assert.equal((await call(rooms,a,{action:'profile'})).status,400);
 });
 
 test('only the host can start a multiplayer room after another guest has joined it', async () => {

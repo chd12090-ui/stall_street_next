@@ -21,8 +21,8 @@ export function investmentSummary(state){
 }
 
 export function homeClock(state){
-  const minutes=venueClockText(state),seconds=':'+String(state.wallSecond??0).padStart(2,'0');
-  return {minutes,seconds,label:'게임 시각 '+minutes+seconds+' · '+gameClockRate+'배속'};
+  const minutes=venueClockText(state);
+  return {minutes,label:'게임 시각 '+minutes+' · '+gameClockRate+'배속'};
 }
 
 export const spendingPeriod=spendingInterval/60_000+'분';

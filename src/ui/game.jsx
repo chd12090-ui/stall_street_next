@@ -4,9 +4,9 @@ import {flushSync} from 'react-dom';
 import {HomePage,HomeHud,AssetsPage,MentalBody,SpendingBody,DayReview,DaySlip,SettlementSummary} from './home.jsx';
 import {MarketPage,MarketSearchSheet,NewsPage,ChartSettings} from './exchange.jsx';
 import {FriendsPage,ElectionPage,FriendRanking,FriendProfileSheet,ShareBody,InviteBody} from './social.jsx';
-import {FriendSettings} from './friend-settings.jsx';
+import {SettingsPage} from './friend-settings.jsx';
 import {BankPage,DeskPage,FinanceBody} from './finance.jsx';
-import {FortuneBody,AdBody,CharacterPreviewDialog,SettingsBody,ResetBody} from './extras.jsx';
+import {FortuneBody,AdBody,CharacterPreviewDialog,ResetBody} from './extras.jsx';
 import {FxBody,WalletBody,ActivityBody} from './accounts.jsx';
 import {OrderScreen} from './order.jsx';
 import {CalendarDaySheet} from './exchange-calendar.jsx';
@@ -55,7 +55,7 @@ function WorkshopHome({state,workshop,avatar}){
     </RhythmWorkshop>
   </Suspense>;
 }
-function GamePage({tab,state,options,workshop,assetsView,articleId,articleView,assetId,marketCalendar,leagueView,chatInvite}){
+function GamePage({tab,state,options,workshop,assetsView,articleId,articleView,assetId,marketCalendar,leagueView,chatInvite,saveFriendSettings}){
   switch(tab){
     case 'home':return workshop
       ? <WorkshopHome key={workshop.scope} workshop={workshop} state={state} avatar={equippedAvatar(state)}/>
@@ -66,6 +66,7 @@ function GamePage({tab,state,options,workshop,assetsView,articleId,articleView,a
     case 'credit':return <BankPage state={state}/>;
     case 'loan-desk':return <DeskPage state={state}/>;
     case 'league':return <FriendsPage state={state} view={leagueView} invite={chatInvite}/>;
+    case 'settings':return <SettingsPage state={state} onSave={saveFriendSettings}/>;
     case 'election':return <ElectionPage state={state}/>;
   }
 }
@@ -81,7 +82,6 @@ function Dialog(props){
       <div className="rank-layer" inert={modal.profileKey?true:undefined}><FriendRanking state={state}/></div>
       {modal.profileKey&&<div className="rank-profile-overlay"><FriendProfileSheet state={state} personKey={modal.profileKey}/></div>}
     </>;
-    case 'friend-settings':return <FriendSettings state={state} onSave={props.saveFriendSettings}/>;
     case 'chat-invite':return <Sheet title="친구 초대"><InviteBody/></Sheet>;
     case 'desk-spy':return <Sheet title={modal.report?'염탐 보고서':'염탐하기'} theme="counter-sheet desk-service-sheet spy-sheet">{finance}</Sheet>;
     case 'desk-intimidation':return <Sheet title="협박하기" theme="counter-sheet desk-service-sheet">{finance}</Sheet>;
@@ -111,7 +111,6 @@ function Dialog(props){
     case 'mental':return <MentalBody state={state}/>;
     case 'character-test':return <CharacterPreviewDialog state={state} characterPreview={props.characterPreview} avatar={equippedAvatar(state)}/>;
     case 'trade':return <OrderScreen {...props}/>;
-    case 'settings':return <Sheet title="게임 설정" theme="settings-sheet"><SettingsBody state={state}/></Sheet>;
     case 'tutorial-replay':return <FieldGuide replay sound={state.sound} nickname={getRoomSession()?.nickname} onExit={props.closeGuide}/>;
     case 'wallet':return <Sheet title="내 지갑"><WalletBody state={state}/></Sheet>;
     case 'activity':return <Sheet title={activityNames[modal.kind]} theme="bk-activity-sheet"><ActivityBody state={state} modal={modal}/></Sheet>;

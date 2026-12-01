@@ -106,29 +106,26 @@ function HomeTime({initial}){
   const state=useViewUpdate(initial,homeClockUpdates),time=homeClock(state);
   return <div className="pov-time"><b data-pov-day="">{dayLabel(state)}</b>
     <span className="pov-clock" role="time" aria-label={time.label}>
-      <Icon name="clock"/><span className="pov-clock-text"><strong data-pov-minutes="">{time.minutes}</strong>
-        <small data-pov-seconds="">{time.seconds}</small><span className="pov-clock-rate" aria-hidden="true"><sub>{gameClockRate}</sub></span>
-      </span>
+      <span className="pov-clock-rate" aria-hidden="true"><sub>{gameClockRate}</sub></span>
+      <strong className="pov-clock-text" data-pov-minutes="">{time.minutes}</strong>
     </span></div>;
 }
 
 export function HomeHud({state,workshop=false,playing=false}){
   const value=state.mental,investment=investmentSummary(state);
+  const net=panelMoney(netWealth(state,investment.value)),spent=fmtMoney(todayLiveSpending(state)?.total??0);
   return <div className={'pov-top'+(workshop?' workshop-hud':'')} slot={workshop?'home-hud':undefined} inert={playing}>
     <div className="pov-widget-column pov-accounts">
       <HomeTime initial={state}/>
       <div className="pov-budget-stack" inert={workshop} aria-hidden={workshop||undefined}>
-        <button type="button" className="pov-budget" data-act="tab" data-tab="assets">
-          <span className="pov-widget-title"><Icon name="coin"/><b>내 순자산</b></span>
-          <strong data-pov-net="">{panelMoney(netWealth(state,investment.value))}</strong></button>
-        <button type="button" className="pov-budget" data-act="spending" aria-haspopup="dialog">
-          <span className="pov-widget-title"><Icon name="receipt"/><b>오늘 소비</b></span>
-          <strong data-pov-budget="">{fmtMoney(todayLiveSpending(state)?.total??0)}</strong></button>
+        <button type="button" className="pov-budget" data-act="tab" data-tab="assets" aria-label={'내 순자산 '+net}>
+          <Icon name="coin"/><strong data-pov-net="">{net}</strong></button>
+        <button type="button" className="pov-budget" data-act="spending" aria-haspopup="dialog" aria-label={'오늘 소비 '+spent}>
+          <Icon name="spending"/><strong data-pov-budget="">{spent}</strong></button>
       </div>
       <HomeInvestment investment={investment} disabled={playing}/>
     </div>
     {!workshop&&<div className="pov-widget-column pov-indicators">
-      <button className="pov-settings ui-control ui-icon" data-act="settings" aria-label="게임 설정"><Icon name="menu"/></button>
       <button className={'pov-condition'+(value<25?' pov-low':'')} data-act="mental" aria-haspopup="dialog" aria-label={mentalLabel(value)}>
         <MentalBrain value={value}/>
         <MentalGauge value={value}/>

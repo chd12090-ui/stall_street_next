@@ -19,8 +19,10 @@ export function TermHelp({label,children}){
       const tip=hint.current,origin=root.current.getBoundingClientRect();
       const left=Math.max(bounds.left+6,Math.min(anchor.left+(anchor.width-tip.offsetWidth)/2,bounds.right-6-tip.offsetWidth));
       tip.style.left=left-origin.left+'px';
-      const below=bounds.bottom-origin.bottom,above=origin.top-bounds.top;
-      tip.dataset.side=above>=tip.offsetHeight+6||above>below?'above':'below';
+      const below=bounds.bottom-origin.bottom-6,above=origin.top-bounds.top-6;
+      const placeAbove=above>=tip.scrollHeight+2||above>below;
+      tip.dataset.side=placeAbove?'above':'below';
+      tip.style.maxHeight=Math.max(0,placeAbove?above:below)+'px';
     };
     const closeOutside=event=>{if(!root.current.contains(event.target))setOpen(false);};
     place();

@@ -830,7 +830,7 @@ export function nextDay(s){
 }
 export function rivals(count,settledDays=null){
   const dates=settledDays??Array.from({length:count},(_,i)=>i);
-  return testFriends.map(friend=>({key:friend.room,name:friend.name,
+  return testFriends.map(friend=>({key:friend.room,name:friend.name,avatar:friend.avatar,
     profit:dates.reduce((sum,day)=>sum+botDayProfit(friend,day),0)}));
 }
 export function loadable(s){

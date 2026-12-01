@@ -52,9 +52,11 @@
 
 #screen:has(>.newsstand-heading){--stand-filter-paper:#dce2d5;display:flex;flex-direction:column;background:#b8c9be}
 #frame .newsstand-heading{flex:none;padding-bottom:calc(var(--page-gap) * .7);background:#b8c9be;color:#273f38}
-#frame .newsstand-heading nav{border-color:#677e71;background:var(--stand-filter-paper)}
+#frame .newsstand-heading nav{
+  --section-selected-text:#fff7df;--section-selected-shadow:#1f332d;
+  border-color:#677e71;background:var(--stand-filter-paper)
+}
 #frame .newsstand-heading nav button+button{border-color:#91a498}
-#frame .newsstand-heading nav [aria-current=page]{background:#39564c;color:#fff7df;--feed-selected-rule:#1f332d}
 #frame .news-stand.nr-kiosk{
   --stand-inset:11px;--scene-panel:#39534e;--scene-rule:#667c71;--scene-text:#f5efdb;
   flex:1 0 auto;gap:0;padding:0 0 var(--page-bottom);color:var(--scene-text);background:#354d48;

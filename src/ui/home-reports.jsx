@@ -11,7 +11,7 @@ import {activityValue} from '../game/investment-activity.mjs';
 import {deskLoanBalance} from '../game/loan-desk.mjs';
 import {recordedWageDeposits} from '../game/living.mjs';
 import {fmtMoney,stocks} from '../game/world.mjs';
-import {HelpGlyph,Icon,LabDialog} from './controls.jsx';
+import {HelpGlyph,Icon,LabDialog,TermHelp} from './controls.jsx';
 import {Select} from './exchange-controls.jsx';
 import {MentalBrain} from './home-art.jsx';
 import {friendAvatars} from '../game/friend-avatar.mjs';
@@ -129,7 +129,7 @@ export function MentalBody({state}) {
 export function SpendingBody({state}) {
   const {rate,extra,estimate}=spendDetails(state),spending=todayLiveSpending(state);
   return <div className="day-spending live-spending">
-    <div className="spent-total"><span><Icon name="receipt"/>오늘 소비</span><strong data-spend-total="">{won(spending?.total??0)}</strong></div>
+    <div className="spent-total"><span><Icon name="spending"/>오늘 소비</span><strong data-spend-total="">{won(spending?.total??0)}</strong></div>
     <section className="day-living"><dl className="day-expense-lines">
       <div><dt>현재 소비 속도</dt><dd data-spend-rate="">{rate}</dd></div>
       <div><dt>자산 합계 비례 추가분</dt><dd data-spend-wealth="">{extra}</dd></div>
@@ -156,7 +156,7 @@ export function DaySlip({title, date, tag, leading, centered=false, focusHeading
 }
 
 export function DayReview({state}) {
-  const {extras,rehabilitation,values}=reviewValues(state);
+  const {otherExpenses,rehabilitation,values}=reviewValues(state);
   const field=name=><span data-day-field={name}>{values[name]}</span>;
   return <div className="day-summary">
     <dl className="day-balance">
@@ -164,11 +164,21 @@ export function DayReview({state}) {
       <Line label="투자 손익"><strong>{field('profit')}</strong></Line>
     </dl>
     <section className="day-midnight" aria-label="예상 정산">
-      <dl className="day-cash-flow"><Line label="하루 예상 소비금액">{field('estimate')}</Line>
-        <Line data-day-extra="" hidden={!extras} label="기타 지출">{field('extra')}</Line>
+      <dl className="day-cash-flow"><Line label={<TermHelp label="하루 예상 소비금액">
+        플레이 중 1분마다 원화로 결제되는 실시간 소비의 하루 예상액이야. 기본 소비에 정신력과 자산에 따른 추가분이 들어가.
+      </TermHelp>}>{field('estimate')}</Line>
+        <Line data-day-extra="" label={<TermHelp label="기타 지출">
+          {otherExpenses.length?<>실시간 소비 외에 오늘 빠져나간 금액이야.
+            <span className="day-extra-items">{otherExpenses.map(([name,amount])=><span key={name}>{name}<b>{won(-amount)}</b></span>)}</span>
+          </>:<>오늘 기타 지출은 0원이야. 살굿, 암시장 구매, 보고서 발급, 협박, 환전 비용, 납부한 대출 이자가 여기에 들어가.</>}
+        </TermHelp>}>{field('extra')}</Line>
         {rehabilitation>0&&<Line label="받은 회생 지원금">{field('rehabilitation')}</Line>}
-        <Line label="고정급 입금 예정">{field('income')}</Line>
-        <Line label="성과급 입금 예정">{field('workshopPay')}</Line>
+        <Line label={<TermHelp label="고정급 입금 예정">
+          게임 시각 00:00에 들어오는 일 고정급이야. 급여 협상에서 합의한 금액이 반영돼.
+        </TermHelp>}>{field('income')}</Line>
+        <Line label={<TermHelp label="성과급 입금 예정">
+          작업장에서 오늘 번 성과급이야. 게임 시각 00:00에 고정급과 따로 입금돼.
+        </TermHelp>}>{field('workshopPay')}</Line>
       </dl>
       <dl className="day-cash-flow day-net"><Line label="예상 합계">{field('net')}</Line></dl>
     </section>

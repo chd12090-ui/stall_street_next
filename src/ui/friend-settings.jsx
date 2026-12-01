@@ -1,28 +1,32 @@
 import {useRef,useState} from 'react';
 import {getRoomSession} from '../game/room-session.mjs';
+import {gameClockRate} from '../game/clock-calendar.mjs';
 import {avatarOffer,avatarUnlocked,equippedAvatar,friendAvatars,friendAvatarSrc} from '../game/friend-avatar.mjs';
 import {limitNickname,nicknameLimit} from '../game/nickname.mjs';
-import {Icon,Sheet} from './controls.jsx';
+import {Icon} from './controls.jsx';
 
 const alertOptions=[
   ['chatAlerts','친구방 메시지','users'],
   ['newsAlerts','소식 알림','news'],
   ['marketAlerts','거래소 알림','market'],
 ];
+const avatarChoices=friendAvatars.map((_,id)=>id).sort((a,b)=>(avatarOffer(a)?.price??0)-(avatarOffer(b)?.price??0));
 
-export function FriendSettings({state,onSave}){
-  const [initial]=useState(()=>{
-    const room=getRoomSession();
-    const alerts=Object.fromEntries(alertOptions.map(([key])=>[key,room?.[key]!==false]));
-    return {nickname:room?.nickname??'',...alerts};
-  });
-  const [draft,setDraft]=useState(initial);
+function saveError(failure){
+  return failure instanceof TypeError||failure?.name==='TimeoutError'
+    ?'연결을 확인하고 다시 저장해 줘.':failure?.message||'설정을 저장하지 못했어. 다시 시도해 줘.';
+}
+
+function ProfileForm({state,room,onSave}){
+  const [savedName,setSavedName]=useState(room?.nickname??'');
+  const [draft,setDraft]=useState(()=>({nickname:savedName}));
   const [saving,setSaving]=useState(false),[error,setError]=useState('');
   const composing=useRef(false);
   const nickname=draft.nickname.trim().normalize('NFC');
   const equipped=equippedAvatar(state);
   const avatar=avatarUnlocked(state,draft.avatar)?draft.avatar:equipped;
-  const changed=nickname!==initial.nickname||avatar!==equipped||alertOptions.some(([key])=>draft[key]!==initial[key]);
+  const offer=avatarOffer(avatar);
+  const changed=nickname!==savedName||avatar!==equipped;
   function change(key,value){
     setError('');
     setDraft(current=>({...current,[key]:value}));
@@ -31,24 +35,28 @@ export function FriendSettings({state,onSave}){
     event.preventDefault();
     if(composing.current||saving||!nickname||!changed)return;
     setSaving(true);
-    try{await onSave({...draft,avatar,nickname});}
-    catch(failure){
-      setError(failure instanceof TypeError||failure.name==='TimeoutError'
-        ?'연결을 확인하고 다시 저장해 줘.':failure.message||'설정을 저장하지 못했어. 다시 시도해 줘.');
+    try{
+      const result=await onSave({avatar,nickname});
+      if(result){
+        setSavedName(result.nickname);
+        setDraft({nickname:result.nickname});
+      }
     }
+    catch(failure){setError(saveError(failure));}
     finally{setSaving(false);}
   }
-  return <Sheet title="설정" theme="friend-settings-sheet">
-    <form className="friend-settings-form" onSubmit={submit}>
+  return <form className="settings-section friend-settings-form" aria-labelledby="settings-profile-title" onSubmit={submit}>
+      <h2 id="settings-profile-title">프로필</h2>
       <section className="friend-avatar-picker" aria-label="아바타 변경">
         <div className="friend-avatar-stage" data-avatar={avatar} aria-hidden="true">
           <img src={friendAvatarSrc(avatar)} alt=""/>
         </div>
         <div className="friend-avatar-strip">
-          <div><b>아바타</b><span aria-live="polite">{friendAvatars[avatar]}</span>
-            {avatar>0&&<span>정신력 +{avatarOffer(avatar).mentalBonus}p / 시간</span>}</div>
+          <div className="friend-avatar-info"><b>아바타</b><span aria-live="polite">{friendAvatars[avatar]}</span>
+            {offer&&<span>시간당 정신력 +{offer.mentalBonus}p</span>}</div>
           <div className="friend-avatar-choices" role="group" aria-label="아바타 선택">
-            {friendAvatars.map((name,id)=>{
+            {avatarChoices.map(id=>{
+              const name=friendAvatars[id];
               const locked=!avatarUnlocked(state,id),hint=locked?name+' · 암시장에서 해금':name;
               return <button key={id} type="button" className="ui-control ui-icon friend-avatar-option"
                 aria-label={hint} title={hint} aria-pressed={id===avatar} disabled={saving||locked}
@@ -65,18 +73,83 @@ export function FriendSettings({state,onSave}){
           onCompositionEnd={event=>{composing.current=false;change('nickname',limitNickname(event.currentTarget.value));}}
           onChange={event=>change('nickname',composing.current?event.target.value:limitNickname(event.target.value))}/>
       </label>
-      <div className="friend-settings-alerts" role="group" aria-labelledby="friend-alerts-label">
-        <b id="friend-alerts-label">게임 내 알림</b>
-        <div className="settings-group">
-          {alertOptions.map(([key,label,icon])=>
-            <button key={key} type="button" className="ui-control settings-command" aria-label={label} aria-pressed={draft[key]}
-              disabled={saving} onClick={()=>change(key,!draft[key])}>
-              <Icon name={icon}/>{label}<span className="settings-audio-value">{draft[key]?'켜짐':'꺼짐'}<i aria-hidden="true"/></span>
-            </button>)}
-        </div>
+      {error&&<p className="settings-error" role="alert">{error}</p>}
+      <button type="submit" className="settings-save ui-control ui-primary" disabled={saving||!nickname||!changed}>{saving?'저장 중…':'프로필 저장'}</button>
+  </form>;
+}
+
+function ToggleValue({enabled,pending}){
+  return <span className="settings-toggle-value">{pending?'저장 중…':enabled?'켜짐':'꺼짐'}<i aria-hidden="true"/></span>;
+}
+
+function Preferences({sound,room,onSave}){
+  const [pending,setPending]=useState(''),[error,setError]=useState('');
+  async function toggle(key,enabled){
+    if(pending)return;
+    setError('');setPending(key);
+    try{await onSave({[key]:enabled});}
+    catch(failure){setError(saveError(failure));}
+    finally{setPending('');}
+  }
+  return <section className="settings-section" aria-labelledby="settings-preferences-title">
+    <h2 id="settings-preferences-title">소리 및 알림</h2>
+    <div className="settings-group">
+      <button type="button" className="settings-command ui-control" data-act="sound" aria-label="효과음" aria-pressed={sound}>
+        <Icon name={sound?'speaker':'mute'}/>효과음<ToggleValue enabled={sound}/>
+      </button>
+      {alertOptions.map(([key,label,icon])=>{
+        const enabled=room?.[key]!==false;
+        return <button key={key} type="button" className="ui-control settings-command" aria-label={label}
+          aria-pressed={enabled} aria-busy={pending===key||undefined} disabled={Boolean(pending)} onClick={()=>toggle(key,!enabled)}>
+          <Icon name={icon}/>{label}<ToggleValue enabled={enabled} pending={pending===key}/>
+        </button>;
+      })}
+    </div>
+    {error&&<p className="settings-error" role="alert">{error}</p>}
+  </section>;
+}
+
+export function SettingsPage({state,onSave}){
+  const room=getRoomSession();
+  const multiplayer=room?.mode==='multiplayer';
+  return <div className="page settings-page">
+    <header className="view-heading">
+      <div className="detail-title">
+        <button type="button" className="detail-back" data-act="settings-back" aria-label="뒤로가기"><Icon name="down"/></button>
+        <h1>설정</h1>
       </div>
-      {error&&<p className="friend-settings-error" role="alert">{error}</p>}
-      <button type="submit" className="btn primary ui-control ui-primary full" disabled={saving||!nickname||!changed}>{saving?'저장 중…':'저장'}</button>
-    </form>
-  </Sheet>;
+    </header>
+    <div className="settings-content">
+      <ProfileForm state={state} room={room} onSave={onSave}/>
+      <Preferences sound={Boolean(state.sound)} room={room} onSave={onSave}/>
+      <section className="settings-section" aria-labelledby="settings-game-title">
+        <h2 id="settings-game-title">게임 관리</h2>
+        <div className="settings-group">
+          {room&&<dl className="settings-session">
+            <div><dt>플레이 방식</dt><dd>{multiplayer?'친구와 플레이':'혼자 봇과 플레이'}</dd></div>
+            {multiplayer&&<div><dt>방 코드</dt><dd>{room.code}</dd></div>}
+          </dl>}
+          {multiplayer&&<button type="button" className="settings-command ui-control" data-act="chat-invite" aria-haspopup="dialog">
+            <Icon name="users"/>친구 초대<i className="settings-forward" aria-hidden="true"/>
+          </button>}
+          <details className="settings-help">
+            <summary className="settings-command ui-disclosure"><Icon name="info"/>플레이 방법</summary>
+            <ol>
+              <li>오늘 운세를 뽑고 새 기사를 읽어.</li><li>장이 열리면 주문의 체결가를 확인할 수 있어.</li>
+              <li>게임 시계는 {gameClockRate}배속이야. 하루 정산은 매일 자정에 진행돼. 손익 순위는 게임 시작 후 7일마다 그 주의 투자 손익으로 정해져.</li>
+            </ol>
+          </details>
+          <button type="button" className="settings-command ui-control" data-act="tutorial-replay" aria-haspopup="dialog">
+            <Icon name="bookmark"/>튜토리얼 다시 보기<i className="settings-forward" aria-hidden="true"/>
+          </button>
+          <button type="button" className="settings-command ui-control" data-act="change-room">
+            <Icon name="home"/>시작 화면으로<i className="settings-forward" aria-hidden="true"/>
+          </button>
+          <button type="button" className="settings-command settings-reset ui-control" data-act="reset-save" aria-haspopup="dialog">
+            <Icon name="reload"/>게임 기록 초기화<i className="settings-forward" aria-hidden="true"/>
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>;
 }
