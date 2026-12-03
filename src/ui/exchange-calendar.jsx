@@ -17,17 +17,16 @@ function CalendarDate({state,day}){
   const events=calendarEvents(state,date);
   const today=state.day===day;
   const label=dateLabel(state,day);
-  const summaries=Object.entries(calendarKinds).flatMap(([kind,name])=>{
-    const matching=events.filter(event=>event.kind===kind);
-    if(!matching.length)return [];
-    return [{kind,title:matching.length===1?matching[0].title:name+' '+matching.length+'건'}];
-  });
+  const eventCount=events.reduce((total,event)=>total+(event.kind==='earnings'?event.companies.length:1),0);
+  const kinds=new Set(events.map(event=>event.kind));
   return <li><button type="button" className="bk-calendar-date" data-act="calendar-day" data-value={date}
     aria-current={today?'date':undefined} aria-haspopup="dialog">
     <strong className="bk-calendar-day-label">{label}</strong>
     <span className="bk-calendar-schedule">
-      {summaries.length?summaries.map(({kind,title})=>
-        <span key={kind} className="bk-calendar-summary"><CalendarMark kind={kind}/>{title}</span>)
+      {eventCount>0?<>
+        {[...kinds].map(kind=><CalendarMark key={kind} kind={kind}/>)}
+        <span>{eventCount}개의 이벤트</span>
+      </>
         :<span className="bk-calendar-no-events">일정 없음</span>}
     </span>
     <Icon name="down"/>

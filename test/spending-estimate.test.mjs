@@ -20,7 +20,7 @@ test('the history lists daily charges only once, at the close of their game day'
   assert.ok(firstReport.includes('<dt>성과급 입금 예정</dt><dd>0원</dd>'));
   const total=chargeLiveSpending(state,at)+chargeLiveSpending(state,at+spendingInterval);
   assert.ok(total>0);
-  assert.doesNotMatch(renderView(AssetsPage,{state,view:'ledger'}),/하루 소비 합계/);
+  assert.doesNotMatch(renderView(AssetsPage,{state,view:'ledger'}),/실시간 소비 합계/);
   const replay=structuredClone(state),before=state.cash;
   settle(state);settle(state);settle(replay);
   const rows=householdLedger(state).filter(row=>row.type==='live-spending');
@@ -28,7 +28,7 @@ test('the history lists daily charges only once, at the close of their game day'
   assert.equal(rows[0].step,288);
   assert.equal(rows[0].legs[0].amount,-total);
   const html=renderView(AssetsPage,{state,view:'ledger'});
-  assert.match(html,/하루 소비 합계<\/h3><div class="st-entry-meta">23:59<\/div>/);
+  assert.match(html,/실시간 소비 합계<\/h3><div class="st-entry-meta">23:59<\/div>/);
   assert.match(html,/고정급 입금<\/h3><div class="st-entry-meta">23:59<\/div>/);
   assert.doesNotMatch(html,/마감|2회 결제 합계/);
   const bill=state.history[0].bill;

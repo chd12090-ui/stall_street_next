@@ -8,11 +8,19 @@ import {operatingJournal} from './company-events.mjs';
 export {companyProfile} from './company-profiles.mjs';
 export {filingEventImpact} from './company-events.mjs';
 
-const QUARTER=4*288, firstQuarter=-12, offset=QUARTER/2, releaseLag=72;
+const dayTicks=288, quarterDays=4, QUARTER=quarterDays*dayTicks;
+const firstQuarter=-12, offset=QUARTER/2, releaseLag=72;
+// Stagger new releases starting with 2028 Q4 so published filings retain their dates.
+const staggeredFrom=8;
+const filingIssuers=stocks.filter(asset=>asset.kind==='주식'&&!asset.archiveOnly&&asset.listed);
+const releaseDayOffsets=new Map(filingIssuers.map((asset,i)=>[asset.code,i%quarterDays*dayTicks]));
 const round=Math.round;
 const bound=(v,min,max)=>Math.min(max,Math.max(min,v));
 const startTick=index=>index*QUARTER-offset;
 const releaseTick=index=>startTick(index+1)+releaseLag;
+const releaseSlot=(releaseTick(0)+marketDayOffset)%dayTicks;
+const baseFilingIndex=tick=>Math.floor((tick-releaseTick(0))/QUARTER);
+const issuerReleaseTick=(asset,index)=>releaseTick(index)+(index<staggeredFrom?0:releaseDayOffsets.get(asset.code)??0);
 const issuerHistories=new Map();
 const noHistory=asset=>({asset,profile:null,history:[],current:null,previous:null,yearAgo:null});
 const freezeRecord=value=>{
@@ -38,10 +46,12 @@ function periodAt(index){
     days:(next-start)/86400000,label:'게임 회계 '+year+'년 '+quarter+'분기'};
 }
 export function filingOnDay(day){
-  const start=day*288-marketDayOffset;
-  const index=Math.ceil((start-releaseTick(0))/QUARTER);
-  const tick=releaseTick(index);
-  return index>=firstQuarter&&tick<start+288?{tick,time:clockText(tick),period:periodAt(index)}:null;
+  const tick=day*dayTicks-marketDayOffset+releaseSlot;
+  const index=baseFilingIndex(tick);
+  if(index<firstQuarter)return null;
+  const date=civilDate(day);
+  const companies=filingIssuers.filter(asset=>asset.listed<=date&&issuerReleaseTick(asset,index)===tick);
+  return companies.length?{tick,time:clockText(tick),period:periodAt(index),companies}:null;
 }
 function phase(code){
   return [...code].reduce((hash,char)=>(hash*31+char.charCodeAt(0))>>>0,0)%997;
@@ -97,7 +107,7 @@ function fxExposure(model,from,through){
 function makeStatement(model,index,opening){
   const {asset,seed,quarterlySales,inventoryHeavy,financial}=model;
   const period=periodAt(index),from=startTick(index),through=startTick(index+1)-1;
-  const publishedTick=releaseTick(index),cycle=index+seed;
+  const publishedTick=issuerReleaseTick(asset,index),cycle=index+seed;
   // Stable bounded volume and order seasonality, keyed to the company and the closed fiscal quarter.
   const season=1+.065*Math.sin(period.quarter*Math.PI/2+seed);
   // New equipment or purchased software can enter service only from the following period.
@@ -241,7 +251,8 @@ function statementsFor(asset,index,periods){
 export function publicCompanyHistory(input,state,periods=9){
   const asset=equityAsset(input),profile=companyProfile(asset),tick=filingMarketTick(state);
   if(!profile||tick==null)return noHistory(asset);
-  const index=Math.floor((tick+offset-releaseLag)/QUARTER)-1;
+  let index=baseFilingIndex(tick);
+  if(tick<issuerReleaseTick(asset,index))index--;
   const history=index<firstQuarter?[]:statementsFor(asset,index,periods);
   return {asset,profile,history,current:history.at(-1)??null,previous:history.at(-2)??null,yearAgo:history.at(-5)??null};
 }

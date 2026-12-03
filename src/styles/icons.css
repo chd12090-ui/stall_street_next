@@ -22,6 +22,7 @@
 .i-plus{--pic:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAJUlEQVR42mNgGPbgPxTjBEyU2jDwBjBi8TNJ+phGY4H2YTAEAADypgUMluKMqgAAAABJRU5ErkJggg==")}
 .i-receipt{--pic:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAN0lEQVR42mNgoBAwovH/k6qPiVIXUGwAC5Few+lFmrng/6AMg/90dQH9wmDgDcDl//94+NR1AQAw2wkengEWLgAAAABJRU5ErkJggg==")}
 .i-spending{--pic:url('/art/glyphs/spending.svg')}
+.i-black-market{--pic:url('/art/glyphs/black-market.svg')}
 .i-reload{--pic:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAVElEQVR42q2SwQ3AMAwCD6v7r+x+K7eJHFO+ziEUgLkSIBwY4NodOwoHrgmesLrJwoHrg5x84rQFuQa4BlmHJDdBHuwgvwzUrOxVt4ZLXLagE/gX3fq9ExTLocxwAAAAAElFTkSuQmCC")}
 .i-shield{--pic:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAT0lEQVR42rWSWxIAMAQDE9P7X1kvUJr04ZOxEQD7yK4YYnMJoapU9QcuwwVQBVDMYThqLyykCshfS2wBNMfnagL1sfjlleGqu755uuj2pBN3wg0agbhoIQAAAABJRU5ErkJggg==")}
 .i-spark{--pic:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAASUlEQVR42mNgIAz+45NkYqAQMFFiOyku+D8gXvhPjTBANxDDUEZybYbpZyRDE4rFpLqAkZgwYMRhMMWByEiqAYzUdgHZgLa5EQBZcQoXx9oNyQAAAABJRU5ErkJggg==")}
@@ -61,7 +62,7 @@
 .i-market-grid{--pic:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAHklEQVR4nGNgGDTgPxZAjNyoAYMKDHwYDAMDBgwAAIb3joAbjQ4cAAAAAElFTkSuQmCC")}
 .i-market-domestic{--pic:url('/art/glyphs/market-domestic.svg')}
 .i-market-globe{--pic:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAASUlEQVR4nGNgoAX4jwNQpJkoQ3ApJsoQZElsipDlMOSx2YjLAKyGUM0AUgH1DRi4MEAXxGcAVs24woKQOFGGkKSZkCFEaSYVAABJxq5g/eS0HAAAAABJRU5ErkJggg==")}
-.i-market-fund{--pic:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAaElEQVQ4y7WSUQ7AIAhDecT7X3n7GYYRmehiv5RQqK0iJ3A9yO4eLRJng0VEAKymVXK2SKukDLq6Par4raBVmrxpwyccUQAw8wZAd8m91w7+k1TI5ovG4mqkL3fLsl0qw3iyQV9xbuMGOo1EAovYW4UAAAAASUVORK5CYII=")}
+.i-market-fund{--pic:url('/art/glyphs/market-fund.svg')}
 .i-friend-invite{--pic:url('/art/glyphs/friend-invite.svg')}
 .i-gear{--pic:url('/art/glyphs/gear.svg')}
 .i-trophy{--pic:url('/art/glyphs/trophy.svg')}

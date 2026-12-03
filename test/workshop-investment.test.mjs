@@ -7,6 +7,22 @@ import {startLive,syncLiveClock} from '../src/game/live-clock.mjs';
 import {actualTimestamp,gameDayStart} from '../src/game/clock-calendar.mjs';
 import {householdLedger,householdLedgerTotals} from '../src/game/status.mjs';
 import {closedAmounts,closingNetAssets,reviewValues} from '../src/game/day-report.mjs';
+import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
+
+test('both subcontract upgrades are available in their own cards without selecting a category',async()=>{
+  const {SubcontractPage}=await loadJsx(new URL('../src/ui/rhythm/SubcontractPage.jsx',import.meta.url));
+  const state=initial(),view=()=>renderView(SubcontractPage,{state});
+  const initialView=view();
+  assert.match(initialView,/class="subcontract-controls"><section[^>]*data-kind="staff".*?<\/section><section[^>]*data-kind="productivity"/);
+  assert.match(initialView,/data-kind="staff" data-level="0"><span>직원 1명 고용<\/span>/);
+  assert.match(initialView,/data-kind="productivity" data-level="0" disabled="" aria-describedby="subcontract-productivity-status"/);
+  assert.match(initialView,/Lv\. 0 <span class="workshop-upgrade-limit">\/ 50<\/span>/);
+  assert.doesNotMatch(initialView,/하청 관리 항목|aria-pressed/);
+  assert.equal(buyWorkshopInvestment(state,'staff',0),'');
+  const staffed=view();
+  assert.match(staffed,/data-kind="productivity" data-level="0"><span>생산량 강화<\/span>/);
+  assert.match(staffed,/class="workshop-upgrade-level">1 <span class="workshop-upgrade-limit">\/ 3명<\/span>/);
+});
 
 test('press purchases check the quoted level, unreserved funds and independent caps',()=>{
   const s=initial();

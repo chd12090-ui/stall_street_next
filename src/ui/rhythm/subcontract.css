@@ -3,16 +3,13 @@
   flex:none;display:grid;grid-template-areas:"scene";min-width:0;
   background:#39443a
 }
-.subcontract-toolbar{grid-area:scene;align-self:start;z-index:1;min-width:0;pointer-events:none}
-.subcontract-toolbar button{pointer-events:auto}
 .subcontract-heading{
+  grid-area:scene;align-self:start;z-index:1;min-width:0;
   padding:var(--screen-safe-top) var(--page-gutter) 0;
   text-shadow:1px 2px #303930
 }
 .subcontract-heading h1{white-space:nowrap}
 .subcontract-heading .detail-back:is(:hover,:active){background:#35423b}
-.subcontract-choices{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-inline:var(--page-gutter)}
-.subcontract-choices button{display:flex;align-items:center;min-height:var(--control-regular);padding:0}
 .subcontract-wallet{
   display:inline-flex;align-items:center;gap:5px;color:var(--upgrade-accent);font-weight:700;
   white-space:nowrap
@@ -69,9 +66,17 @@
 @media(prefers-reduced-motion:reduce){
   .subcontract-room *{animation-play-state:paused}
 }
-.subcontract-management[data-kind="productivity"]{--upgrade-accent:#b5d7b6;--upgrade-bevel:#78977a}
-.subcontract-income{display:grid;gap:5px}
-.subcontract-income>div{display:flex;align-items:baseline;justify-content:space-between;gap:4px 8px;flex-wrap:wrap}
+.subcontract-management{padding-block-end:var(--page-bottom)}
+.subcontract-income{display:flex;align-items:baseline;justify-content:space-between;gap:4px 8px;flex-wrap:wrap}
 .subcontract-income dt{color:var(--upgrade-muted)}
-.subcontract-income dd{font-weight:650}
-.subcontract-management .workshop-upgrade-footer p{margin-block-end:6px}
+.subcontract-income strong{color:var(--upgrade-accent);font:normal var(--type-lead)/1.35 var(--pixel)}
+.subcontract-controls{display:grid;gap:9px}
+.subcontract-control{
+  min-width:0;display:grid;gap:8px;padding:10px 11px;
+  border:1px solid var(--upgrade-rule);background:#2b3d37;box-shadow:0 2px #1b2e2a
+}
+.subcontract-control[data-kind="productivity"]{--upgrade-accent:#b5d7b6;--upgrade-bevel:#78977a}
+.subcontract-control h2{display:flex;align-items:center;gap:6px}
+.subcontract-control h2 .ico{--is:17px;color:var(--upgrade-accent)}
+.subcontract-control .i-crew{--pic:url('/art/glyphs/workshop-crew.svg')}
+.subcontract-control .workshop-upgrade-effect{padding-block:6px}

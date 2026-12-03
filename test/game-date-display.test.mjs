@@ -24,7 +24,7 @@ test('game dates agree across the map, quote screens and report archive',()=>{
   assert.match(assets,/aria-label="내 순자산 설명" aria-expanded="false".*aria-label="자산 합계 설명" aria-expanded="false"/);
   assert.doesNotMatch(assetsHeader,/Day|KST|\d{2}:\d{2}/);
   assert.match(assets,/<h2>투자<\/h2>.*?<h2>소득<\/h2>.*?<h2>계좌 잔액<\/h2>/);
-  assert.match(assets,/누적급여<\/dt><dd>0원<\/dd>/);
+  assert.match(assets,/누적 소득<\/dt><dd>0원<\/dd>/);
   assert.doesNotMatch(assets,/보유 종목 분석|내 분석 메모/);
   openAtlasRoute('arden');
   assert.match(atlasPage(state),/게임 정치 일정<\/small><time[^>]*>Day \d+/);
@@ -77,23 +77,23 @@ test('workshop income appears in the asset forecast and settles once, preserving
   const dailyPay=1_500,wageLine=value=>'<dt>성과급</dt><dd>'+fmtMoney(value)+'</dd>';
   recordWorkshopShift(state,{id:'test-shift',time:Date.now(),chartId:'signal',pay:dailyPay,accuracy:80,endedEarly:true});
   assert.equal(workshopWages(upgrade(JSON.parse(JSON.stringify(state)))),dailyPay);
-  assert.match(income(),/<dt>고정급<\/dt><dd>500,000원<\/dd>.*<dt>누적급여<\/dt><dd>459,286원<\/dd>/);
+  assert.match(income(),/<dt>고정급<\/dt><dd>500,000원<\/dd>.*<dt>누적 소득<\/dt><dd>459,286원<\/dd>/);
   assert.ok(income().includes(wageLine(dailyPay)));
   settle(state);
   assert.equal(state.history.at(-1).bill.workshopPay,dailyPay);
   assert.ok(income().includes(wageLine(dailyPay)));
-  assert.ok(income().includes('<dt>누적급여</dt><dd>'+fmtMoney(459_286+ECON.salary+dailyPay)+'</dd>'));
+  assert.ok(income().includes('<dt>누적 소득</dt><dd>'+fmtMoney(459_286+ECON.salary+dailyPay)+'</dd>'));
   nextDay(state);
   assert.ok(income().includes(wageLine(0)));
   const report=day=>renderView(SettlementSummary,{state,day,detailed:true});
-  assert.match(report(0),/<dt>이전 급여 정산 입금<\/dt><dd>114,286원<\/dd>/);
+  assert.match(report(0),/<dt>이전 소득 입금<\/dt><dd>114,286원<\/dd>/);
   assert.match(report(1),/<dt>고정급 입금<\/dt><dd>300,000원<\/dd><\/div><div><dt>성과급 입금<\/dt><dd>45,000원<\/dd>/);
   assert.ok(report(2).includes('<dt>성과급 입금</dt><dd>'+fmtMoney(dailyPay)+'</dd>'));
   const payRows=householdLedger(state).filter(row=>row.type==='salary'||row.type==='performance-pay');
   assert.deepEqual(payRows.map(({day,title,legs})=>[day,title,legs[0].amount]),[
     [2,'성과급 입금',dailyPay],[2,'고정급 입금',ECON.salary],
     [1,'성과급 입금',45_000],[1,'고정급 입금',300_000],
-    [0,'이전 급여 정산 입금',114_286],
+    [0,'이전 소득 입금',114_286],
   ]);
   assert.ok(payRows[0].seq>payRows[1].seq);
   assert.equal(householdLedgerTotals(payRows).income,459_286+ECON.salary+dailyPay);

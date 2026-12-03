@@ -134,12 +134,13 @@ function MarketFilters({scope}){
 }
 function Overview({initial:state}){
   const scope=broker.matchingInstruments();
-  return <div className="broker bk-overview"><header className="bk-toolbar view-heading"><h1>거래소</h1>
+  return <div className="broker bk-overview" role="region" aria-label="거래소"><header className="bk-toolbar view-heading">
     <IndexTicker initial={state}/>
     <div className="bk-toolbar-actions">
       <button className="bk-toolbar-button" type="button" data-act="market-search"
         aria-haspopup="dialog" aria-label="종목 검색 열기" title="종목 검색"><Icon name="search"/></button>
       <button className="bk-toolbar-button" type="button" data-act="tab" data-tab="market/calendar" aria-label="캘린더" title="캘린더"><Icon name="calendar"/></button>
+      <button className="bk-toolbar-button" type="button" data-act="shop" aria-haspopup="dialog" aria-label="암시장" title="암시장"><Icon name="black-market"/></button>
     </div></header>
     <svg className="bk-spark-ink" width="0" height="0" aria-hidden="true" focusable="false"><defs>
       <linearGradient id="bk-trend-fill" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="3" y2="30">

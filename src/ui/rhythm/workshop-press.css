@@ -50,7 +50,7 @@ button[aria-pressed="true"]>.workshop-upgrade-tag{
 button[aria-pressed="true"]>.workshop-upgrade-tag::before{background:#34463a;border-color:#34463a}
 .press-part[aria-pressed="true"]::before{border-color:#f1d196;opacity:1}
 button:focus-visible>.workshop-upgrade-tag{outline:2px solid var(--focus-ring);outline-offset:3px}
-:is(.press-part,.subcontract-choices button):focus-visible{outline:0}
+.press-part:focus-visible{outline:0}
 @media(hover:hover){button:hover>.workshop-upgrade-tag{filter:brightness(1.12)}}
 .workshop-upgrade-console{
   position:relative;flex:1 0 auto;display:flex;flex-direction:column;
@@ -81,7 +81,7 @@ button:focus-visible>.workshop-upgrade-tag{outline:2px solid var(--focus-ring);o
 }
 .workshop-upgrade-buy strong{display:inline-flex;align-items:center;gap:5px}
 .workshop-upgrade-buy .ico{--is:15px}
-#frame:is([data-section="workshop-press"],[data-section="workshop-subcontract"]) #toast{
+#frame[data-section="workshop-press"] #toast{
   bottom:calc(var(--nav-height) + var(--control-regular) + var(--page-bottom) + 9px)
 }
 @media(max-height:660px){

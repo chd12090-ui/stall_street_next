@@ -25,6 +25,30 @@ test('exchange dates use listing records and the same releases as public filings
   assert.ok(publicCompanyHistory(symbolIndex.BMEM,filing.tick-1).current.publishedTick<filing.tick);
 });
 
+test('new earnings releases are spread across four days and remain private until the scheduled time',()=>{
+  const firstDay=calendarDay('2026-12-20');
+  const state={...initial(),day:firstDay,clockMode:'kst'};
+  const groups=Array.from({length:4},(_,i)=>{
+    const day=firstDay+i,date=civilDate(day),filing=filingOnDay(day);
+    const earnings=calendarEvents(state,date).find(event=>event.kind==='earnings');
+    assert.equal(earnings.time,'15:00');
+    assert.equal(earnings.upcoming,true);
+    assert.deepEqual(earnings.companies,filing.companies);
+    assert.ok(earnings.companies.length>0);
+    for(const company of earnings.companies){
+      const {current,previous}=publicCompanyHistory(company,filing.tick);
+      assert.deepEqual(current.period,filing.period);
+      assert.equal(current.publishedTick,filing.tick);
+      assert.equal(current.publishedLabel,date+' '+earnings.time);
+      assert.equal(publicCompanyHistory(company,filing.tick-1).current,previous);
+    }
+    return earnings.companies.map(company=>company.code);
+  });
+  const codes=stocks.filter(asset=>asset.kind==='주식'&&!asset.archiveOnly&&asset.listed<=civilDate(firstDay))
+    .map(asset=>asset.code);
+  assert.deepEqual(groups.flat().sort(),codes.sort());
+});
+
 test('a calendar day sheet shows disclosure details or a message for an empty date',async()=>{
   const {CalendarDaySheet}=await loadJsx(new URL('../src/ui/exchange-calendar.jsx',import.meta.url));
   const start=calendarDay('2026-11-25');
@@ -56,6 +80,10 @@ test('calendar rows remain consecutive across a civil month boundary and match t
     Array.from({length:18},(_,i)=>i+4));
   assert.match(list,/이전 일정/);
   assert.match(list,/data-value="2026-12-01" aria-current="date"[^>]*><strong class="bk-calendar-day-label">Day7<\/strong>/);
-  assert.doesNotMatch(list,/>오늘</);
-  assert.match(list,/장터마트 지역 유통 자회사 합병 안건/);
+  assert.doesNotMatch(list,/>오늘<|분기 실적 발표|장터마트 지역 유통 자회사 합병 안건/);
+  const earnings=filingOnDay(calendarDay('2026-12-08'));
+  const mixedDay=list.match(/data-value="2026-12-08"[^>]*>.*?<\/button>/)?.[0];
+  assert.ok(mixedDay);
+  assert.match(mixedDay,/data-kind="merger".*data-kind="earnings"/);
+  assert.ok(mixedDay.includes((earnings.companies.length+1)+'개의 이벤트'));
 });

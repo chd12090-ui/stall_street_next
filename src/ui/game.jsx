@@ -101,6 +101,9 @@ function Dialog(props){
     case 'market-search':return <MarketSearchSheet state={state}/>;
     case 'game-clock':return <GameClockSheet state={state}/>;
     case 'day-summary':return <DaySlip title="하루 정산" date={dayLabel(state)}><DayReview state={state}/></DaySlip>;
+    case 'home-shop':return <section className="sheet shop-sheet" role="dialog" aria-modal="true" aria-label="쇼핑하기">
+      <button type="button" className="shop-close ui-control ui-icon" data-act="dismiss" aria-label="닫기"><Icon name="close"/></button>
+    </section>;
     case 'shop':return <ShopSheet sound={state.sound} state={state} problem={modal.problem}/>;
     case 'ai-forecast':return <Sheet title="AI 안경" theme="ai-forecast-sheet"><ForecastBody state={state} index={modal.index} prediction={modal.prediction}/></Sheet>;
     case 'settlement-report':return <SettlementSummary state={state} day={modal.day} notices={notices} detailed={modal.detailed}/>;

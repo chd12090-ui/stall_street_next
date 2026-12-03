@@ -16,6 +16,8 @@ const sumOnDay=(rows,day,field)=>(rows??[]).reduce((sum,row)=>sum+(row.day===day
 
 const ritualSpend=(state,day)=>sumOnDay(state.ritualCharges,day,'cost')+(state.ritualPending?.day===day?state.ritualPending.cost:0);
 const glassesSpend=(state,day)=>sumOnDay(glassesPurchases(state),day,'cost');
+const interestPaidOnDay=(state,day)=>sumOnDay(state.credit?.ledger,day,'interest')+
+  sumOnDay(state.loanDesk?.ledger,day,'interest')+sumOnDay(state.loanDesk?.ledger,day,'upfrontInterest');
 
 export function closingNetAssets(state,record,ledger){
   if(Number.isFinite(record.netAssets))return record.netAssets;
@@ -66,7 +68,8 @@ export function closedAmounts(state, record) {
   const avatars=(state.avatarPurchases??[]).filter(row=>row.day===record.day);
   return {bill,paid,purchase,live,refund,intimidation,spy,ritual,glasses:glassesSpend(state,record.day),avatars,
     workshopExpenses:workshopExpenses(state,record.day),dividends,rehabilitation,
-    repayment,bankInterest,deskInterest,exchangeCost,sales,netAssets:closingNetAssets(state,record,ledger)};
+    repayment,bankInterest,deskInterest,exchangeCost,paidInterest:interestPaidOnDay(state,record.day),
+    sales,netAssets:closingNetAssets(state,record,ledger)};
 }
 
 const flow=amount=>(amount>0?'+':'')+won(amount);
@@ -84,8 +87,7 @@ export function reviewValues(state){
     ['협박 비용',sumOnDay(state.intimidationCharges,day,'cost')],
     ['염탐 보고서',sumOnDay(state.spyCharges,day,'cost')],
     ['환전 비용',sumOnDay(state.fxLog,day,'cost')],
-    ['낸 대출 이자',sumOnDay(state.credit?.ledger,day,'interest')+
-      sumOnDay(state.loanDesk?.ledger,day,'interest')+sumOnDay(state.loanDesk?.ledger,day,'upfrontInterest')],
+    ['납부한 대출 이자',interestPaidOnDay(state,day)],
   ].filter(([,amount])=>amount>0);
   const extras=otherExpenses.reduce((sum,[,amount])=>sum+amount,0);
   return {extras,otherExpenses,rehabilitation,values:{

@@ -1,10 +1,10 @@
-import {memo,useState} from 'react';
+import {memo} from 'react';
 import {exchangeable} from '../../game/market.mjs';
 import {fmtMoney} from '../../game/world.mjs';
 import {subcontractBaseRate,subcontractPay,workshopInvestment} from '../../game/workshop-investment.mjs';
 import {subcontractClockUpdates} from '../../game/exchange-events.mjs';
 import {workerFaceRects,workerFacesPath,workerFacesSize} from '../../game/rhythm/worker-faces.js';
-import {Icon} from '../controls.jsx';
+import {Icon,TermHelp} from '../controls.jsx';
 import {useViewUpdate} from '../exchange-controls.jsx';
 
 function WorkerPortrait({avatar,...props}){
@@ -222,43 +222,33 @@ const SubcontractRoom=memo(function SubcontractRoom({count,ratePerWorker}){
 });
 
 const subcontractOptions={
-  staff:{title:'직원 고용',metric:'초당 합계',action:'직원 1명 고용',complete:'전원 고용 완료'},
-  productivity:{title:'생산량',metric:'초당 수입 (1명)',action:'생산량 강화',complete:'최대 생산량 도달'},
+  staff:{title:'직원 고용',icon:'crew',metric:'초당 합계',action:'직원 1명 고용',complete:'전원 고용 완료'},
+  productivity:{title:'생산량',icon:'gear',metric:'초당 수입 (1명)',action:'생산량 강화',complete:'최대 생산량 도달'},
 };
 
-function SubcontractControls({state,kind,staff,quote,cash}){
+function SubcontractControl({kind,quote,cash,open,locked=false}){
   const option=subcontractOptions[kind],hire=kind==='staff',full=quote.nextValue===null;
-  const locked=!hire&&staff.level===0;
   const shortfall=full?0:Math.max(0,quote.cost-cash);
   const status=locked?'직원을 고용하면 강화할 수 있어.':shortfall?'원화 '+fmtMoney(shortfall)+' 부족':'';
-  return <section id="subcontract-upgrade-controls" className="workshop-upgrade-console subcontract-management"
-    data-kind={kind} aria-labelledby="subcontract-upgrade-title">
-    <div className="workshop-upgrade-description">
-      <div className="workshop-upgrade-heading">
-        <h2 id="subcontract-upgrade-title">{option.title}</h2>
-        <span className="workshop-upgrade-level">{hire?'':'Lv. '}{quote.level}{' '}
-          <span className="workshop-upgrade-limit">/ {quote.maxLevel}{hire?'명':''}</span></span>
-      </div>
-      <p className="workshop-upgrade-note">게임 시간 1초마다 수입이 쌓여. 자정에 성과급으로 입금돼.</p>
-    </div>
+  const titleId='subcontract-'+kind+'-title',statusId='subcontract-'+kind+'-status';
+  return <section className="subcontract-control" data-kind={kind} aria-labelledby={titleId}>
+    <header className="workshop-upgrade-heading">
+      <h2 id={titleId}><Icon name={option.icon}/>{option.title}</h2>
+      <span className="workshop-upgrade-level">{hire?'':'Lv. '}{quote.level}{' '}
+        <span className="workshop-upgrade-limit">/ {quote.maxLevel}{hire?'명':''}</span></span>
+    </header>
     <dl className="workshop-upgrade-effect">
       <dt>{option.metric}</dt>
       <dd>{fmtMoney(quote.value)}{!full&&<><span aria-hidden="true">→</span>
         <span className="sr-only">{hire?'고용 후':'강화 후'} </span><strong>{fmtMoney(quote.nextValue)}</strong></>}</dd>
     </dl>
-    <dl className="subcontract-income">
-      <div><dt>오늘 하청 수입</dt><dd><SubcontractEarnings initial={state}/></dd></div>
-      {!hire&&<div><dt>초당 합계</dt><dd>{fmtMoney(staff.value)}</dd></div>}
-    </dl>
-    <div className="workshop-upgrade-footer">
-      {status&&<p id="subcontract-upgrade-status" className="workshop-upgrade-note">{status}</p>}
-      <button type="button" className="ui-control ui-primary workshop-upgrade-buy" data-act="workshop-buy"
-        data-kind={kind} data-level={quote.level} disabled={full||locked||shortfall>0||state.phase!=='open'}
-        aria-describedby={status?'subcontract-upgrade-status':undefined}>
-        <span>{full?option.complete:option.action}</span>
-        {!full&&<strong><Icon name="coin"/>{fmtMoney(quote.cost)}</strong>}
-      </button>
-    </div>
+    <button type="button" className="ui-control ui-primary workshop-upgrade-buy" data-act="workshop-buy"
+      data-kind={kind} data-level={quote.level} disabled={full||locked||shortfall>0||!open}
+      aria-describedby={status?statusId:undefined}>
+      <span>{full?option.complete:option.action}</span>
+      {!full&&<strong><Icon name="coin"/>{fmtMoney(quote.cost)}</strong>}
+    </button>
+    {status&&<p id={statusId} className="workshop-upgrade-note">{status}</p>}
   </section>;
 }
 
@@ -268,24 +258,26 @@ function SubcontractEarnings({initial}){
 }
 
 export function SubcontractPage({state}){
-  const [kind,setKind]=useState('staff');
   const {staff,productivity}=workshopInvestment(state);
-  const cash=exchangeable(state,'KRW');
+  const cash=exchangeable(state,'KRW'),open=state.phase==='open';
   return <section className="workshop-upgrade-page subcontract-page" aria-labelledby="subcontract-title">
     <div className="subcontract-scene">
-      <div className="subcontract-toolbar">
-        <header className="view-heading subcontract-heading">
-          <div className="detail-title"><button type="button" className="detail-back" data-act="workshop-back" aria-label="뒤로가기"><Icon name="down"/></button>
-            <h1 id="subcontract-title">2차 하청</h1></div>
-          <span className="subcontract-wallet"><span className="sr-only">사용 가능 원화 </span><Icon name="coin"/>{fmtMoney(cash)}</span>
-        </header>
-        <div className="subcontract-choices" role="group" aria-label="하청 관리 항목">
-          {Object.entries(subcontractOptions).map(([id,{title}])=><button key={id} type="button" aria-pressed={kind===id}
-            aria-controls="subcontract-upgrade-controls" onClick={()=>setKind(id)}><span className="workshop-upgrade-tag">{title}</span></button>)}
-        </div>
-      </div>
+      <header className="view-heading subcontract-heading">
+        <div className="detail-title"><button type="button" className="detail-back" data-act="workshop-back" aria-label="뒤로가기"><Icon name="down"/></button>
+          <h1 id="subcontract-title">2차 하청</h1></div>
+        <span className="subcontract-wallet"><span className="sr-only">사용 가능 원화 </span><Icon name="coin"/>{fmtMoney(cash)}</span>
+      </header>
       <SubcontractRoom count={staff.level} ratePerWorker={productivity.value}/>
     </div>
-    <SubcontractControls state={state} kind={kind} staff={staff} quote={kind==='staff'?staff:productivity} cash={cash}/>
+    <div className="workshop-upgrade-console subcontract-management">
+      <dl className="subcontract-income">
+        <dt><TermHelp label="오늘 하청 수입">게임 시간 1초마다 수입이 쌓여. 자정에 성과급으로 입금돼.</TermHelp></dt>
+        <dd><SubcontractEarnings initial={state}/></dd>
+      </dl>
+      <div className="subcontract-controls">
+        <SubcontractControl kind="staff" quote={staff} cash={cash} open={open}/>
+        <SubcontractControl kind="productivity" quote={productivity} cash={cash} open={open} locked={staff.level===0}/>
+      </div>
+    </div>
   </section>;
 }

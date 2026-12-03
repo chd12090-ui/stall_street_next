@@ -38,6 +38,9 @@ test('the exchange starts with twelve active listings and keeps all listings sea
   }
   assert.match(market,/data-tab="market\/calendar" aria-label="캘린더"/);
   assert.match(market,/aria-label="시장 지수".*한국지수.*data-act="market-search" aria-haspopup="dialog".*i-search.*aria-label="캘린더"/);
+  assert.match(market,/<header class="bk-toolbar view-heading"><div class="bk-index-ticker"/);
+  assert.match(market,/aria-label="캘린더".*?<\/button><button[^>]*data-act="shop" aria-haspopup="dialog" aria-label="암시장"[^>]*>.*?i-black-market/);
+  assert.doesNotMatch(market,/<h1>거래소<\/h1>/);
   assert.match(market,/class="bk-quote-move bk-\w+ bk-index-change">.*?[\d.]+%<\/span>/);
   assert.match(market,/<h2>보유 종목<\/h2>.*class="bk-empty-hold-cat" aria-hidden="true".*보유한 종목이 없어요/);
   assert.doesNotMatch(market,/bk-product-tabs|data-act="chat-share"|bk-wallet-exchange|<input[^>]*id="bk-search"|거래량순/);

@@ -120,7 +120,7 @@ export function HomeHud({state,workshop=false,playing=false}){
   const net=workshop?'':panelMoney(netWealth(state,investment.value));
   const spent=workshop?'':fmtMoney(todayLiveSpending(state)?.total??0);
   const accounts=<div className="pov-widget-column pov-accounts">
-    {workshop?<HomeTime initial={state}/>:<button type="button" className="pov-budget" data-act="spending" aria-haspopup="dialog" aria-label={'오늘 소비 '+spent}>
+    {workshop?<HomeTime initial={state}/>:<button type="button" className="pov-budget" data-act="spending" aria-haspopup="dialog" aria-label={'오늘 실시간 소비 '+spent}>
       <Icon name="spending"/><strong data-pov-budget="">{spent}</strong></button>}
     <HomeInvestment investment={investment} disabled={playing}/>
   </div>;
@@ -164,7 +164,7 @@ export function HomePage({state,options,avatar=0}) {
       <div className="pov-actions"><button className="scene-action pov-fortune ui-control" data-act="fortune"
         {...todayAction(dayOpen&&!state.luck)}><Icon name="fortune-slot"/><span data-pov-fortune="">{state.luck?'운세 확인':'운세 뽑기'}</span></button>
         <button className="scene-action ui-control" data-act="day-summary"><Icon name="receipt"/>하루 정산</button>
-        <button type="button" className="scene-action ui-control" data-act="shop" aria-haspopup="dialog"><Icon name="news-stock"/>쇼핑하기</button>
+        <button type="button" className="scene-action ui-control" data-act="home-shop" aria-haspopup="dialog"><Icon name="news-stock"/>쇼핑하기</button>
       </div>
     </div>
   </section>;

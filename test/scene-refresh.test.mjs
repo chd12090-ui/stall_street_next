@@ -32,7 +32,7 @@ test('home updates headlines, day and fortune while keeping the same artwork and
   assert.match(after,/data-pov-fortune="">운세 확인</);
   assert.match(after,/data-act="article" data-value="next"/);
   assert.match(after,/data-headline="">새 기사</);
-  assert.match(after,/data-act="spending"[^>]*aria-label="오늘 소비 0원"><i[^>]+i-spending[^>]*><\/i><strong data-pov-budget="">0원<\/strong>/);
+  assert.match(after,/data-act="spending"[^>]*aria-label="오늘 실시간 소비 0원"><i[^>]+i-spending[^>]*><\/i><strong data-pov-budget="">0원<\/strong>/);
   assert.match(after,/data-tab="home\/workshop"[^>]*>.*?class="home-switch-label">일하기</);
   assert.doesNotMatch(after,/급여 협상/);
   assert.doesNotMatch(after,/analysis-archive|분석 메모/);

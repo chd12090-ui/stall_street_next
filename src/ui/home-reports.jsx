@@ -129,7 +129,7 @@ export function MentalBody({state}) {
 export function SpendingBody({state}) {
   const {rate,extra,estimate}=spendDetails(state),spending=todayLiveSpending(state);
   return <div className="day-spending live-spending">
-    <div className="spent-total"><span><Icon name="spending"/>오늘 소비</span><strong data-spend-total="">{won(spending?.total??0)}</strong></div>
+    <div className="spent-total"><span><Icon name="spending"/>오늘 실시간 소비</span><strong data-spend-total="">{won(spending?.total??0)}</strong></div>
     <section className="day-living"><dl className="day-expense-lines">
       <div><dt>현재 소비 속도</dt><dd data-spend-rate="">{rate}</dd></div>
       <div><dt>자산 합계 비례 추가분</dt><dd data-spend-wealth="">{extra}</dd></div>
@@ -195,11 +195,28 @@ function ReportTotal({amount}) {
   return <div className="spent-total"><span><Icon name="receipt"/>순자산 합계</span><strong>{won(amount)}</strong></div>;
 }
 
-function SettlementHighlights({row,amounts}) {
-  const salary=amounts.bill?.income;
+function settlementSpending({bill,paid,purchase,live,intimidation,ritual,glasses,avatars,workshopExpenses,spy,exchangeCost,paidInterest}){
+  const conversionCost=(bill?.conversions??[]).reduce((total,{cost})=>total+(cost??0),0);
+  const extras=[
+    ['이전 소비 기록',paid+(purchase?.amount??0)],
+    ['협박 비용',intimidation],
+    ['살굿 제물',ritual],
+    ['AI 안경 구매',glasses],
+    ...avatars.map(({avatar,cost})=>[friendAvatars[avatar]+' 해금',cost]),
+    ...workshopExpenses,
+    ['염탐 보고서 발급',spy],
+    ['일반 환전 비용',exchangeCost],
+    ['자동 환전 비용',conversionCost],
+    ['납부한 대출 이자',paidInterest],
+  ].filter(([,amount])=>amount>0);
+  return [['실시간 소비',live],...extras];
+}
+
+function SettlementHighlights({row,income,spending}) {
+  const spendingTotal=spending.reduce((total,[,amount])=>total+amount,0);
   return <dl className="day-expense-lines settlement-highlights">
-    {Number.isFinite(salary)&&<Line label="급여 입금 합계">{won(salary)}</Line>}
-    <Line label="실시간 소비">{won(amounts.live)}</Line>
+    {Number.isFinite(income)&&<Line label="소득">{won(income)}</Line>}
+    <Line label="소비">{won(spendingTotal)}</Line>
     {Number.isFinite(row.gains)&&<Line label="투자 손익">{row.gains>0?'+':''}{won(row.gains)}</Line>}
   </dl>;
 }
@@ -212,27 +229,22 @@ function SettlementDate({state,row}){
   </div>;
 }
 
-function ClosedReport({row,amounts}) {
-  const {bill,paid,purchase,live,refund,intimidation,spy,ritual,glasses,avatars,dividends,rehabilitation,
-    repayment,bankInterest,deskInterest,exchangeCost,sales}=amounts;
+function ClosedReport({row,amounts,spending}) {
+  const {bill,refund,dividends,rehabilitation,repayment,bankInterest,deskInterest,sales}=amounts;
   const bondInterest=(row.dividends??[]).reduce((sum,r)=>sum+(stocks[r.i]?.bond?r.amountKRW:0),0);
   const bank=row.credit,desk=row.loanDesk,conversions=bill?.conversions??[],wages=recordedWageDeposits(bill);
-  return <><ReportSection title="입금">
+  return <><ReportSection title="소득">
       {wages.length?wages.map(({type,title,amount})=><Line key={type} label={title}>{won(amount)}</Line>):
-        <Line label="급여 입금">기록 없음</Line>}
+        <Line label="입금 내역">기록 없음</Line>}
+    </ReportSection>
+    {(dividends>0||refund>0||rehabilitation>0)&&<ReportSection title="기타 입금">
       {dividends>bondInterest&&<Line label="받은 배당금 (원화로)">{won(dividends-bondInterest)}</Line>}
       {bondInterest>0&&<Line label="받은 채권 이자 (원화로)">{won(bondInterest)}</Line>}
       {refund>0&&<Line label="식비 환급">{won(refund)}</Line>}
       {rehabilitation>0&&<Line label="회생 지원금">{won(rehabilitation)}</Line>}
-    </ReportSection>
-    <ReportSection title="소비"><Line label="실시간 소비">{won(live)}</Line>
-      {(paid>0||purchase?.amount>0)&&<Line label="이전 소비 기록">{won(paid+(purchase?.amount??0))}</Line>}
-      {intimidation>0&&<Line label="협박 비용">{won(intimidation)}</Line>}
-      {ritual>0&&<Line label="살굿 제물">{won(ritual)}</Line>}
-      {glasses>0&&<Line label="AI 안경 구매">{won(glasses)}</Line>}
-      {avatars.map(({avatar,cost})=><Line key={avatar} label={friendAvatars[avatar]+' 해금'}>{won(cost)}</Line>)}
-      {amounts.workshopExpenses.map(([label,cost])=><Line key={label} label={label}>{won(cost)}</Line>)}
-      {spy>0&&<Line label="염탐 보고서 발급">{won(spy)}</Line>}
+    </ReportSection>}
+    <ReportSection title="소비">
+      {spending.map(([label,amount])=><Line key={label} label={label}>{won(amount)}</Line>)}
     </ReportSection>
     <ReportSection title="대출"><Line label="이날 붙은 은행 이자">{won(bankInterest)}</Line><Line label="이날 붙은 대부 이자">{won(deskInterest)}</Line>
       {repayment>0&&<Line label="갚은 돈">{won(repayment)}</Line>}
@@ -241,8 +253,7 @@ function ClosedReport({row,amounts}) {
       {bank?.total>0&&<Line label="마감 때 남은 은행 대출">{won(bank.total)}</Line>}
       {desk?.total>0&&<Line label="마감 때 남은 대부 대출">{won(desk.total)}</Line>}
     </ReportSection>
-    {(exchangeCost>0||conversions.length>0)&&<ReportSection title="정산 환전">
-      {exchangeCost>0&&<Line label="일반 환전 비용">{won(exchangeCost)}</Line>}
+    {conversions.length>0&&<ReportSection title="정산 환전">
       {conversions.map((q,i)=><Line key={i} label={<>자동 환전 · {fmtMoney(q.amount,q.from)}<br/><small>환전 비용 {won(q.cost)}</small></>}>+{won(q.received)}</Line>)}
     </ReportSection>}
     <ReportSection title="투자 손익">
@@ -255,17 +266,18 @@ function ClosedReport({row,amounts}) {
 export function SettlementSummary({state,day,notices=[],detailed=false}) {
   const row=state.history.find(record=>record.day===day)??state.history.at(-1);
   const amounts=row?closedAmounts(state,row):null;
+  const spending=amounts?settlementSpending(amounts):[];
   const leading=row?<SettlementDate state={state} row={row}/>:<span className="day-slip-date">{dayLabel(state)}</span>;
   const pastNotices=row?(state.intimidationNotices??[]).filter(notice=>notice.day===row.day&&!notices.some(current=>current.id===notice.id)):[];
   const visibleNotices=[...notices,...pastNotices];
   return <DaySlip title={detailed?'정산 상세':'정산보고서'} leading={leading} tag={row?.legacy?'이전 모의 정산':undefined} centered focusHeading>
     <div className="day-spending settlement-report">
       {amounts&&<ReportTotal amount={amounts.netAssets}/>}
-      {!detailed&&(row?<SettlementHighlights row={row} amounts={amounts}/>:
+      {!detailed&&(row?<SettlementHighlights row={row} income={amounts.bill?.income} spending={spending}/>:
         <p className="settlement-first">아직 정산한 날이 없어. 첫 보고서는 게임 시각 자정에 나와.</p>)}
       {visibleNotices.length>0&&<section className="settlement-alert"><h3>익명의 협박</h3>{visibleNotices.map(notice=>
         <div className="settlement-incident" key={notice.id}><time>{dayLabel(state,notice.day)}</time><b>정신력 −{notice.points}점</b></div>)}</section>}
-      {detailed&&(row?<ClosedReport row={row} amounts={amounts}/>:<OpenReport state={state}/>)}
+      {detailed&&(row?<ClosedReport row={row} amounts={amounts} spending={spending}/>:<OpenReport state={state}/>)}
       <footer className="settlement-actions">
         <button type="button" className="btn" data-act="settlement-view" data-value={detailed?'summary':'details'}>
           {detailed?'요약 보기':'자세히 보기'}

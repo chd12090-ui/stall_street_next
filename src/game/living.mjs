@@ -13,7 +13,7 @@ export function recordedWageDeposits(bill){
       {type:'performance-pay',title:'성과급 입금',amount:performance,seq:bill.workshopPaySeq??incomeSeq},
     ];
   }
-  const title=bill.incomePeriod==='day'?'고정급 입금':'이전 급여 정산 입금';
+  const title=bill.incomePeriod==='day'?'고정급 입금':'이전 소득 입금';
   return [{type:'salary',title,amount:income,seq:incomeSeq}];
 }
 export const recordedBillPaid=bill=>Math.max(0,(bill?.due??0)-(bill?.debt??0));

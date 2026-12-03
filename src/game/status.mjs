@@ -41,7 +41,7 @@ function fxEntry(q,day,step,id,forced=false){
     [leg(q.from,-q.amount),leg(q.to,q.received)],q.seq),fxCost:q.cost??0};
 }
 function liveSpendingEntry(day,spending){
-  return entry('live-spend-'+day,'live-spending','living','하루 소비 합계',day,288,[leg('KRW',-spending.total)],spending.seq);
+  return entry('live-spend-'+day,'live-spending','living','실시간 소비 합계',day,288,[leg('KRW',-spending.total)],spending.seq);
 }
 function addInterestEntry(records,day,lender,amount){
   if(!(amount>0))return;

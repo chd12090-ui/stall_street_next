@@ -54,7 +54,7 @@ function AssetOverview({state}) {
       <dl className="st-data">
         <Detail label="고정급">{won(recordedFixedPay(closedBill)??dailySalary(state))}</Detail>
         <Detail label="성과급">{won(performancePay)}</Detail>
-        <Detail label="누적급여">{won(earned)}</Detail>
+        <Detail label="누적 소득">{won(earned)}</Detail>
       </dl>
     </section>
     <section className="st-detail-group"><h2>계좌 잔액</h2>

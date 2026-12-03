@@ -5,7 +5,6 @@ import {filingMarketTick,filingOnDay} from './company-filings.mjs';
 export const calendarKinds={listing:'상장공시',merger:'합병공시',earnings:'실적발표'};
 const dayMs=86_400_000;
 const listings=stocks.filter(asset=>!asset.archiveOnly&&asset.listed);
-const equities=listings.filter(asset=>asset.kind==='주식');
 const disclosureNotices=[
   {kind:'listing',date:'2026-11-27',time:'10:00',title:'한강 중소형주 ETF 상장 예비공시',
     description:'한강자산운용이 국내 중소형주 지수 추종 ETF의 상장 심사를 신청해. 상장일과 종목 코드는 심사 뒤 확정돼.'},
@@ -35,9 +34,8 @@ export function calendarEvents(state,date){
   }
   const filing=filingOnDay(day);
   if(filing){
-    const companies=equities.filter(asset=>asset.listed<=date);
-    const {period,time,tick}=filing;
-    events.push({id:'earnings-'+date,kind:'earnings',time,title:period.year+'년 '+period.quarter+'분기 실적 발표',companies,
+    const {companies,time,tick}=filing;
+    events.push({id:'earnings-'+date,kind:'earnings',time,companies,
       upcoming:tick>filingMarketTick(state)});
   }
   return events;

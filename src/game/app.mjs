@@ -1030,7 +1030,7 @@ function syncAndSave(spend=false,now=Date.now(),checkpoint=false){
 }
 function renderDayChange(){
   headlineIndex=0;
-  if(location.hash==='#league/rank'&&modal||inWorkshopRoom(tab)||['market-calendar-day','market-search','shop','ai-forecast','rehabilitation','trade'].includes(modal?.type)||modal?.type==='fx'&&modal.returning){
+  if(location.hash==='#league/rank'&&modal||inWorkshopRoom(tab)||['market-calendar-day','market-search','shop','home-shop','ai-forecast','rehabilitation','trade'].includes(modal?.type)||modal?.type==='fx'&&modal.returning){
     deferredDayReport=true;
     render();updateModal();return;
   }
@@ -1849,7 +1849,12 @@ function act(name, el) {
       if(tab==='home'&&!workshopOpen){el.focus({preventScroll:true});openModal(name);}
       break;
     case 'day-summary':openModal('day-summary');break;
-    case 'shop':if(tab==='home')openModal('shop');break;
+    case 'shop':
+      if(tab==='market'&&assetId===null&&!marketCalendar){el.focus({preventScroll:true});openModal('shop');}
+      break;
+    case 'home-shop':
+      if(tab==='home'&&!workshopOpen){el.focus({preventScroll:true});openModal('home-shop');}
+      break;
     case 'shop-buy':void purchaseShopItem(v,Number(el.dataset.price));break;
     case 'workshop-buy':void purchaseWorkshopUpgrade(el.dataset.kind,Number(el.dataset.level));break;
     case 'ai-forecast':void openGlassesForecast(i);break;
