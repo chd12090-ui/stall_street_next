@@ -15,6 +15,11 @@
 #frame:is([data-section="workshop-press"],[data-section="workshop-subcontract"]){padding-top:0}
 #frame:is([data-section="workshop-press"],[data-section="workshop-subcontract"]) #screen{display:flex;flex-direction:column}
 #frame[data-section="home"][data-workshop] #screen{--home-nav-overlap:0px;grid-area:1/1}
+@media (max-width:599px) and (pointer:coarse){
+  /* Match the scene's ceiling where Safari extends the document background. */
+  :root:has(#frame[data-section="home"]:not([data-room-gate],[data-workshop-loading])){--browser-background:#5c6e64}
+  :root:has(#frame[data-section="home"][data-workshop]:not([data-room-gate],[data-workshop-loading])){--browser-background:#a7b8a4}
+}
 .pov-stage,.workshop-hud{
   --pov-shadow:var(--panel-shadow-offset) #10241f55;
   --pov-hud:var(--scene-panel);--pov-ivory:var(--scene-text);--pov-line:var(--scene-rule);
@@ -369,5 +374,5 @@
   .pov-dock{bottom:var(--page-bottom)}
 }
 @media(max-height:530px){
-  #frame[data-section="home"]{--status-bar-space:max(16px,calc(var(--safe-top) + 6px))}
+  #frame[data-section="home"]{--status-bar-space:max(min(16px,var(--hud-top-gap)),calc(var(--safe-top) + 6px))}
 }
