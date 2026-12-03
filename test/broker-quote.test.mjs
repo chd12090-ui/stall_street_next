@@ -37,7 +37,7 @@ test('the exchange opens all active listings with a calendar and two supported c
   }
   assert.match(market,/data-tab="market\/calendar" aria-label="캘린더"/);
   assert.match(market,/aria-label="시장 지수".*한국지수.*data-act="market-search" aria-haspopup="dialog".*i-search.*aria-label="캘린더"/);
-  assert.match(market,/class="bk-index-change [^"]+">[+-]?[\d.]+%<\/span>/);
+  assert.match(market,/class="bk-quote-move bk-\w+ bk-index-change">.*?[\d.]+%<\/span>/);
   assert.match(market,/<h2>보유 종목<\/h2>.*class="bk-empty-hold-cat" aria-hidden="true".*보유한 종목이 없어요/);
   assert.doesNotMatch(market,/bk-product-tabs|data-act="chat-share"|bk-wallet-exchange|<input[^>]*id="bk-search"|거래량순/);
   const calendar=renderView(MarketPage,{state,assetId:null,calendar:true});
@@ -47,6 +47,13 @@ test('the exchange opens all active listings with a calendar and two supported c
   assert.match(calendar,/이후 일정/);
   assert.doesNotMatch(calendar,/이전 달|다음 달|\d+년 \d+월|bk-search|bk-results|data-act="chat-share"/);
   const firstRow=market.slice(market.indexOf('class="bk-listrow"'));
+  const changes=[...firstRow.matchAll(/<small data-live-change=""><span class="bk-quote-move (bk-\w+)">([^]*?)<\/small>/g)];
+  assert.equal(changes.length,active.length);
+  for(const [,tone,content] of changes){
+    assert.doesNotMatch(content,/[+-]\d/);
+    if(tone==='bk-flat')assert.doesNotMatch(content,/bk-quote-triangle/);
+    else assert.match(content,/bk-quote-triangle[^>]+aria-hidden="true".*?class="bk-sr">(?:상승|하락) <\/span>/);
+  }
   assert.ok(firstRow.indexOf('class="bk-spark"')<firstRow.indexOf('data-live-price'));
   assert.match(firstRow,/class="bk-rank" aria-hidden="true">1<\/span><span class="bk-symbol-art"[^>]*>.*?class="country-flag"/);
   assert.doesNotMatch(market,/data-act="favorite"/);
@@ -231,11 +238,13 @@ test('the chart mode shares a row with drawing and indicator controls above the 
   const chart=detail(state,i);
   assert.match(chart,/bk-symbol-name">세이와소재<\/h1><span class="bk-ticker">.*?4183<\/span>/);
   assert.doesNotMatch(chart,/bk-en|bk-conversion|bk-badge-art|Seiwa Materials/);
-  assert.ok(chart.indexOf('bk-quote-stack')<chart.indexOf('id="candle-inspect"'));
-  assert.ok(chart.indexOf('id="candle-inspect"')<chart.indexOf('bk-detail-tabs'));
+  assert.ok(chart.indexOf('class="bk-quote"')<chart.indexOf('class="bk-detail-controls"'));
+  assert.ok(chart.indexOf('bk-detail-tabs')<chart.indexOf('chart-tools-row'));
+  assert.ok(chart.indexOf('chart-tools-row')<chart.indexOf('id="candle-inspect"'));
   assert.match(chart,/class="candle-inspect"[^>]* hidden="">/);
   assert.match(chart,/aria-labelledby="candle-inspect-title"[^>]*>.*?id="candle-inspect-title">선택한 구간의 가격<\/b>/);
-  assert.match(chart,/class="chart-tools-row"><label class="chart-mode">.*?자세한 차트<\/label><div class="analysis-toolbar".*?data-act="draw-settings".*?data-act="study-settings".*?<\/div><\/div>.*?id="terminal-plot"/);
+  assert.match(chart,/class="chart-tools-row"><div class="bk-choice-switch chart-mode" role="group" aria-label="차트 유형" data-mode="candle">.*?data-value="line"[^>]*aria-label="선 차트"[^>]*><svg.*?<\/svg><\/button>.*?data-value="candle"[^>]*aria-label="봉 차트"[^>]*><svg.*?<\/svg><\/button><\/div><div class="analysis-toolbar".*?data-act="draw-settings".*?data-act="study-settings".*?<\/div><\/div>.*?id="terminal-plot"/);
+  assert.match(chart,/class="tf-tabs".*?class="bk-investor-flow".*?투자자 동향<\/h2><b>[\d,]+건<\/b>/);
   assert.doesNotMatch(chart,/SMA 60|선택 봉의 지표 수치/);
   handleBroker('bk-tab',{dataset:{value:'info'}},state);
   assert.doesNotMatch(detail(state,i),/id="candle-inspect"/);
@@ -297,10 +306,11 @@ test('continuous listings show regular buy and sell actions without the market-h
   selectSymbol(i);selectStock(i);
   assert.equal(handleBroker('bk-tab',{dataset:{value:'book'}},state),false);
   assert.match(detail(state,i),/전일 대비/);
-  assert.match(detail(state,i),/매도<\/button>.*매수<\/button>/);
+  assert.match(detail(state,i),/data-act="trade" data-side="sell"[^>]*>판매하기<\/button>.*?data-act="trade" data-side="buy"[^>]*>구매하기<\/button>/);
   assert.doesNotMatch(detail(state,i),/data-value="book"|bk-bookrow|time-sheet|장 마감|매수 예약|거래량/);
 
   assert.equal(placeOrder(state,i,1,1),'');
+  assert.doesNotMatch(detail(state,i),/bk-order-held|주문 내역 ›/);
   assert.match(activityBody(state,'orders'),/data-status="대기">체결 대기<\/span>.*data-act="trade"[^>]*>주문 수정/);
   handleBroker('bk-tab',{dataset:{value:'history'}},state);
   assert.doesNotMatch(detail(state,i),/거래량/);
@@ -311,15 +321,16 @@ test('continuous listings show regular buy and sell actions without the market-h
   assert.doesNotMatch(detail(state,archived),/data-act="trade"/);
 });
 
-test('the selected candle date fits between the other axis labels on every calendar interval',()=>{
+test('a selected candle exposes its period without adding an axis or space under the chart',()=>{
   globalThis.window={devicePixelRatio:2};
   const state={...initial(),day:8,cursor:180};
   const i=symbolIndex.VOLT;
-  const params=defaultStudies(),textWidth=text=>Array.from(text).length*8;
-  const labels=[];
+  const params=defaultStudies();
+  const labels=[],outlines=[];
   const ctx=new Proxy({
-    measureText:text=>({width:textWidth(text)}),
-    fillText(text,x,y,maxWidth){labels.push({text,x,y,maxWidth});},
+    measureText:text=>({width:Array.from(text).length*8}),
+    fillText(text){labels.push(text);},
+    roundRect(x,y,w,h,r){outlines.push({x,y,w,h,r});},
   },{get:(o,k)=>k in o?o[k]:()=>{}});
   const canvas={isConnected:true,clientWidth:300,style:{},getContext:()=>ctx};
   const patterns={Y:/^\d{4}년$/,M:/^\d{4}\.\d{2}$/,W:/^\d{4}\.\d{2}\.\d{2} 주$/,D:/^\d{4}\.\d{2}\.\d{2}$/};
@@ -328,17 +339,16 @@ test('the selected candle date fits between the other axis labels on every calen
     const model={bars,tf,data:calculate(bars,params),params,fills:new Map(),digits:0};
     const view={count:24,offset:0,selected:null,drawings:[]};
     assert.equal(plotChart(canvas,model,view).selectedDate,null);
-    for(const selected of [Math.max(0,bars.length-24),bars.length-9,bars.length-1]){
-      labels.length=0;view.selected=selected;
+    for(const selected of [Math.max(0,bars.length-21),Math.max(0,bars.length-9),bars.length-1]){
+      labels.length=0;outlines.length=0;view.selected=selected;
       const metric=plotChart(canvas,model,view);
       assert.match(metric.selectedDate,pattern);
-      const row=labels.filter(label=>label.y===metric.height-13);
-      const badge=row.find(label=>label.maxWidth!==undefined);
-      assert.equal(badge.text,metric.selectedDate);
-      assert.ok(badge.x>=metric.left&&badge.x+badge.maxWidth<=metric.right);
-      for(const tick of row.filter(label=>label!==badge)){
-        assert.ok(tick.x+textWidth(tick.text)<=badge.x-6||tick.x>=badge.x+badge.maxWidth+6);
-      }
+      assert.equal(metric.height,metric.priceH+metric.volumeH);
+      assert.ok(labels.length>0&&labels.every(text=>/^최[고저]/.test(text)));
+      assert.equal(outlines.length,1);
+      const {x,y,w,h,r}=outlines[0],bar=bars[metric.chosen];
+      assert.ok(Math.abs(x+w/2-(metric.left+(metric.chosen-metric.start+.5)*metric.unit))<.001);
+      assert.ok(r>0&&metric.valueAt(y)>=bar.h&&metric.valueAt(y+h)<=bar.l);
     }
   }
 });

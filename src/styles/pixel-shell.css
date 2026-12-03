@@ -42,7 +42,6 @@
 .bk-wallet-pair>button:hover {background:var(--px-hover)}
 .bk-wallet-label {color:var(--px-muted)}
 .bk-wallet-pair b {color:var(--px-ink)}
-.bk-order-held .bk-link {color:var(--control-ink)}
 .bk-listcap b,.bk-last b {color:var(--px-ink)}
 .broker .bk-filter button,.broker .bk-segment,.broker .bk-segment button {border-radius:0}
 .broker .bk-filter button.active,.broker .bk-segment button.active {
@@ -66,7 +65,7 @@
 .broker .bk-closed{
   color:var(--px-ink);border:1px solid var(--px-line);border-radius:0;background:var(--px-soft);
 }
-.bk-pages,.bk-closed span,.bk-order-held{color:var(--px-muted)}
+.bk-pages,.bk-closed span{color:var(--px-muted)}
 .bk-detail-tabs {border-bottom:1px solid var(--px-rule)}
 .broker .bk-detail-tabs button {color:var(--px-muted)}
 .broker .bk-detail-tabs button.active {color:var(--control-active);border-bottom:3px solid var(--control-active)}
@@ -80,7 +79,6 @@
 .bk-table tr.sel {background:var(--px-paper)}.bk-table tr.sel th button {color:var(--control-active)}
 .bk-metrics dt,.bk-metrics dd.na {color:var(--px-muted)}
 .bk-flow-bars i{background:linear-gradient(90deg,transparent calc(50% - .5px),#84957d calc(50% - .5px),#84957d calc(50% + .5px),transparent calc(50% + .5px))}
-.bk-flow-bars .positive {background:#bc6954}.bk-flow-bars .negative {background:#698bae}
 .bk-order-actions {background:var(--px-paper)}
 
 /* One continuous surface for the quote, tools, canvas and order controls. */
@@ -88,23 +86,16 @@
 .pro-chart #terminal-plot {background:var(--px-paper)}
 #frame .broker .pro-chart .tf-tabs {
   display:grid;grid-template-columns:minmax(66px,1.25fr) repeat(4,minmax(0,1fr));gap:4px;
-  overflow:visible;margin-top:8px;padding:0;border-bottom:1px solid var(--bk-line);
+  overflow:visible;margin-top:8px;padding:0;border:0;
 }
 .broker .pro-chart .tf-intraday{position:relative;display:grid;min-width:0}
-.broker .pro-chart .tf-intraday button{width:100%;min-width:0;padding-inline:2px 24px!important}
-#frame .broker .pro-chart .analysis-toolbar{margin:0 0 0 auto;justify-content:flex-end;gap:4px}
-#frame .broker .pro-chart .analysis-toolbar .t-setting{
-  inline-size:calc(var(--control-compact) + 12px);min-block-size:26px;border:0;--control-fill:var(--control-subtle)
-}
-.broker .pro-chart .analysis-toolbar .ico{--is:14px}
 .broker .pro-chart .tf-tabs button{
-  border-radius:0;color:var(--control-ink);background:var(--control-paper);
+  border-radius:0;background:transparent;color:var(--control-muted);padding-inline:1px;white-space:nowrap;min-width:0
 }
-.broker .pro-chart .tf-tabs button{background:transparent;color:var(--control-muted);padding-inline:1px;white-space:nowrap;min-width:0}
-.broker .pro-chart .tf-tabs button.active{background:var(--control-subtle);color:var(--control-ink);box-shadow:inset 0 -2px var(--control-active)}
-.pro-chart .analysis-toolbar>span,
+.broker .pro-chart .tf-intraday>button{padding-inline:2px 24px}
+.broker .pro-chart .tf-tabs button.active{background:var(--control-subtle);color:var(--control-ink);box-shadow:none}
 .pro-chart .plot-legend{color:var(--bk-sub)}
-.pro-chart .up,.pro-chart .plot-buy-mark{color:var(--bk-pos)}.pro-chart .down,.pro-chart .plot-sell-mark{color:var(--bk-neg)}.pro-chart .even{color:var(--bk-sub)}
+.pro-chart .up{color:var(--bk-pos)}.pro-chart .down{color:var(--bk-neg)}.pro-chart .even{color:var(--bk-sub)}
 
 .atlas-page {
   --at-bg:var(--px-paper);--at-surface:var(--px-soft);--at-text:var(--px-ink);

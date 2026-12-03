@@ -1,7 +1,7 @@
 import {paintDialog,paintFeedback,paintNavigation,paintNotice,paintScreen} from '../ui/game.jsx';
 import {activityNames} from './investment-activity.mjs';
 import {householdSnapshot} from './status.mjs';
-import {stocks,roll,projected,limit,orderAmounts,orderFeeRate,localRates,placeOrder,loadable,upgrade,exchangeable,exchange,netWealth,takeDeskLoan,repayDeskLoan,chargeLiveSpending,spendingInterval,todayLiveSpending,mentalDecayRate,mentalConnectionReduction,buyAvatar,equipAvatar,buyWorkshopInvestment} from './market.mjs';
+import {stocks,roll,projected,limit,orderAmounts,orderFeeRate,orderPriceStep,localRates,placeOrder,loadable,upgrade,exchangeable,exchange,netWealth,takeDeskLoan,repayDeskLoan,chargeLiveSpending,spendingInterval,todayLiveSpending,mentalDecayRate,mentalConnectionReduction,buyAvatar,equipAvatar,buyWorkshopInvestment} from './market.mjs';
 import {quoteAt} from './tape.mjs';
 import * as terminal from './terminal.mjs';
 import {currencies,symbolIndex,quantityUnit,articleById,fmtMoney,snapPrice,quantityRound} from './world.mjs';
@@ -832,7 +832,10 @@ function orderMath(draft=modal){
   const max=valid?limit(state,i,side,price):0;
   const currentQty=Number.isFinite(qty)?qty:0;
   const signed=currentQty*(side==='sell'?-1:1);
-  const next=state.orders.slice(),levels=state.orderPrices.slice();next[i]=signed;levels[i]=price;
+  const next=state.orders.slice(),levels=state.orderPrices.slice();
+  next[i]=0;
+  const buyingPower=side==='buy'?Math.max(0,projected(state,next,levels,stock.currency,i)):null;
+  next[i]=signed;levels[i]=price;
   const available=valid?projected(state,next,levels,stock.currency,i):NaN;
   const fitsLot=Number.isFinite(qty)&&qty>0&&Math.abs(qty/stock.lot-Math.round(qty/stock.lot))<1e-6;
   const foreignBuy=side==='buy'&&!stock.archiveOnly&&stock.currency!=='KRW'&&isExchangeCurrency(stock.currency);
@@ -843,7 +846,8 @@ function orderMath(draft=modal){
   const feeRate=orderFeeRate(state,i,signed,price);
   const amounts=orderAmounts(i,signed,valid?estimate:NaN,feeRate);
   const funding=foreignBuy&&fitsLot&&available<0?-available:0;
-  return {valid,max,available,fitsLot,foreignBuy,funding,feeRate,increase,decrease,...amounts};
+  const priceDown=orderPriceStep(i,price,-1),priceUp=orderPriceStep(i,price,1);
+  return {valid,max,available,buyingPower,fitsLot,funding,feeRate,increase,decrease,priceDown,priceUp,...amounts};
 }
 function defaultOrderQuantity(i,side){
   const queued=state.orders[i];
@@ -854,16 +858,6 @@ const orderQuantityDigits=i=>Math.round(-Math.log10(stocks[i].lot));
 function setOrderQuantity(qty){
   modal.qty=qty;
   modal.qtyText=undefined;
-  modal.replaceQuantity=true;
-  updateModal();
-}
-function enterOrderDigit(key){
-  const digits=orderQuantityDigits(modal.i);
-  const text=modal.replaceQuantity?'':(modal.qtyText??groupAmount(modal.qty,digits)).replaceAll(',','');
-  const next=key==='backspace'?text.slice(0,-1):text+key;
-  modal.qtyText=groupAmount(next,digits);
-  modal.qty=amountFromText(modal.qtyText,digits)??NaN;
-  modal.replaceQuantity=false;
   updateModal();
 }
 const orderStamp=i=>[state.orders[i],state.orderPrices[i],state.orderTime?.[i]].join('/');
@@ -1901,6 +1895,11 @@ function act(name, el) {
       updateModal();break;
     }
     case 'fx-part':{const digits=currencies[modal.from].digits,scale=10**digits;modal.amount=groupAmount((Math.floor(exchangeable(state,modal.from)*Number(v)*scale+1e-8)/scale).toFixed(digits),digits);updateModal();break;}
+    case 'chart-mode':
+      if((v==='line'||v==='candle')&&el.getAttribute('aria-pressed')!=='true'){
+        terminal.setChartDetail(v==='candle');render();
+      }
+      break;
     case 'interval':
       if(terminal.adjust(name,v)==='render')render();break;
     case 'draw':
@@ -1914,7 +1913,7 @@ function act(name, el) {
       const ord=state.orders[i],side=el.dataset.side||(ord<0||stocks[i].archiveOnly?'sell':'buy');
       if(stocks[i].archiveOnly&&(side==='buy'||!state.holdings[i]))break;
       const preset=el.dataset.price?Number(el.dataset.price):null;
-      openModal('trade',{i,side,qty:defaultOrderQuantity(i,side),replaceQuantity:true,
+      openModal('trade',{i,side,qty:defaultOrderQuantity(i,side),
         kind:preset===null&&ord&&state.orderPrices[i]===null?'market':'limit',
         price:preset??state.orderPrices[i]??snapPrice(i,quoteAt(state,i))});break;
     }
@@ -1927,9 +1926,12 @@ function act(name, el) {
       if(modal?.type==='trade'){
         modal.kind='limit';modal.price=snapPrice(modal.i,quoteAt(state,modal.i));updateModal();
       }break;
-    case 'qty-key':
-      if(modal?.type==='trade'&&(/^[0-9]$/.test(v)||v==='00'||v==='backspace'||v==='.'&&orderQuantityDigits(modal.i)))enterOrderDigit(v);
+    case 'price-step':{
+      if(modal?.type!=='trade'||modal.kind!=='limit'||!['up','down'].includes(v))break;
+      const next=orderPriceStep(modal.i,priceDraft(),v==='up'?1:-1);
+      if(next!==null){modal.price=next;updateModal();}
       break;
+    }
     case 'qty-step':{
       if(modal?.type!=='trade'||!['up','down'].includes(v))break;
       const {increase,decrease}=orderMath(),next=v==='up'?increase:decrease;
@@ -1988,7 +1990,7 @@ document.addEventListener('input',e=>{
   if(modal?.type==='trade'&&e.target.id==='order-qty'){
     const digits=orderQuantityDigits(modal.i);
     modal.qtyText=applyAmountGrouping(e.target,digits);
-    modal.qty=amountFromText(modal.qtyText,digits)??NaN;modal.replaceQuantity=false;updateModal();
+    modal.qty=amountFromText(modal.qtyText,digits)??NaN;updateModal();
   }
   if(modal?.type==='trade'&&e.target.id==='limit-price'){modal.price=applyAmountGrouping(e.target,currencies[stocks[modal.i].currency].digits);updateModal();}
   if(modal?.type==='studies'&&e.target.form?.id==='study-form')e.target.setCustomValidity('');
@@ -2036,7 +2038,6 @@ document.addEventListener('change', e => {
   if(e.target.id==='chat-share-recipient'&&modal?.type==='chat-share'){
     modal.recipient=testFriend(e.target.value)?e.target.value:'';return;
   }
-  if(e.target.id==='chart-detailed'){terminal.setChartDetail(e.target.checked);render();$('#chart-detailed')?.focus({preventScroll:true});return;}
   if(e.target.id==='chart-intraday'){terminal.adjust('interval',e.target.value);render();$('#chart-intraday-trigger')?.focus({preventScroll:true});return;}
   if(news.newsChange(e.target)){news.refreshKiosk(screen,state);return;}
   if(broker.brokerChange(e.target,state)){

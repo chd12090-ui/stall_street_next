@@ -159,7 +159,7 @@
 .rank-list .community-person-icon,.rank-list .community-avatar{grid-column:auto;display:block;width:28px;height:28px;image-rendering:pixelated}
 .rank-list .community-avatar{border-color:#a38c73;background:#d9c7a8}
 .rank-profit{font-variant-numeric:tabular-nums;text-align:end}
-.rank-profit[data-tone="gain"]{color:#ffc098}.rank-profit[data-tone="loss"]{color:#aecfee}
+.rank-profit[data-tone="gain"]{color:var(--color-rise-on-dark)}.rank-profit[data-tone="loss"]{color:var(--color-fall-on-dark)}
 .rank-list .i-down{grid-column:5;--is:12px;color:#dbbc91;transform:rotate(-90deg)}
 .friend-card,.friend-card :where(p,span,button,small,dt,dd,li,summary){font-size:var(--body-size)}
 .friend-card .member-avatar{width:60px;height:60px}

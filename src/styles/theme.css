@@ -11,6 +11,12 @@
   --color-divider:#C3CCB5;
   --color-focus:#1E74AD;
   --color-attention:#F2A7B8;
-  --color-rise:#A34733;
-  --color-fall:#36669A;
+  --color-rise:#B83C4C;
+  --color-fall:#2D68B6;
+  --color-rise-mark:#D74B59;
+  --color-fall-mark:#367BD0;
+  --color-rise-soft:#F6E4E7;
+  --color-fall-soft:#DFEBF7;
+  --color-rise-on-dark:#FFBBC4;
+  --color-fall-on-dark:#BDD9FF;
 }

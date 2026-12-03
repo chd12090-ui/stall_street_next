@@ -14,22 +14,36 @@
 .pro-chart .tf-tabs{background:transparent;display:flex;gap:3px;justify-content:space-between;margin:0;padding:3px 0 8px;border:0;overflow:auto;scrollbar-width:none}
 .pro-chart .tf-tabs button{border:0;flex:1 0 auto;min-height:34px;padding:3px 6px;border-radius:7px;font:650 var(--body-size)/1.25 var(--ui);color:#a6afbd;background:transparent}
 .pro-chart .tf-tabs button.active{background:#2c3440;color:#fff;box-shadow:none}
-.pro-chart .analysis-toolbar{display:flex;align-items:center;gap:5px}
-.pro-chart .chart-mode{display:inline-flex;justify-self:start;align-items:center;gap:7px;padding:4px 2px;min-height:32px;color:var(--bk-sub);font:650 var(--body-size)/1.3 var(--ui);cursor:pointer}
-.pro-chart .chart-mode input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--control-active)}
-.chart-tools-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;margin-bottom:5px}
-.bk-quote-stack:has(.candle-inspect:not([hidden])){position:sticky;top:0;z-index:2}
-.bk-quote-stack:has(.candle-inspect:not([hidden]))>.bk-quote-default{visibility:hidden}
-.bk-quote-stack .candle-inspect{position:absolute;inset:0;display:grid;align-content:center;gap:3px;padding:2px 7px;background:var(--bk-bg);border-block:1px solid var(--bk-line);color:var(--bk-text);font:550 var(--body-size)/1.3 var(--ui);font-variant-numeric:tabular-nums}
+.bk-detail-controls{position:relative;margin-block-start:8px}
+.bk-detail-controls-base{display:grid;gap:4px}
+.chart-tools-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:6px}
+.broker .chart-tools-row .chart-mode{
+  position:relative;justify-self:start;min-inline-size:74px;
+  --control-paper:#dedede;--control-border:#b9b9b9
+}
+.chart-mode::before{
+  content:"";position:absolute;inset:0 auto 0 0;width:50%;background:#f8f8f8;pointer-events:none
+}
+.chart-mode[data-mode="candle"]::before{transform:translateX(100%)}
+@media(prefers-reduced-motion:no-preference){
+  .chart-mode::before{transition:transform .18s ease-out}
+}
+.broker .chart-tools-row .chart-mode button{position:relative;min-height:28px;padding:2px 7px;background:transparent}
+.chart-tools-row .analysis-toolbar{display:flex;align-items:stretch;gap:4px}
+#frame .broker .chart-tools-row .t-setting{
+  inline-size:30px;min-block-size:30px;border:0;--control-fill:transparent;--control-text:#66716e
+}
+.chart-tools-row .analysis-toolbar .ico{--is:14px}
+.candle-inspect{position:absolute;inset:0;z-index:1;display:grid;align-content:center;gap:3px;padding:2px 7px;background:var(--bk-bg);border-block:1px solid var(--bk-line);color:var(--bk-text);font:550 var(--body-size)/1.3 var(--ui);font-variant-numeric:tabular-nums}
 .candle-inspect[hidden]{display:none!important}
 .candle-inspect .bar-heading{display:flex;align-items:baseline;justify-content:space-between;gap:6px;color:var(--bk-sub);font-size:var(--body-size);line-height:1.25}
 .candle-inspect .bar-heading b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.candle-inspect .ohlc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 14px}
+.candle-inspect .bar-heading span{flex:none;white-space:nowrap}
+.candle-inspect .ohlc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px clamp(18px,7cqw,28px)}
 .candle-inspect .ohlc>div{display:flex;justify-content:space-between;align-items:baseline;gap:4px;min-width:0}
 .candle-inspect dt{color:var(--bk-sub);white-space:nowrap}
 .candle-inspect dd{font-weight:700;text-align:end;overflow-wrap:anywhere}
 .candle-inspect .up{color:var(--bk-pos)}.candle-inspect .down{color:var(--bk-neg)}.candle-inspect .even{color:var(--bk-text)}
-.pro-chart .up{color:#ff8794}.pro-chart .down{color:#76a4ff}.pro-chart .even{color:#d1d8e3}
 .pro-chart .plot-legend{gap:2px 9px;min-height:16px;margin:0;padding:0;font:550 var(--body-size)/1.35 var(--ui);color:var(--bk-sub)}
 .pro-chart .plot-legend span{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .pro-chart .plot-legend i{flex:none}
@@ -40,7 +54,7 @@
   border-bottom:1px solid var(--px-rule);background:var(--px-soft)
 }
 .pro-chart #draw-status:empty{display:none}
-@container game-width (max-width:360px){.pro-chart .tf-tabs{gap:1px}.pro-chart .tf-tabs button{padding-inline:4px;font-size:var(--body-size)}.candle-inspect .ohlc{column-gap:8px}}
+@container game-width (max-width:360px){.pro-chart .tf-tabs{gap:1px}.pro-chart .tf-tabs button{padding-inline:4px;font-size:var(--body-size)}}
 
 .chart-option-grid,.study-apply{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .draw-settings-body{gap:8px}
@@ -103,7 +117,7 @@
 /* Keep the interval shortcut and its disclosure side by side. */
 .broker .tf-period-picker{position:absolute;inset:0 0 0 auto;width:24px}
 .broker .tf-period-picker .dropdown{width:100%;height:100%}
-#frame .broker .tf-period-picker .dropdown-caret{padding:0;border-inline-start:0}
+#frame .broker .tf-period-picker .dropdown-caret{padding:0;border-width:0}
+#frame .broker .tf-intraday:has(>button.active) .dropdown-caret{--control-fill:var(--control-subtle)}
 #frame .broker .tf-period-picker .dropdown-caret::after{right:calc(50% - 7px)}
 #frame .broker .pro-chart .tf-tabs button{min-height:var(--control-compact)}
-#frame .broker .pro-chart .tf-tabs button.active{background:var(--control-subtle);color:var(--control-ink);box-shadow:inset 0 -2px var(--control-active)}

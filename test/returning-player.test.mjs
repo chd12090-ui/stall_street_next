@@ -98,7 +98,8 @@ test('the chart and watchlist restore v74 selections and write updates into the 
   assert.equal(chart.chartView(state).detailed,false);
   chart.setChartDetail(true);
   const saved = JSON.parse(store.getItem(chartKey));
-  for (const k of ['stock','tf','intradayFrame','count','drawings']) assert.deepEqual(saved[k],preset[k]);
+  for (const k of ['stock','tf','intradayFrame','drawings']) assert.deepEqual(saved[k],preset[k]);
+  assert.equal(saved.count,undefined);
   assert.deepEqual(saved.studies.sma,preset.studies.sma);
   assert.equal(saved.detailed,true);
   const discovery = await import('../src/game/discovery.mjs?v74=watchlist');

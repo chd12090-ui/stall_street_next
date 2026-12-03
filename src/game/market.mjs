@@ -584,6 +584,17 @@ export function orderAmounts(i,qty,price,feeRate=qty>0?purchaseFeeRate(i):0){
     Math.max(10**-currencies[currency].digits,nativeRound(notional*feeRate,currency)):0;
   return {notional,fee,total:nativeRound(notional+fee,currency)};
 }
+export function orderPriceStep(i,price,direction){
+  if(!Number.isFinite(price)||price<=0)return null;
+  const tick=priceTick(i,price);
+  // A price just below a tier boundary can have a smaller tick.
+  const adjacentTick=direction<0?priceTick(i,price-tick/2):tick;
+  const step=Math.max(adjacentTick,10**-currencies[stocks[i].currency].digits);
+  const target=price+direction*step;
+  if(target<=0)return null;
+  const next=snapPrice(i,target);
+  return (next-price)*direction>0&&next<1e13?next:null;
+}
 function funds(s,c,orders,levels,countOpenSales){
   let total=balance(s,c);
   for(let i=0;i<orders.length;i++){

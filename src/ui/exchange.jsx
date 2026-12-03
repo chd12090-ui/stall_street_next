@@ -2,16 +2,16 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import * as broker from '../game/broker.mjs';
 import * as terminal from '../game/terminal.mjs';
 import {marketQuotes,chartReadouts} from '../game/exchange-events.mjs';
-import {quoteInfo,quoteTrend} from '../game/tape.mjs';
+import {investorActivity,quoteInfo,quoteTrend} from '../game/tape.mjs';
 import {stocks,symbolIndex} from '../game/world.mjs';
 import {localRates} from '../game/market.mjs';
 import {hasGlasses} from '../game/ai-glasses.mjs';
-import {cash,cls,number,percent,shareCount} from '../game/broker-data.mjs';
+import {cash,cls,number} from '../game/broker-data.mjs';
 import {ActivityLinks} from './accounts.jsx';
 import {countries} from '../game/atlas-data.mjs';
 import {watch} from '../game/discovery.mjs';
 import {Flag} from './news-marks.jsx';
-import {InstrumentListRow} from './exchange-list.jsx';
+import {InstrumentListRow,QuoteChange} from './exchange-list.jsx';
 import {HistoryPanel,FlowPanel,InstrumentInfo,InstrumentNews} from './exchange-panels.jsx';
 import {BrokerAccount} from './exchange-account.jsx';
 import {Select,useFundHistory,useViewUpdate,ShareButton,CompanyMark} from './exchange-controls.jsx';
@@ -45,7 +45,7 @@ function Results({initial,scope}){
   return <div id="bk-results" ref={root}>
     <div className="bk-listcap"><span>종목 <b>{total}</b></span></div>
     {visible.map(({a,i,q,rate:quoteRate},rank)=><InstrumentListRow key={i} asset={a} index={i} rank={rank+1}
-      trend={quoteTrend(state,i,q)} price={cash(q.price*quoteRate/rate,view.money)} change={percent(q.pct,true)} tone={cls(q.change)}/>)}
+      trend={quoteTrend(state,i,q)} price={cash(q.price*quoteRate/rate,view.money)} pct={q.pct}/>)}
     {!total&&<p className="bk-empty">조건에 맞는 종목이 없어.</p>}</div>;
 }
 function Account({initial}){
@@ -55,7 +55,7 @@ function Account({initial}){
 function IndexReading({index,quote,outgoing=false}){
   return <span className="bk-index-line" data-outgoing={outgoing?'':undefined} aria-hidden={outgoing||undefined}>
     <b>{stocks[index].name}</b><span>{number(quote.price,2)}</span>
-    <span className={'bk-index-change '+cls(quote.pct)}>{percent(quote.pct,true)}</span>
+    <QuoteChange className="bk-index-change" value={quote.pct}/>
   </span>;
 }
 function IndexTicker({initial}){
@@ -149,28 +149,63 @@ function Overview({initial:state}){
     </div></div>;
 }
 
-const initialReadout={prices:[],tone:'even'};
+const initialReadout={prices:[],tone:'even',date:null};
+const chartModes=[['line','선 차트'],['candle','봉 차트']];
+function ChartModeIcon({mode}){
+  return <svg width="22" height="16" viewBox="0 0 24 16" aria-hidden="true" focusable="false">
+    {mode==='line'
+      ? <path d="M1 14l7-8 6 4 8-8" stroke="var(--color-rise-mark)" strokeWidth="2" fill="none" strokeLinejoin="round"/>
+      : <>
+        <path d="M5 4v11m14-14v13" stroke="var(--color-rise-mark)"/>
+        <path d="M12 2v12" stroke="var(--color-fall-mark)"/>
+        <path d="M3 8h4v4H3zm14-3h4v6h-4z" fill="var(--color-rise-mark)"/>
+        <path d="M10 5h4v5h-4z" fill="var(--color-fall-mark)"/>
+      </>}
+  </svg>;
+}
 function CandlePrices(){
   const reading=useViewUpdate(initialReadout,chartReadouts);
-  return <dl id="ohlc" className="ohlc">{reading.prices.map(([label,num])=><div key={label}><dt>{label}</dt><dd className={reading.tone}>{num}</dd></div>)}</dl>;
+  return <>
+    <div className="bar-heading"><b id="candle-inspect-title">선택한 구간의 가격</b>{reading.date&&<span>{reading.date}</span>}</div>
+    <dl id="ohlc" className="ohlc">{reading.prices.map(([label,num])=><div key={label}><dt>{label}</dt><dd className={reading.tone}>{num}</dd></div>)}</dl>
+  </>;
 }
-function Chart({state}){
-  const chart=terminal.chartView(state),{tf,detailed,minuteFrames,longFrames,intradayFrame}=chart;
+function ChartTools({detailed}){
+  const mode=detailed?'candle':'line';
+  return <div className="chart-tools-row"><div className="bk-choice-switch chart-mode" role="group" aria-label="차트 유형" data-mode={mode}>
+    {chartModes.map(([id,label])=><button key={id} type="button" data-act="chart-mode" data-value={id}
+      aria-label={label} title={label} aria-pressed={mode===id}><ChartModeIcon mode={id}/></button>)}
+  </div>
+    {detailed&&<div className="analysis-toolbar">{[['draw-settings','그리기 도구','pencil'],['study-settings','지표 설정','settings']].map(([act,title,icon])=>
+      <button type="button" key={act} className="t-setting ui-control ui-icon ui-compact" data-act={act} aria-haspopup="dialog" aria-label={title} title={title}><Icon name={'chart-'+icon}/></button>)}</div>}
+  </div>;
+}
+function InstrumentControls({tab,chart}){
+  return <div className="bk-detail-controls">
+    <div className="bk-detail-controls-base">
+      <nav className="bk-detail-tabs" aria-label="종목 정보 메뉴"><ActionTabs items={broker.detailTabs} action="bk-tab" current={tab}/></nav>
+      {chart&&<ChartTools detailed={chart.detailed}/>}
+    </div>
+    {chart&&<section className="candle-inspect" id="candle-inspect" aria-labelledby="candle-inspect-title" hidden>
+      <CandlePrices/>
+    </section>}
+  </div>;
+}
+function Chart({chart}){
+  const {tf,detailed,minuteFrames,longFrames,intradayFrame}=chart;
   useLayoutEffect(()=>{
     terminal.mount();
     return terminal.unmount;
   },[detailed,tf]);
+  useLayoutEffect(()=>terminal.resetChartViewport,[]);
   useLayoutEffect(()=>{terminal.repaintChart();});
   const menuItem=(id,label,selected)=><button key={id} type="button" data-act="interval" data-value={id} aria-pressed={selected} className={selected?'active':''}>{label}</button>;
-  const chartName=detailed?'캔들 차트':'선형 가격 차트';
+  const chartName=detailed?(tf==='T'?'틱 차트':'캔들 차트'):'선형 가격 차트';
   return <section className="terminal pro-chart" aria-label="가격 차트">
-    <div className="chart-tools-row"><label className="chart-mode"><input type="checkbox" id="chart-detailed" defaultChecked={detailed} key={String(detailed)}/>자세한 차트</label>
-    {detailed&&<div className="analysis-toolbar">{[['draw-settings','그리기 도구','pencil'],['study-settings','지표 설정','settings']].map(([act,title,icon])=>
-      <button type="button" key={act} className="t-setting ui-control ui-icon ui-compact" data-act={act} aria-haspopup="dialog" aria-label={title} title={title}><Icon name={'chart-'+icon}/></button>)}</div>}</div>
     {detailed&&<div id="draw-status" role="status"/>}{chart.legend.length>0&&<div className="plot-legend">
-      {chart.legend.map(({label,color,className})=><span key={label} className={className}>{color&&<i style={{'--swatch':color}}/>}{label}</span>)}
+      {chart.legend.map(({label,color})=><span key={label}>{color&&<i style={{'--swatch':color}}/>}{label}</span>)}
     </div>}
-    <canvas id="terminal-plot" tabIndex={0} role="application" aria-controls="candle-inspect" aria-label={chartName+'. 탭하거나 방향키를 누르면 선택한 가격을 확인해. 두 손가락, 마우스 휠 또는 +와 −로 확대·축소하고 좌우로 밀어 이동해.'}/>
+    <canvas id="terminal-plot" tabIndex={0} role="application" aria-controls="candle-inspect" aria-label={chartName+'. 탭하거나 방향키를 누르면 선택한 가격을 확인해. 드래그하거나 가로 휠로 이동해. 두 손가락, 세로 휠 또는 +와 −로 확대·축소해.'}/>
     <div className="tf-tabs" role="group" aria-label="봉 주기"><span className="tf-intraday">
       {menuItem(intradayFrame,minuteFrames.find(([id])=>id===intradayFrame)[1],chart.isIntraday)}
       <span className="tf-period-picker"><Select caretOnly className="ui-compact" id="chart-intraday" aria-label="틱·분봉 주기" value={intradayFrame}>
@@ -179,27 +214,41 @@ function Chart({state}){
   </section>;
 }
 
+function InvestorSummary({initial,index}){
+  const state=useViewUpdate(initial,marketQuotes);
+  const {count,buy,sell}=investorActivity(state,index),classified=buy+sell;
+  const buyPct=classified?Math.round(100*buy/classified):0;
+  const sellPct=100-buyPct,leading=buy>=sell;
+  const direction=classified?(leading?'매수 '+buyPct:'매도 '+sellPct)+'%':'방향 집계 전';
+  const summary=classified?'추정 매수 '+buyPct+'%, 매도 '+sellPct+'%':'방향을 추정할 체결이 아직 없어.';
+  return <section className="bk-investor-flow" aria-labelledby="bk-investor-heading">
+    <header><h2 id="bk-investor-heading">투자자 동향</h2><b>{number(count)}건</b></header>
+    <div className="bk-investor-mix" title="체결가 변화로 매수·매도 방향을 추정해.">
+      <div className="bk-investor-track" role="img" aria-label={summary} data-classified={classified>0}>
+        {classified>0&&<span style={{width:buyPct+'%'}}/>}
+      </div>
+      <strong className={classified?(leading?'bk-up':'bk-down'):'bk-flat'}>{direction}</strong>
+    </div>
+  </section>;
+}
+
 function Quote({initial,index}){
   const state=useViewUpdate(initial,marketQuotes),a=stocks[index],q=quoteInfo(state,index);
-  return <div className="bk-quote-stack"><div className="bk-quote-default"><div className="bk-security-title"><div className="bk-title-line">
+  return <div className="bk-quote"><div className="bk-title-line">
     <h1 className="bk-symbol-name">{a.name}</h1>
     {!a.indexTracker&&<span className="bk-ticker"><Flag nation={a.country}/><span className="bk-sr">{(countries[a.country]?.name||'')+' 티커 '}</span>{a.ticker||a.code}</span>}
     {broker.instrumentSectors(a,state.day).map(([id,label])=>
       <span className="bk-ticker bk-topic" key={id} data-sector-id={id}>{label}</span>)}
-    </div></div>
+    </div>
     <strong className="bk-symbol-price" data-live-price="">{cash(q.price,a.currency)}</strong>
-    <div className="bk-change"><span>전일 대비</span> <b data-live-change="" className={cls(q.change)}>{broker.sessionChange(q,a.currency)}</b></div></div>
-    {broker.chartActive()&&<section className="candle-inspect" id="candle-inspect" aria-labelledby="candle-inspect-title" hidden>
-      <div className="bar-heading"><b id="candle-inspect-title">선택한 구간의 가격</b></div><CandlePrices/>
-    </section>}</div>;
+    <div className="bk-change"><span>전일 대비</span> <b data-live-change="" className={cls(q.change)}>{broker.sessionChange(q,a.currency)}</b></div></div>;
 }
 function OrderActions({initial,index}){
   const state=useViewUpdate(initial,marketQuotes),a=stocks[index],quantity=state.holdings[index],order=state.orders[index];
   if(a.archiveOnly&&!quantity&&!order)return <div className="bk-order-actions"><div className="bk-closed"><b>이전 상장 종목</b><span>시세 조회</span></div></div>;
-  return <div className="bk-order-actions">{!!(quantity||order)&&<div className="bk-order-held"><span>{quantity?'보유 '+shareCount(quantity,index):''}{quantity&&order?' · ':''}
-    {!!order&&<span>{'대기 '+shareCount(Math.abs(order),index)}</span>}</span><button className="bk-link" data-act="orders">주문 내역 ›</button></div>}
-    <div className="bk-order-buttons"><button className="sell ui-control ui-compact" data-act="trade" data-side="sell" data-id={index} disabled={a.archiveOnly&&!quantity}>매도</button>
-      <button className="buy ui-control ui-compact" data-act="trade" data-side="buy" data-id={index} disabled={a.archiveOnly}>{a.archiveOnly?'매수 종료':'매수'}</button></div></div>;
+  return <div className="bk-order-actions">
+    <div className="bk-order-buttons"><button type="button" className="sell ui-control ui-compact" data-act="trade" data-side="sell" data-id={index} disabled={a.archiveOnly&&!quantity}>판매하기</button>
+      <button type="button" className="buy ui-control ui-compact" data-act="trade" data-side="buy" data-id={index} disabled={a.archiveOnly}>{a.archiveOnly?'구매 종료':'구매하기'}</button></div></div>;
 }
 function MarketBack({label}){
   return <button className="detail-back bk-back" type="button" data-act="tab" data-tab="market" aria-label={label}>
@@ -210,15 +259,16 @@ function Instrument({state,index}){
   if(view.symbol!==index)broker.selectSymbol(index);
   const a=stocks[index],tab=view.tab,Panel={history:HistoryPanel,flow:FlowPanel,info:InstrumentInfo}[tab];
   const ready=useFundHistory(['chart','history','flow'].includes(tab)?index:null);
+  const chart=ready&&tab==='chart'?terminal.chartView(state):null;
   return <div className="broker bk-detail"><header className="bk-detail-top view-heading"><MarketBack label="종목 목록으로 돌아가기"/>
     <div>{hasGlasses(state)&&!a.archiveOnly&&<button type="button" className="bk-ai-glasses ui-control ui-compact"
       data-act="ai-forecast" data-id={index} aria-label="AI 안경으로 시세 예측" aria-haspopup="dialog">
       <img className="sprite" src="/art/shop/ai-glasses.webp" width="24" height="24" alt=""/>AI 안경
     </button>}<ShareButton kind="stock" content={a.code}/>{!a.archiveOnly&&<Favorite index={index}/>}</div></header><Quote initial={state} index={index}/>
-    <nav className="bk-detail-tabs" aria-label="종목 정보 메뉴"><ActionTabs items={broker.detailTabs} action="bk-tab" current={tab}/></nav>
+    <InstrumentControls tab={tab} chart={chart}/>
     <section className={'bk-panel bk-panel-'+tab} aria-busy={!ready||undefined}>
       {!ready?<p className="bk-note" role="status">이전 시세를 불러오는 중…</p>:
-        tab==='chart'?<><Chart state={state}/><InstrumentNews state={state} index={index}/></>:<Panel state={state} index={index}/>}
+        chart?<><Chart chart={chart}/><InvestorSummary initial={state} index={index}/><InstrumentNews state={state} index={index}/></>:<Panel state={state} index={index}/>}
     </section>
     <OrderActions initial={state} index={index}/></div>;
 }

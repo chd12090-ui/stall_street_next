@@ -1,11 +1,11 @@
 import {nyangUnitsPerLegacyCoin,symbolIndex} from './securities-data.mjs';
 import {chartReadouts} from './exchange-events.mjs';
-import {bindCandleGestures,maxCandles} from './candle-gestures.mjs';
+import {bindCandleGestures,candleWindow,liveCandleGap} from './candle-gestures.mjs';
 import {dayLabel,firstGameDay,tradeKey} from './clock-calendar.mjs';
 import {stocks,snapPrice,fmtMoney} from './world.mjs';
 import {fxRates} from './fx.mjs';
 import {averagePurchasePrice} from './market.mjs';
-import {timeframes,chartBars,calendar,candlePeriod,tapeCivilDay,money,barsPerDay,isIntraday} from './tape.mjs';
+import {timeframes,chartBars,calendar,candlePeriod,tapeCivilDay,money,barsPerDay,isIntraday,quoteInfo} from './tape.mjs';
 import {defaultStudies,readStudies,studySpecs,calculate} from './studies.mjs';
 import {plotChart,numeral,colors} from './plot.mjs';
 
@@ -17,7 +17,7 @@ if(saved.indicatorLayout!==2)for(const s of studySpecs)params[s.id].on=s.on;
 const minuteFrames=timeframes.filter(([id])=>isIntraday(id));
 const longFrames=[['D','일'],['W','주'],['M','월'],['Y','년']];
 let tf=isIntraday(saved.tf)||longFrames.some(([id])=>id===saved.tf)?saved.tf:['3Y','A'].includes(saved.tf)?'Y':'D';
-const count=Number.isInteger(saved.count)&&saved.count>=1&&saved.count<=maxCandles?saved.count:48;
+const defaultCount=30+liveCandleGap;
 let intradayFrame=isIntraday(tf)?tf:isIntraday(saved.intradayFrame)?saved.intradayFrame:'10';
 let drawings=saved.drawings&&typeof saved.drawings==='object'?saved.drawings:{};
 if(saved.calendar!==2){
@@ -62,8 +62,8 @@ const tools=[
   ['measure','가격·기간 측정',2],['avwap','앵커 VWAP',1]
 ];
 const toolById=Object.fromEntries(tools.map(x=>[x[0],x]));
-let model,canvas,metric,observer,frame=0,detailIndex=null,gestures=null,chartQuoteKey=null,chartListeners=null;
-const view={count,detailed:saved.detailed!==false,offset:0,selected:null,tool:null,points:[],drawings:[],inspecting:false};
+let model,canvas,readout,metric,observer,frame=0,detailIndex=null,gestures=null,chartQuoteKey=null,chartListeners=null;
+const view={count:defaultCount,detailed:saved.detailed!==false,offset:0,selected:null,tool:null,points:[],drawings:[],inspecting:false};
 const finite=Number.isFinite;
 let persistDrawings=null;
 export function bindChartDrawings(records,write){
@@ -73,7 +73,7 @@ export function bindChartDrawings(records,write){
 }
 export const chartDrawings=()=>drawings;
 function savePrefs(){
-  const prefs={nyangUnits:true,calendar:2,priceScale:3,bitcoinCurrency:'USD',indicatorLayout:2,detailed:view.detailed,studies:params,stock,tf,intradayFrame,count:view.count};
+  const prefs={nyangUnits:true,calendar:2,priceScale:3,bitcoinCurrency:'USD',indicatorLayout:2,detailed:view.detailed,studies:params,stock,tf,intradayFrame};
   if(!persistDrawings)prefs.drawings=drawings;
   try{localStorage.setItem(prefKey,JSON.stringify(prefs));}catch{}
 }
@@ -87,8 +87,9 @@ const activeDrawings=()=>{
   return Array.isArray(list)?list.filter(m=>m&&Object.hasOwn(toolById,m.tool)&&Array.isArray(m.points)&&m.points.length&&m.points.every(p=>finite(p?.key)&&finite(p.v))).slice(-24):[];
 };
 function resetView(){view.offset=0;view.selected=null;view.tool=null;view.points=[];view.inspecting=false;detailIndex=null;}
-export function selectStock(i){if(stocks[i]){stock=i;resetView();savePrefs();}}
-function buildModel(state){
+export function resetChartViewport(){dismissInspection();view.count=defaultCount;resetView();}
+export function selectStock(i){if(stocks[i]){stock=i;resetChartViewport();savePrefs();}}
+function buildModel(state,currentPrice=quoteInfo(state,stock).price,average=averagePurchasePrice(state,stock)){
   const bars=chartBars(state,stock,tf),reuse=model?.bars===bars&&model?.params===params;
   const fills=new Map();
   const days=view.detailed?state.history.map(r=>[r.day,r.trades]):[];
@@ -101,9 +102,9 @@ function buildModel(state){
     if(!fills.has(key))fills.set(key,[]);fills.get(key).push(order);
   }
   const data=view.detailed?(reuse&&model.data?model.data:calculate(bars,params)):null;
-  model={bars,params,tf,digits:digits(),currency:stocks[stock].currency,average:averagePurchasePrice(state,stock),
+  model={bars,params,tf,digits:digits(),currency:stocks[stock].currency,currentPrice,average,
     fills,data,target:state.orders[stock]?state.orderPrices[stock]:null};
-  view.offset=Math.max(0,Math.min(bars.length-view.count,view.offset));
+  view.offset=candleWindow(bars.length,view.count,view.offset).offset;
   if(view.selected!=null)view.selected=Math.min(bars.length-1,view.selected);
 }
 const activeLegend=()=>{
@@ -114,7 +115,6 @@ const activeLegend=()=>{
   if(params.vwap.on&&isIntra())items.push(['vwap','VWAP']);
   for(const [key,label,color] of [['wma','WMA','wma'],['don','DC','dcHi'],['kelt','KC','kcHi']])if(params[key].on)items.push([color,label+' '+params[key].n]);
   const legend=items.map(([key,label])=>({color:colors[key],label}));
-  if(model.fills.size)legend.push({label:'▲ 매수',className:'plot-buy-mark'},{label:'▼ 매도',className:'plot-sell-mark'});
   if(model.target!=null)legend.push({color:colors.mark,label:'지정가 '+quote(model.target)});
   return legend;
 };
@@ -129,11 +129,9 @@ function periodLabel(state,bar){
 }
 function setInspection(open){
   view.inspecting=open;
-  const box=document.getElementById('candle-inspect');
-  if(!box)return;
-  box.hidden=!open;
-  const quote=box.previousElementSibling;
-  if(quote)quote.inert=open;
+  if(!readout)return;
+  readout.hidden=!open;
+  readout.previousElementSibling?.toggleAttribute('inert',open);
   if(open)canvas?.setAttribute('aria-describedby','ohlc');
   else canvas?.removeAttribute('aria-describedby');
 }
@@ -142,8 +140,8 @@ function updateReadout(i) {
   if(detailIndex===i)return;
   detailIndex=i;
   const b=model.bars[i],t=b.c>b.o?'up':b.c<b.o?'down':'even';
-  const values=view.detailed?[['시작',b.o],['최고',b.h],['마지막',b.c],['최저',b.l]]:[['가격',b.c]];
-  chartReadouts.publish({tone:t,prices:values.map(([title,value])=>[title,quote(value)])});
+  const values=[['시작',b.o],['최고',b.h],['마지막',b.c],['최저',b.l]];
+  chartReadouts.publish({tone:t,date:candlePeriod(b,tf),prices:values.map(([title,value])=>[title,quote(value)])});
 }
 function paint(){
   if(!canvas?.isConnected||canvas.clientWidth<80)return;
@@ -154,7 +152,9 @@ function paint(){
   const plotted=plotChart(canvas,model,view);
   if(!plotted)return;
   metric=plotted;
-  const description=(metric.end-metric.start)+(view.detailed?'개 봉 표시':'개 가격 표시')+(metric.selectedDate?' · 선택 '+metric.selectedDate:'')+
+  const description=(metric.end-metric.start)+(view.detailed&&tf!=='T'?'개 봉 표시':'개 가격 표시')+(metric.selectedDate?' · 선택 '+metric.selectedDate:'')+
+    (metric.volumeH?' · 하단 거래량 막대':'')+
+    (finite(model.currentPrice)?' · 현재가 '+fmtMoney(model.currentPrice,model.currency):'')+
     (model.average!=null?' · 평균 매수가 '+fmtMoney(model.average,model.currency):'');
   if(canvas.getAttribute('aria-description')!==description)canvas.setAttribute('aria-description',description);
   updateReadout(metric.chosen);
@@ -166,14 +166,15 @@ export const interacting=()=>!!gestures?.active;
 export function refreshChart(state,q){
   if(!canvas?.isConnected||interacting())return;
   const average=averagePurchasePrice(state,stock);
-  if(view.offset>0){
-    if(model.average!==average){model.average=average;repaint();}
+  const priceChanged=model.currentPrice!==q.price,averageChanged=model.average!==average;
+  if(view.offset>Math.min(liveCandleGap,model.bars.length)){
+    if(priceChanged||averageChanged){model.currentPrice=q.price;model.average=average;repaint();}
     return;
   }
   const key=q.price+'/'+q.volume;
-  if(key===chartQuoteKey&&model.average===average)return;
+  if(key===chartQuoteKey&&!priceChanged&&!averageChanged)return;
   chartQuoteKey=key;
-  buildModel(state);detailIndex=null;repaint();
+  buildModel(state,q.price,average);detailIndex=null;repaint();
 }
 function drawStatus(){
   const el=document.getElementById('draw-status');if(!el)return;
@@ -191,21 +192,25 @@ function pickMark(idx,y){
 }
 function canvasPoint(e) {const b=canvas.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top];}
 export function unmount(){
+  dismissInspection();
   chartListeners?.abort();chartListeners=null;
-  observer?.disconnect();observer=null;if(frame)cancelAnimationFrame(frame);frame=0;gestures?.dispose();gestures=null;canvas=null;metric=null;
+  observer?.disconnect();observer=null;if(frame)cancelAnimationFrame(frame);frame=0;gestures?.dispose();gestures=null;canvas=null;readout=null;metric=null;
 }
 export function mount(){
   canvas=document.getElementById('terminal-plot');if(!canvas)return;
+  readout=document.getElementById('candle-inspect');
   detailIndex=null;drawStatus();paint();
   setInspection(view.inspecting);
   chartListeners=new AbortController();
   const signal=chartListeners.signal;
   const options={signal,capture:true,passive:true};
-  const outside=e=>{if(e.target!==canvas)dismissInspection();};
+  const outside=e=>{
+    if(e.target===canvas||(e.type==='pointerdown'&&readout?.contains(e.target)))return;
+    dismissInspection();
+  };
   for(const event of ['pointerdown','click','focusin'])document.addEventListener(event,outside,options);
-  for(const event of ['scroll','wheel'])document.addEventListener(event,dismissInspection,options);
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'||e.key==='PageDown'||e.key==='PageUp')dismissInspection();
+    if(e.key==='Escape')dismissInspection();
   },options);
   if(typeof ResizeObserver!=='undefined'){
     const observed=canvas;
@@ -218,20 +223,19 @@ export function mount(){
     observer.observe(observed);
   }
   gestures=bindCandleGestures(canvas,{
-    range:()=>metric&&{total:model.bars.length,count:view.count,offset:view.offset,left:metric.left,right:metric.right,unit:metric.unit},
+    range:()=>metric&&{total:metric.total,gap:metric.gap,count:view.count,offset:view.offset,left:metric.left,right:metric.right,unit:metric.unit},
     dismiss:dismissInspection,
     change(count,offset){dismissInspection();view.count=count;view.offset=offset;view.selected=null;repaint();},
     point(e,hover){
       const [x,y]=canvasPoint(e);
       if(!metric)return;
-      if(x<metric.left||x>=metric.right){if(!hover)dismissInspection();return;}
+      if(x<metric.left||x>=metric.dataRight){if(!hover)dismissInspection();return;}
       if(hover&&(view.tool||!view.inspecting))return;
       view.selected=metric.indexAt(x);
       if(view.tool){if(!hover&&y<metric.priceH)pickMark(view.selected,y);}
       else if(!hover)setInspection(true);
       repaint();
-    },
-    finish:savePrefs
+    }
   });
   canvas.addEventListener('keydown',e=>{
     if(!metric)return;
@@ -242,7 +246,7 @@ export function mount(){
       setInspection(true);repaint();
     }else if(e.key==='Enter'||e.key===' '){
       e.preventDefault();view.selected=metric.chosen;setInspection(true);repaint();
-    }else if(e.key==='End'||e.key==='Home'){e.preventDefault();dismissInspection();view.offset=e.key==='Home'?Math.max(0,model.bars.length-view.count):0;view.selected=null;repaint();}
+    }else if(e.key==='End'||e.key==='Home'){e.preventDefault();dismissInspection();view.offset=e.key==='Home'?Math.max(0,metric.total-view.count):0;view.selected=null;repaint();}
   },{signal});
 }
 export function setChartDetail(detailed){

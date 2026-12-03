@@ -454,6 +454,48 @@ export function quoteInfo(state,i){
   lastQuotes[i]={...o,pressure:pressure.key,liveSlot,second,exact,quote};
   return {...quote};
 }
+
+const activityBySession=new WeakMap();
+const emptyActivity={count:0,buy:0,sell:0,last:null,direction:0};
+function tallyPrints(previous,prints,through=299){
+  let {count,buy,sell,last,direction}=previous;
+  // The simulated tape gives prices and quantities. Estimate trade direction
+  // from successive prices, carrying the previous direction through flat ticks.
+  for(const {at,price,qty} of prints){
+    if(at>through)break;
+    if(qty<=0)continue;
+    if(last!==null&&price!==last)direction=price>last?1:-1;
+    last=price;
+    count++;
+    if(direction>0)buy++;
+    if(direction<0)sell++;
+  }
+  return {count,buy,sell,last,direction};
+}
+function sessionActivity(i,day,from,to,second,pressure){
+  if(day<firstDays[i]||!runsOn(stocks[i].market,day))return emptyActivity;
+  const sc=schedule(i,day),start=sc.until[from],end=sc.until[to];
+  const live=second!==null?sc.index[to]:-1;
+  if(start===end&&!(live>=0))return emptyActivity;
+  const rows=sessionBars(day,i,pressure);
+  let prefix=activityBySession.get(rows);
+  if(!prefix){prefix=[emptyActivity];activityBySession.set(rows,prefix);}
+  while(prefix.length<=end){
+    prefix.push(tallyPrints(prefix.at(-1),marketPrints(rows[prefix.length-1],i)));
+  }
+  const before=prefix[start],observed=live>=0?tallyPrints(prefix[end],marketPrints(rows[live],i),second):prefix[end];
+  return {count:observed.count-before.count,buy:observed.buy-before.buy,sell:observed.sell-before.sell};
+}
+export function investorActivity(state,i){
+  const now=marketClock(state,state.cursor??0),opening=marketClock(state,0);
+  const pressure=instrumentPressure(state.ritualEvents,i);
+  // A game day starts at midnight, which can split a market session in two.
+  const sameSession=opening.day===now.day;
+  const current=sessionActivity(i,now.day,sameSession?opening.cursor:0,now.cursor,marketElapsed(state),pressure);
+  const previous=sameSession?emptyActivity:sessionActivity(i,opening.day,opening.cursor,barsPerDay,null,pressure);
+  return {count:previous.count+current.count,buy:previous.buy+current.buy,sell:previous.sell+current.sell};
+}
+
 // The exchange rows use only recent observed five-minute closes and the current quote.
 // A partially traded bar's final close belongs to the future and must stay off the chart.
 const recentQuotes=[];

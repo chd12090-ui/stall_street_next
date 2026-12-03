@@ -1,14 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {accountTick,actualTimestamp,continuousTradingDay,gameDayStart} from '../src/game/clock-calendar.mjs';
+import {accountTick,actualTimestamp,continuousTradingDay,gameDayStart,marketClock} from '../src/game/clock-calendar.mjs';
 import {startLive,syncLiveClock} from '../src/game/live-clock.mjs';
 import {exchange,loadable,placeOrder} from '../src/game/market.mjs';
 import {dailyActivity} from '../src/game/investment-activity.mjs';
-import {barAt,chartBars,lastClose,quoteInfo,sessionBars} from '../src/game/tape.mjs';
+import {barAt,chartBars,investorActivity,lastClose,quoteInfo,sessionBars} from '../src/game/tape.mjs';
+import {marketPrints} from '../src/game/market-ticks.mjs';
 import {fundTracking} from '../src/game/securities-data.mjs';
 import {snapPrice,stocks,symbolIndex} from '../src/game/world.mjs';
 
 const at=(day,hour,minute=0,second=0)=>actualTimestamp(gameDayStart(day)+((hour*60+minute)*60+second)*1000);
+
+test('investor activity counts only today’s observed trades across midnight and the session change',()=>{
+  const day=continuousTradingDay+2,index=symbolIndex.MOON;
+  for(const [hour,minute,second] of [[0,0,0],[0,0,30],[0,5,10],[9,0,25]]){
+    const state=startLive(null,at(day,hour,minute,second));
+    const opening=marketClock(state,0),now=marketClock(state);
+    let count=0;
+    for(let session=opening.day;session<=now.day;session++){
+      const first=session===opening.day?opening.cursor:0;
+      const last=session===now.day?now.cursor:287;
+      for(let step=first;step<=last;step++){
+        const through=session===now.day&&step===now.cursor?minute%5*60+second:299;
+        count+=marketPrints(barAt(index,session,step),index).filter(p=>p.at<=through&&p.qty>0).length;
+      }
+    }
+    const actual=investorActivity(state,index);
+    assert.equal(actual.count,count);
+    assert.ok(actual.buy>=0&&actual.sell>=0&&actual.buy+actual.sell<=count);
+    if(hour===9)assert.ok(actual.buy>0&&actual.sell>0);
+  }
+});
 
 test('index and single-stock ETFs follow their own underlying prices at every live sample',()=>{
   const day=continuousTradingDay+2,group=stocks.filter(s=>s.dailyFund||s.code==='MOR2'||s.code==='MORI');

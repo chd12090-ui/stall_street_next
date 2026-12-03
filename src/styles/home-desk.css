@@ -173,8 +173,8 @@
 .pov-widget-title .ico,.pov-budget .ico,.pov-net .ico{--is:13px;color:var(--scene-accent)}
 .pov-investment-metrics{display:grid;gap:1px;text-align:start}
 .pov-investment-metrics b{overflow-wrap:anywhere}
-.pov-investment-metrics [data-pov-invest-profit="up"]{color:#ffd0a5}
-.pov-investment-metrics [data-pov-invest-profit="down"]{color:#b9dbf6}
+.pov-investment-metrics [data-pov-invest-profit="up"]{color:var(--color-rise-on-dark)}
+.pov-investment-metrics [data-pov-invest-profit="down"]{color:var(--color-fall-on-dark)}
 .pov-dock{bottom:calc(var(--nav-height) + var(--page-bottom));display:grid;gap:var(--pov-widget-gap)}
 .pov-headline{
   width:100%;text-align:start;padding:7px 9px;border:1px solid var(--pov-line);

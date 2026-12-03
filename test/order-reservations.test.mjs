@@ -2,12 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {accountTick,actualTimestamp,gameDayStart} from '../src/game/clock-calendar.mjs';
 import {startLive,syncLiveClock} from '../src/game/live-clock.mjs';
-import {ECON,advanceMarket,balance,exchange,exchangeable,initial,limit,loadable,localRates,nextDay,orderAmounts,placeOrder,settle,upgrade} from '../src/game/market.mjs';
+import {ECON,advanceMarket,balance,exchange,exchangeable,initial,limit,loadable,localRates,nextDay,orderAmounts,orderPriceStep,placeOrder,settle,upgrade} from '../src/game/market.mjs';
 import {dailyActivity} from '../src/game/investment-activity.mjs';
 import {barAt,quoteAt} from '../src/game/tape.mjs';
 import {stocks,symbolIndex} from '../src/game/world.mjs';
 
 const at=(day,hour,minute=0,second=0)=>actualTimestamp(gameDayStart(day)+((hour*60+minute)*60+second)*1000);
+
+test('limit price adjustments respect tick changes and input currency precision',()=>{
+  const {MOON,ARC,ETH}=symbolIndex;
+  assert.equal(orderPriceStep(MOON,4_995,1),5_000);
+  assert.equal(orderPriceStep(MOON,5_000,-1),4_995);
+  assert.equal(orderPriceStep(MOON,5_000,1),5_010);
+  assert.equal(orderPriceStep(ARC,13.25,1),13.26);
+  assert.equal(orderPriceStep(ARC,.01,-1),null);
+  assert.equal(orderPriceStep(ETH,100,-1),99);
+  assert.equal(orderPriceStep(ETH,1,-1),null);
+  assert.equal(orderPriceStep(MOON,9_999_999_999_000,1),null);
+});
 
 test('stock and ETF purchase fees are reserved, charged, and included in the eventual sale basis',()=>{
   const ordinary=symbolIndex.MOON,fund=symbolIndex.MOR2;
