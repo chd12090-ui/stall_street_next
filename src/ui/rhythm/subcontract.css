@@ -1,30 +1,20 @@
-.subcontract-page{
-  --crew-body:#354945;
-  --crew-panel:#293b37;
-  --crew-recess:#21332f;
-  --crew-rim:#586d61;
-  --crew-text:#f3edd6;
-  --crew-muted:#cad2bb;
-  --crew-brass:#ebcb8a;
-  --focus-ring:#ffeea8;
-  display:flex;flex:1 0 auto;flex-direction:column;min-width:0;
-  background:var(--crew-body);color:var(--crew-text);
-  font:normal var(--body-size)/1.45 var(--ui);font-variant-numeric:tabular-nums;word-break:keep-all
-}
-.subcontract-page :is(h1,h2,p){margin:0}
+.subcontract-page{font:normal var(--body-size)/1.45 var(--ui)}
 .subcontract-scene{
   flex:none;display:grid;grid-template-areas:"scene";min-width:0;
   background:#39443a
 }
+.subcontract-toolbar{grid-area:scene;align-self:start;z-index:1;min-width:0;pointer-events:none}
+.subcontract-toolbar button{pointer-events:auto}
 .subcontract-heading{
-  grid-area:scene;align-self:start;z-index:1;min-width:0;
   padding:var(--screen-safe-top) var(--page-gutter) 0;
   text-shadow:1px 2px #303930
 }
 .subcontract-heading h1{white-space:nowrap}
 .subcontract-heading .detail-back:is(:hover,:active){background:#35423b}
+.subcontract-choices{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-inline:var(--page-gutter)}
+.subcontract-choices button{display:flex;align-items:center;min-height:var(--control-regular);padding:0}
 .subcontract-wallet{
-  display:inline-flex;align-items:center;gap:5px;color:var(--crew-brass);font-weight:700;
+  display:inline-flex;align-items:center;gap:5px;color:var(--upgrade-accent);font-weight:700;
   white-space:nowrap
 }
 .subcontract-wallet .ico{--is:15px;filter:drop-shadow(1px 1px #303930)}
@@ -79,86 +69,9 @@
 @media(prefers-reduced-motion:reduce){
   .subcontract-room *{animation-play-state:paused}
 }
-.subcontract-management{
-  flex:1 0 auto;min-width:0;display:flex;flex-direction:column;gap:11px;
-  padding:13px var(--page-gutter) var(--page-bottom);
-  border-top:3px solid #829080;box-shadow:inset 0 2px #243833
-}
-.subcontract-output{
-  display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:1px;
-  background:var(--crew-rim);border:1px solid var(--crew-rim);box-shadow:0 2px #253a34
-}
-.subcontract-total,.subcontract-pace{
-  display:grid;align-content:center;gap:2px;padding:7px 11px;
-  background:var(--crew-recess);box-shadow:inset 0 2px #1b2b27
-}
-.subcontract-output span{font-weight:600;color:var(--crew-muted)}
-.subcontract-total strong,.subcontract-pace b{
-  font:normal clamp(20px,5.5vw,24px)/1.25 var(--pixel);overflow-wrap:anywhere
-}
-.subcontract-total strong{color:var(--crew-brass)}
-.subcontract-pace b{color:#dbe7be}
-.subcontract-payday{
-  display:flex;gap:6px;align-items:center;color:var(--crew-muted);line-height:1.4
-}
-.subcontract-payday .ico{--is:14px}
-.subcontract-controls{
-  display:grid;background:var(--crew-panel);border:1px solid var(--crew-rim);box-shadow:0 3px #263a34
-}
-.subcontract-control{
-  --control-light:#eac980;
-  --control-button:#d3ae6b;
-  --control-bevel:#b18e53;
-  display:grid;gap:8px;min-width:0;padding:10px
-}
-.subcontract-control[data-control="productivity"]{
-  --control-light:#b5d7b6;
-  --control-button:#a3c3a6;
-  --control-bevel:#78977a
-}
-.subcontract-control+.subcontract-control{border-top:1px solid #52675c}
-.subcontract-control-title,.subcontract-purchase,.subcontract-purchase strong,.subcontract-complete{
-  display:flex;align-items:center
-}
-.subcontract-control-title{gap:8px;min-width:0}
-.subcontract-control-icon{
-  display:grid;place-items:center;width:28px;height:28px;flex:none;
-  color:var(--control-light);background:var(--crew-recess);border:1px solid #53695c
-}
-.subcontract-control-icon .ico{--is:17px}
-.subcontract-control-icon .i-crew{--pic:url('/art/glyphs/workshop-crew.svg')}
-.subcontract-control-title h2{font:normal var(--section-title)/1.25 var(--pixel)}
-.subcontract-level{
-  margin-left:auto;display:grid;justify-items:end;gap:3px;
-  color:var(--crew-muted);font-weight:650;white-space:nowrap
-}
-.subcontract-level-lamps{display:flex;gap:3px}
-.subcontract-level-lamps i{
-  width:8px;height:4px;background:linear-gradient(to right,var(--control-light) var(--lamp-fill),#485e54 var(--lamp-fill));box-shadow:0 1px #1c2d27
-}
-.subcontract-control-effect{
-  display:flex;align-items:baseline;justify-content:space-between;gap:3px 8px;flex-wrap:wrap;
-  color:var(--crew-muted)
-}
-.subcontract-control-effect b{display:flex;gap:5px;align-items:center;font-weight:600}
-.subcontract-arrow{color:#9fac97}
-.subcontract-control-effect strong{font-weight:750;color:var(--control-light)}
-.subcontract-purchase,.subcontract-complete{
-  width:100%;min-height:var(--control-regular);padding:7px 10px;
-  color:#24352e;background:var(--control-button);border:1px solid var(--control-button);
-  box-shadow:inset 0 -3px var(--control-bevel);font:650 var(--body-size)/1.4 var(--ui)
-}
-.subcontract-purchase{justify-content:space-between;gap:6px}
-.subcontract-purchase strong{gap:4px}
-.subcontract-purchase .ico{--is:14px}
-.subcontract-purchase:enabled:active{transform:translateY(1px);box-shadow:inset 0 -1px var(--control-bevel)}
-@media(hover:hover){.subcontract-purchase:enabled:hover{background:var(--control-light)}}
-.subcontract-purchase:disabled,.subcontract-complete{
-  background:var(--crew-recess);color:#b3c1ad;border-color:#4e6458;box-shadow:none
-}
-.subcontract-complete{justify-content:center;gap:6px}
-.subcontract-control-status{color:var(--crew-muted)}
-@media(max-height:650px){
-  .subcontract-management{gap:8px;padding-top:10px}
-  .subcontract-control{gap:6px;padding-block:8px}
-}
+.subcontract-management[data-kind="productivity"]{--upgrade-accent:#b5d7b6;--upgrade-bevel:#78977a}
+.subcontract-income{display:grid;gap:5px}
+.subcontract-income>div{display:flex;align-items:baseline;justify-content:space-between;gap:4px 8px;flex-wrap:wrap}
+.subcontract-income dt{color:var(--upgrade-muted)}
+.subcontract-income dd{font-weight:650}
+.subcontract-management .workshop-upgrade-footer p{margin-block-end:6px}

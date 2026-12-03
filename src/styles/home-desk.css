@@ -1,6 +1,7 @@
 #frame[data-section="home"]{
-  --home-switch-bg:rgb(237 242 226 / 36%);--home-switch-hover:rgb(237 242 226 / 56%);
-  --home-switch-label-bg:rgb(237 242 226 / 88%);--home-switch-text:var(--color-text);
+  --home-switch-bg:color-mix(in srgb,var(--scene-accent) 36%,transparent);
+  --home-switch-hover:color-mix(in srgb,var(--scene-accent) 56%,transparent);
+  --home-switch-label-bg:color-mix(in srgb,var(--scene-accent) 88%,transparent);--home-switch-text:var(--color-text);
   --home-switch-size:44px;--home-switch-offset:38px;
   --home-hud-height:var(--control-compact);--workshop-toolbar-gap:7px;
   padding-top:0;background:var(--px-night)
@@ -21,16 +22,16 @@
   :root:has(#frame[data-section="home"][data-workshop]:not([data-room-gate],[data-workshop-loading])){--browser-background:#a7b8a4}
 }
 .pov-stage,.workshop-hud{
-  --pov-shadow:var(--panel-shadow-offset) #10241f55;
+  --pov-shadow:var(--scene-shadow);
   --pov-hud:var(--scene-panel);--pov-ivory:var(--scene-text);--pov-line:var(--scene-rule);
   --pov-widget-gap:7px;
   color:var(--pov-ivory);font:500 var(--body-size)/1.4 var(--ui)
 }
 .pov-stage{
-  --pov-task-gold:#efc875;--pov-task-ink:#4d3919;
+  --pov-task-gold:var(--scene-task-gold);--pov-task-ink:var(--scene-task-ink);
   --pov-floor-space:max(27cqh,calc(173px + var(--nav-bottom-padding)));
   position:relative;isolation:isolate;container-type:size;width:100%;height:100%;overflow:hidden;
-  background:#283e32
+  background:var(--color-primary)
 }
 .workshop-hud .pov-accounts{max-width:calc(100% - 2 * (var(--control-regular) + var(--workshop-toolbar-gap)))}
 /* Reserve the bathroom's spending row so both doorways align. */
@@ -234,8 +235,9 @@
 #overlay:is([data-dialog="mental"],[data-dialog="character-test"]){padding-block:calc(var(--page-bottom) + var(--safe-top)) var(--screen-bottom)}
 .mental-lab{
   --lab-shell:#72917b;--lab-trim:#abc49b;--lab-rim:#385b4b;--lab-edge:#233e35;
-  --lab-well:#233e38;--lab-glow:#cee6aa;--lab-pink:var(--color-attention);--lab-paper:#f3efdf;
-  --control-focus:#432e3a;
+  --lab-well:#233e38;--lab-glow:#cee6aa;--lab-pink:var(--color-attention);--lab-paper:var(--color-ivory);
+  --lab-key-ink:#432c37;
+  --control-focus:var(--lab-key-ink);
   max-inline-size:370px;padding:0;border:2px solid var(--lab-edge);
   background:var(--lab-shell);color:var(--lab-edge);font-variant-numeric:tabular-nums;
   box-shadow:var(--panel-shadow-offset) #122c24,inset 2px 0 var(--lab-trim),inset -2px 0 var(--lab-rim);
@@ -257,7 +259,7 @@
   background:repeating-linear-gradient(to right,#4a705d 0 2px,var(--lab-trim) 2px 3px,transparent 3px 6px)
 }
 .lab-close,.lab-test{
-  --control-fill:#d3dec0;--control-text:#233e35;--control-edge:var(--lab-rim);
+  --control-fill:var(--scene-muted);--control-text:var(--lab-edge);--control-edge:var(--lab-rim);
   --control-shadow:inset 1px 1px #edf0d6,inset -1px -1px #a4ba99,1px 2px var(--lab-rim)
 }
 .lab-close .ico{--is:13px}
@@ -344,7 +346,7 @@
 .lab-keys button{word-break:keep-all}
 .lab-recover{
   flex:1 1 132px;display:flex;justify-content:center;align-items:center;gap:6px;
-  --control-fill:#eba5b6;--control-text:#432c37;--control-edge:#634b50;
+  --control-fill:var(--lab-pink);--control-text:var(--lab-key-ink);--control-edge:#634b50;
   --control-shadow:inset 1px 1px #fbd3d5,inset -1px -2px #be8096,1px 1px var(--lab-edge)
 }
 .lab-cross{width:12px;height:12px;flex:none;background:currentColor;clip-path:polygon(30% 0,70% 0,70% 30%,100% 30%,100% 70%,70% 70%,70% 100%,30% 100%,30% 70%,0 70%,0 30%,30% 30%)}

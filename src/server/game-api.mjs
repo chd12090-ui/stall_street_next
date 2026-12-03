@@ -4,6 +4,7 @@ import {serveRoomProgress,repairLegacyRitual,progressChanged} from './room-progr
 import {serveRituals} from './rituals.mjs';
 import {serveElections} from './elections.mjs';
 import {readChatBody,serveFriendChat} from './friend-chat.mjs';
+import {friendActivityPath,serveFriendActivity} from './friend-activity.mjs';
 import {serveDeskReports} from './desk-reports.mjs';
 import {serveDeskIntimidations} from './desk-intimidations.mjs';
 
@@ -149,8 +150,9 @@ export async function serveGameApi(request,db,now=Date.now()){
   }
   if(pathname==='/api/progress/ritual-repair')return repairLegacyRitual(request,db,now,member);
   if(pathname==='/api/progress/reset')return serveRoomProgress(request,db,now,member);
-  if(member&&['/api/rituals','/api/elections','/api/desk-reports','/api/intimidations'].includes(pathname)&&
+  if(member&&['/api/rituals','/api/elections','/api/desk-reports','/api/intimidations',friendActivityPath].includes(pathname)&&
     (request.headers.get('x-stall-progress')??'initial')!==(member.progressId||'initial'))return progressChanged(member.progressId);
+  if(pathname===friendActivityPath)return serveFriendActivity(request,db,now,member);
   if(pathname==='/api/friends'||pathname.startsWith('/api/friends/'))
     return serveFriendChat(request,db,now,member);
   if(pathname==='/api/elections'||pathname.startsWith('/api/elections/'))

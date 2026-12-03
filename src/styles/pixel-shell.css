@@ -3,17 +3,17 @@
   --px-paper: var(--page);
   --px-sheet: var(--cream);
   --px-input: var(--px-paper);
-  --px-document: #fffcf0;
+  --px-document: var(--color-surface);
   --px-soft: var(--color-primary-subtle);
   --px-hover: var(--color-hover);
   --px-line: var(--color-border);
   --px-rule: var(--color-divider);
-  --px-shadow: #c3cfb5;
+  --px-shadow: var(--color-divider);
   --px-ink: var(--ink);
   --px-muted: var(--muted);
   --px-quiet: #5d6c56;
   --px-pine: var(--color-primary);
-  --px-night: #172b23;
+  --px-night: var(--color-night);
   --px-lit: var(--scene-accent);
   --px-action-text: var(--scene-text);
   --px-up: var(--color-rise);
@@ -24,7 +24,7 @@
 .broker {
   --bk-bg:var(--px-paper);--bk-layer:var(--px-paper);--bk-layer2:var(--control-subtle);
   --bk-line:var(--px-rule);--bk-text:var(--px-ink);--bk-sub:var(--px-muted);
-  --bk-dim:var(--px-quiet);--bk-accent:var(--control-active);
+  --bk-dim:var(--px-quiet);
   --bk-pos:var(--px-up);--bk-neg:var(--px-down);
 }
 .broker .bk-heading h2,.broker .bk-panel-title h2,.broker .bk-finance-heading h2,
@@ -98,8 +98,7 @@
 .pro-chart .up{color:var(--bk-pos)}.pro-chart .down{color:var(--bk-neg)}.pro-chart .even{color:var(--bk-sub)}
 
 .atlas-page {
-  --at-bg:var(--px-paper);--at-surface:var(--px-soft);--at-text:var(--px-ink);
-  --at-muted:var(--px-muted);--at-line:var(--px-rule);--at-map:var(--px-night);--at-accent:var(--px-pine);
+  --at-text:var(--px-ink);--at-muted:var(--px-muted);--at-line:var(--px-rule);--at-accent:var(--px-pine);
   padding-top:var(--page-top);gap:var(--page-gap);
 }
 .atlas-kind-tabs button,.atlas-more,.atlas-open-country,
@@ -151,8 +150,7 @@
 .atlas-pair-detail header>button {color:var(--px-muted)}.atlas-disclose{border-color:var(--px-muted)}
 
 .nr-kiosk,.nr-article {
-  --nr-ink:var(--px-ink);--nr-sub:var(--px-muted);--nr-rule:var(--px-rule);
-  --nr-mint:#366642;--nr-paper:var(--px-sheet);--nr-print:#23382a;
+  --nr-sub:var(--px-muted);--nr-rule:var(--px-rule);--nr-paper:var(--px-sheet);--nr-print:#23382a;
   background:var(--px-paper);color:var(--px-ink);
 }
 .nr-chips :is(button,.nr-industry),.nr-controls nav button {

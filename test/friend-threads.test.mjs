@@ -5,7 +5,8 @@ import {communityRoute,paintChat,refreshChat,shareTarget,subscribeChat} from '..
 import {enterRoom} from '../src/game/room-session.mjs';
 import {findFriendProfile, muralRoster, ranking} from '../src/game/league-profile.mjs';
 import {testFriends} from '../src/game/test-friends.mjs';
-import {botTradingSnapshot} from '../src/game/spy-snapshot.mjs';
+import {botFriendBuyPercent,botTradingSnapshot} from '../src/game/spy-snapshot.mjs';
+import {friendActivityStart} from '../src/game/friend-activity.mjs';
 import {initial} from '../src/game/market.mjs';
 import {actualTimestamp,gameDayStart,gameTime} from '../src/game/clock-calendar.mjs';
 import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
@@ -15,6 +16,14 @@ const {FriendsPage,FriendRanking,FriendProfileBody,ElectionPage,InviteBody,Share
 const {HomePage}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url));
 const communityPage=(view,state,invite='')=>renderView(FriendsPage,{view,state,invite});
 const weekWithGain=(state,gain)=>Array.from({length:7},(_,i)=>({day:state.day+i,gains:i===0?gain:0,netAssets:5_000_000+gain}));
+
+test('bot activity reports only the selected symbol’s buy percentage through the current game time',()=>{
+  const day=28,first=friendActivityStart(day),from=gameDayStart(first),through=gameDayStart(day)+14*3_600_000;
+  assert.equal(botFriendBuyPercent(testFriends,'MOON',from,through),54);
+  assert.equal(botFriendBuyPercent(testFriends,'MOON',gameDayStart(day),through),100);
+  assert.equal(botFriendBuyPercent(testFriends,'MOON',from,gameDayStart(day)+20*3_600_000),50);
+  assert.equal(botFriendBuyPercent(testFriends,'MART',from,through),null);
+});
 
 test('friends retain both sides and timestamps, old messages migrate once and private reactions persist',async()=>{
   const store=new Map(),now=Date.now();

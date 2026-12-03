@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {selectSymbol,handleBroker,matchingInstruments,searchInstruments,currentPositions,reg,
-  instrumentSectors,sectorOptions,findRows,brokerChange} from '../src/game/broker.mjs';
+  instrumentSectors,sectorOptions,findRows,brokerChange,detailTabs,historyData} from '../src/game/broker.mjs';
 import {selectStock} from '../src/game/terminal.mjs';
-import {shortValue} from '../src/game/broker-data.mjs';
+import {sentimentBands,sentimentHistory,sentimentIndex,shortValue} from '../src/game/broker-data.mjs';
 import {plotChart} from '../src/game/plot.mjs';
 import {calculate,defaultStudies} from '../src/game/studies.mjs';
-import {chartBars,fundHistoryReady,loadFundHistory,quoteInfo,quoteTrend,sessionBars} from '../src/game/tape.mjs';
+import {chartBars,fundHistoryReady,investorActivity,loadFundHistory,quoteInfo,quoteTrend,sessionBars} from '../src/game/tape.mjs';
 import {packHistory,unpackHistory,historySignature} from '../src/game/chart-archive-codec.mjs';
 import {fundHistoryLoaders} from '../src/game/fund-history/index.mjs';
 import {initial,localRates,placeOrder,position} from '../src/game/market.mjs';
@@ -23,16 +23,17 @@ import {stocks,markets,symbolIndex,previousSession} from '../src/game/world.mjs'
 import {instrumentIndustryIds,isSpot} from '../src/game/securities-data.mjs';
 import {industryLabels} from '../src/game/industries.mjs';
 
-test('the exchange opens all active listings with a calendar and two supported currencies',()=>{
+test('the exchange starts with twelve active listings and keeps all listings searchable',()=>{
   const state=initial(),market=detail(state,null);
   const active=stocks.filter(asset=>!asset.archiveOnly);
   const listed=stocks.filter(asset=>!asset.archiveOnly&&asset.kind==='주식');
   assert.equal(listed.length,16);
-  assert.equal(market.match(/data-live-symbol="\d+"/g).length,active.length);
-  assert.equal(market.match(/class="bk-spark"/g).length,active.length);
+  assert.equal(market.match(/data-live-symbol="\d+"/g).length,12);
+  assert.equal(market.match(/class="bk-spark"/g).length,12);
+  assert.match(market,/class="bk-show-more" aria-controls="bk-explore-list" aria-expanded="false">펼치기<\/button>/);
+  assert.equal(findRows(state).length,active.length);
   for(const fund of active.filter(asset=>asset.reference)){
     const path='art/companies/'+fund.id+'.webp';
-    assert.ok(market.includes('src="/'+path+'"'),fund.name);
     assert.ok(existsSync(new URL('../public/'+path,import.meta.url)),path);
   }
   assert.match(market,/data-tab="market\/calendar" aria-label="캘린더"/);
@@ -48,7 +49,7 @@ test('the exchange opens all active listings with a calendar and two supported c
   assert.doesNotMatch(calendar,/이전 달|다음 달|\d+년 \d+월|bk-search|bk-results|data-act="chat-share"/);
   const firstRow=market.slice(market.indexOf('class="bk-listrow"'));
   const changes=[...firstRow.matchAll(/<small data-live-change=""><span class="bk-quote-move (bk-\w+)">([^]*?)<\/small>/g)];
-  assert.equal(changes.length,active.length);
+  assert.equal(changes.length,12);
   for(const [,tone,content] of changes){
     assert.doesNotMatch(content,/[+-]\d/);
     if(tone==='bk-flat')assert.doesNotMatch(content,/bk-quote-triangle/);
@@ -63,7 +64,8 @@ test('the exchange opens all active listings with a calendar and two supported c
   assert.doesNotMatch(market,/계좌 상세|종목 더 보기|일본|중국|JPY|CNY/);
   assert.ok(listed.every(asset=>asset.formerNames));
   assert.match(market,/클릭파인드 종목 상세[^>]*>.*?art\/companies\/altq\.webp/);
-  for(const a of listed){
+  for(const {a} of findRows(state).slice(0,12)){
+    if(a.kind!=='주식')continue;
     const label=a.market==='arden'?a.ticker:a.name;
     assert.ok(market.includes('class="bk-instrument-name" title="'+a.name+'"><b>'+label+'</b>'));
   }
@@ -138,7 +140,7 @@ test('the exchange uses the five icon categories and separates stock venues and 
   const market=detail(state,null);
   assert.match(market,/aria-label="상품 종류">.*i-market-grid.*>전체<.*>국내주식<.*>해외주식<.*>ETF<.*>코인</);
   assert.match(market,/data-value="domestic"[^>]*><i[^>]*class="ico i-market-domestic"><\/i><span>국내주식<\/span>/);
-  assert.match(market,/<h2>시장 탐색<\/h2><div class="bk-selects">.*id="bk-sector".*id="bk-sort"/);
+  assert.match(market,/<h2>탐색<\/h2><div class="bk-selects">.*id="bk-sector".*id="bk-sort"/);
   assert.doesNotMatch(market,/aria-label="ETF 종류"|모든 시장|>관심<|>채권<|>옵션</);
   try{
     for(const [group,domestic] of [['domestic',true],['overseas',false]]){
@@ -243,11 +245,93 @@ test('the chart mode shares a row with drawing and indicator controls above the 
   assert.ok(chart.indexOf('chart-tools-row')<chart.indexOf('id="candle-inspect"'));
   assert.match(chart,/class="candle-inspect"[^>]* hidden="">/);
   assert.match(chart,/aria-labelledby="candle-inspect-title"[^>]*>.*?id="candle-inspect-title">선택한 구간의 가격<\/b>/);
-  assert.match(chart,/class="chart-tools-row"><div class="bk-choice-switch chart-mode" role="group" aria-label="차트 유형" data-mode="candle">.*?data-value="line"[^>]*aria-label="선 차트"[^>]*><svg.*?<\/svg><\/button>.*?data-value="candle"[^>]*aria-label="봉 차트"[^>]*><svg.*?<\/svg><\/button><\/div><div class="analysis-toolbar".*?data-act="draw-settings".*?data-act="study-settings".*?<\/div><\/div>.*?id="terminal-plot"/);
-  assert.match(chart,/class="tf-tabs".*?class="bk-investor-flow".*?투자자 동향<\/h2><b>[\d,]+건<\/b>/);
+  assert.match(chart,/class="chart-tools-row"><div class="ui-inset-switch chart-mode" role="group" aria-label="차트 유형" data-mode="candle">.*?data-value="line"[^>]*aria-label="선 차트"[^>]*><svg.*?<\/svg><\/button>.*?data-value="candle"[^>]*aria-label="봉 차트"[^>]*><svg.*?<\/svg><\/button><\/div><div class="analysis-toolbar".*?data-act="draw-settings".*?data-act="study-settings".*?<\/div><\/div>.*?id="terminal-plot"/);
+  assert.match(chart,/class="tf-tabs".*?class="bk-friend-activity".*?class="ico i-users"><\/i>친구 동향<\/h2>.*?bk-friend-track/);
+  assert.doesNotMatch(chart,/bk-friend-list|투자자 동향/);
   assert.doesNotMatch(chart,/SMA 60|선택 봉의 지표 수치/);
   handleBroker('bk-tab',{dataset:{value:'info'}},state);
   assert.doesNotMatch(detail(state,i),/id="candle-inspect"/);
+});
+
+test('the exchange combines flow and prices in that order and paginates six prices at a time',()=>{
+  const state=initial(),i=symbolIndex.MOON;
+  selectSymbol(i);
+  assert.deepEqual(detailTabs.map(([,label])=>label),['차트','탐욕','거래 동향','종목정보']);
+  handleBroker('bk-tab',{dataset:{value:'flow'}});
+  const first=detail(state,i);
+  assert.match(first,/id="bk-flow-heading">투자자 동향<\/h2>.*id="bk-history-heading">시세<\/h2>/);
+  assert.match(first,/<th scope="col">외국인<\/th>/);
+  assert.deepEqual([...first.matchAll(/data-act="bk-period"[^>]*>([^<]+)<\/button>/g)].map(match=>match[1]),
+    ['5분','일별','주별','월별']);
+  assert.doesNotMatch(first,/모의 수급 집계 기준/);
+  assert.equal(first.match(/data-act="bk-bar"/g).length,6);
+  const {subset:firstPage,data}=historyData(state,i);
+  assert.deepEqual(firstPage.map(bar=>bar.key),data.slice(-6).reverse().map(bar=>bar.key));
+  handleBroker('bk-page',{dataset:{value:'1'}});
+  assert.equal(detail(state,i).match(/data-act="bk-bar"/g).length,6);
+  assert.deepEqual(historyData(state,i).subset.map(bar=>bar.key),data.slice(-12,-6).reverse().map(bar=>bar.key));
+  handleBroker('bk-period',{dataset:{value:'M'}});
+  assert.equal(historyData(state,i).subset[0].key,chartBars(state,i,'M').at(-1).key);
+  handleBroker('bk-period',{dataset:{value:'W'}});
+  assert.equal(historyData(state,i).subset[0].key,chartBars(state,i,'W').at(-1).key);
+  const overseas=symbolIndex.ARC;
+  selectSymbol(overseas);
+  handleBroker('bk-tab',{dataset:{value:'flow'}});
+  assert.match(detail(state,overseas),/<th scope="col">개인<\/th><th scope="col">기관<\/th><\/tr>/);
+  assert.doesNotMatch(detail(state,overseas),/외국인/);
+  selectSymbol(i);
+});
+
+test('the fear and greed index accounts for this instrument’s volatility and longer trend',()=>{
+  const daily=values=>values.map(c=>({c}));
+  const priceOnly=values=>sentimentIndex(daily(values),{buy:50,sell:50}).score;
+  const flat=Array(22).fill(100);
+  assert.equal(priceOnly(flat),50);
+  const isolatedLoss=priceOnly([...flat.slice(1),95]);
+  assert.ok(isolatedLoss>=25&&isolatedLoss<45);
+  assert.ok(priceOnly([...flat.slice(1).map((_,i)=>i%2===0?100:108),95])>isolatedLoss);
+  assert.ok(priceOnly(flat.map((_,i)=>100*.974**i))<=24);
+  assert.ok(priceOnly(flat.map((_,i)=>100*1.026**i))>=76);
+  assert.equal(sentimentIndex([],{buy:1,sell:0}).score,50);
+  assert.equal(sentimentIndex([],{buy:0,sell:0}).score,null);
+  const arc=symbolIndex.ARC,replay=startLive(null,actualTimestamp(Date.UTC(2026,11,16,14,1,48)));
+  const quote=quoteInfo(replay,arc);
+  assert.equal(quote.price,196.68);
+  assert.equal(quote.change,-10.25);
+  assert.equal(sentimentIndex(chartBars(replay,arc,'D'),investorActivity(replay,arc)).score,55);
+  for(let score=0;score<=100;score++)assert.equal(sentimentBands.filter(band=>score>=band.min&&score<=band.max).length,1);
+
+  const state=initial(),i=symbolIndex.MOON;
+  selectSymbol(i);
+  handleBroker('bk-tab',{dataset:{value:'sentiment'}});
+  const screen=detail(state,i);
+  assert.match(screen,/role="meter"[^>]*aria-label="공포·탐욕 지수"[^>]*aria-valuenow="\d+"/);
+  assert.equal(screen.match(/class="bk-sentiment-label"/g).length,5);
+  assert.equal(screen.match(/class="bk-sentiment-label" data-active=""/g).length,1);
+  assert.match(screen,/<canvas class="bk-sentiment-dial" [^>]*aria-hidden="true"><\/canvas>/);
+  const scale=screen.match(/class="bk-sentiment-ticks">(.*?)<\/div>/)[1];
+  assert.deepEqual([...scale.matchAll(/>(\d+)<\/span>/g)].map(([,value])=>Number(value)),[0,25,50,75,100]);
+  assert.match(screen,/<h2>공포·탐욕 지수<\/h2><span class="term-label"><button[^>]*aria-label="공포·탐욕 지수 설명"/);
+  assert.match(screen,/class="bk-sentiment-history" aria-label="최근 거래일 마감 지수"/);
+  assert.equal(screen.match(/class="bk-sentiment-history-score"/g).length,5);
+  assert.doesNotMatch(screen,/bk-sentiment-card|bk-sentiment-steps/);
+  selectSymbol(i);
+});
+
+test('the daily sentiment history uses the five completed sessions and their own closing readings',()=>{
+  const state={...initial(),day:continuousTradingDay+2,cursor:60},i=symbolIndex.MOON;
+  const daily=chartBars(state,i,'D');
+  assert.equal(daily.at(-1).partial,true);
+  const history=sentimentHistory(state,i,daily);
+  const completed=daily.slice(-6,-1).reverse();
+  assert.deepEqual(history.map(({day})=>day),completed.map(({day})=>day));
+  for(const reading of history){
+    const position=daily.findIndex(bar=>bar.day===reading.day);
+    const activity=investorActivity({day:reading.day,cursor:288,phase:'closed',ritualEvents:state.ritualEvents},i);
+    assert.equal(reading.score,sentimentIndex(daily.slice(0,position+1),activity).score);
+  }
+  const later={...state,cursor:120};
+  assert.deepEqual(sentimentHistory(later,i,chartBars(later,i,'D')),history);
 });
 
 test('large monetary amounts retain their currency and decimal precision',()=>{
@@ -312,7 +396,7 @@ test('continuous listings show regular buy and sell actions without the market-h
   assert.equal(placeOrder(state,i,1,1),'');
   assert.doesNotMatch(detail(state,i),/bk-order-held|주문 내역 ›/);
   assert.match(activityBody(state,'orders'),/data-status="대기">체결 대기<\/span>.*data-act="trade"[^>]*>주문 수정/);
-  handleBroker('bk-tab',{dataset:{value:'history'}},state);
+  handleBroker('bk-tab',{dataset:{value:'flow'}},state);
   assert.doesNotMatch(detail(state,i),/거래량/);
 
   const archived=symbolIndex.KGEO;

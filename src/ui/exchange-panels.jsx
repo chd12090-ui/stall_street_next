@@ -1,18 +1,19 @@
-import React,{useMemo} from 'react';
+import React,{useLayoutEffect,useMemo,useRef} from 'react';
 import {brokerView as view,historyData,historyDate,labelsPeriod,flowData,productInfo,newsData} from '../game/broker.mjs';
-import {stocks,currencies,isSpot,symbolIndex} from '../game/world.mjs';
+import {stocks,currencies,symbolIndex} from '../game/world.mjs';
 import {fundTracking} from '../game/securities-data.mjs';
-import {number,cash,cls,percent} from '../game/broker-data.mjs';
-import {dayLabel,firstGameDay,marketClock} from '../game/clock-calendar.mjs';
+import {chartBars,investorActivity} from '../game/tape.mjs';
+import {number,cash,cls,percent,sentimentBands,sentimentHistory,sentimentIndex} from '../game/broker-data.mjs';
+import {firstGameDay,marketClock,shortDayLabel} from '../game/clock-calendar.mjs';
 import {publicationLabel,publicationMinute,headline} from '../game/newsroom.mjs';
 import {TopicBadge} from './news-marks.jsx';
-import {Icon} from './controls.jsx';
+import {Icon,TermHelp} from './controls.jsx';
 import {useViewUpdate} from './exchange-controls.jsx';
 import {marketQuotes} from '../game/exchange-events.mjs';
 import {CompanyFinancials, MetricsSection} from './exchange-financials.jsx';
 
-function Title({children,side}){
-  return <div className="bk-panel-title"><h2>{children}</h2>{side}</div>;
+function Title({children,side,id}){
+  return <div className="bk-panel-title"><h2 id={id}>{children}</h2>{side}</div>;
 }
 function Segment({items,action,selected}){
   return <div className="bk-segment">{items.map(([id,title])=><button type="button" key={id} data-act={action} data-value={id} aria-pressed={id===selected} className={id===selected?'active':''}>{title}</button>)}</div>;
@@ -21,9 +22,10 @@ function Table({name,columns,children}){
   return <div className="bk-table-scroll" role="region" aria-label={name} tabIndex={0}><table className="bk-table"><thead><tr>{columns.map(title=><th scope="col" key={title}>{title}</th>)}</tr></thead>
     <tbody>{children}</tbody></table></div>;
 }
-export function HistoryPanel({state,index}){
+function HistoryPanel({state,index}){
   const {data,edge,selected,tf,maxPage,subset}=historyData(state,index),currency=stocks[index].currency;
-  return <><Title side={<Segment items={Object.entries(labelsPeriod)} action="bk-period" selected={tf}/>}>시세</Title>
+  return <section className="bk-history" aria-labelledby="bk-history-heading">
+    <Title id="bk-history-heading" side={<Segment items={Object.entries(labelsPeriod)} action="bk-period" selected={tf}/>}>시세</Title>
     {selected&&<div className="bk-history-summary">
       <dl className="bk-ohlc">{[['시작',selected.o],['최고',selected.h],['마지막',selected.c],['최저',selected.l]].map(([name,value])=>
         <div className="bk-stat" key={name}><dt>{name}</dt><dd>{cash(value,currency)}</dd></div>)}</dl></div>}
@@ -35,16 +37,127 @@ export function HistoryPanel({state,index}){
       <button type="button" className="ui-control ui-icon ui-compact" data-act="bk-page" data-value="-1" aria-label="이전 페이지" disabled={view.historyPage===0}><Icon name="down"/></button>
       <span aria-live="polite">{number(view.historyPage+1)+' / '+number(maxPage+1)}</span>
       <button type="button" className="ui-control ui-icon ui-compact" data-act="bk-page" data-value="1" aria-label="다음 페이지" disabled={view.historyPage>=maxPage}><Icon name="down"/></button>
-    </nav>:<p className="bk-empty">아직 완성된 봉이 없어.</p>}</>;
+    </nav>:<p className="bk-empty">아직 완성된 봉이 없어.</p>}
+  </section>;
 }
-export function FlowPanel({state,index}){
+function FlowPanel({state,index}){
   const {labels,totals,rows,high,fmt}=flowData(state,index);
-  return <><Title side={<Segment items={[1,5,20].map(n=>[n,n+'일'])} action="bk-flow-range" selected={view.flowPeriod}/>}>투자자 동향</Title>
+  const openingDay=firstGameDay(state);
+  return <section aria-labelledby="bk-flow-heading">
+    <Title id="bk-flow-heading" side={<Segment items={[1,5,20].map(n=>[n,n+'일'])} action="bk-flow-range" selected={view.flowPeriod}/>}>투자자 동향</Title>
     <div className="bk-flow-bars">{totals.map(({net},j)=><div key={labels[j]}><span>{labels[j]}</span><i><em className={net>=0?'positive':'negative'} style={{'--width':Math.abs(net)/high*49+'%'}}/></i>
       <b className={cls(net)}>{(net>0?'+':'')+fmt(net)}</b></div>)}</div>
-    <Table name="투자자별 순매수 내역" columns={['기준일',...labels]}>{[...rows].reverse().map(({b,net})=><tr key={b.key}><th scope="row">{dayLabel(state,b.day)}</th>
+    <Table name="투자자별 순매수 내역" columns={['기준일',...labels]}>{[...rows].reverse().map(({b,net})=><tr key={b.key}><th scope="row">{shortDayLabel(b.day,openingDay)}</th>
       {net.map((amount,i)=><td key={labels[i]} className={cls(amount)}>{(amount>0?'+':'')+fmt(amount)}</td>)}</tr>)}</Table>
-    <details className="bk-explain"><summary className="ui-disclosure">모의 수급 집계 기준</summary><p>각 집단의 매수 금액에서 매도 금액을 뺀 추정치야. 금액은 봉의 대표가격으로 환산하고, 세 집단의 합계는 0이야. {isSpot(stocks[index])?'코인 집단은 게임 안의 주문 규모와 유동성 공급 역할로 구분해.':'외국인은 비거주자, 개인과 기관은 해당 시장의 거주자로 분류해.'}</p></details></>;
+  </section>;
+}
+export function TradeActivityPanel({state:initial,index}){
+  const state=useViewUpdate(initial,marketQuotes);
+  return <><FlowPanel state={state} index={index}/><HistoryPanel state={state} index={index}/></>;
+}
+
+const dialWidth=126,dialHeight=68,dialRadius=dialWidth/2,dialInnerRadius=dialRadius-16;
+const dialAngle=Math.PI/sentimentBands.length,scaleRadius=dialInnerRadius-7;
+function dialPosition(angle,radius){
+  return {
+    left:(50-100*radius*Math.cos(angle)/dialWidth)+'%',
+    top:(100*(dialRadius-radius*Math.sin(angle))/dialHeight)+'%',
+  };
+}
+function scoreAngle(score,index=sentimentBands.findIndex(({max})=>score<=max)){
+  const {min,max}=sentimentBands[index];
+  // Each stage occupies the same arc width, so interpolate within its score range.
+  const start=min===0?0:min-.5,end=max===100?100:max+.5;
+  return (index+(score-start)/(end-start))*dialAngle;
+}
+const sentimentLabelPositions=sentimentBands.map((_,index)=>{
+  const angle=(index+.5)*dialAngle;
+  return {
+    ...dialPosition(angle,(dialRadius+dialInnerRadius)/2),
+    transform:'translate(-50%,-50%) rotate('+(angle*180/Math.PI-90)+'deg)',
+  };
+});
+const sentimentScale=Array.from({length:21},(_,index)=>{
+  const value=index*5;
+  return {value,position:dialPosition(scoreAngle(value),scaleRadius)};
+});
+
+function drawSentimentDial(canvas,score,selected){
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return;
+  const {width,height}=canvas;
+  const bandCount=sentimentBands.length;
+  const style=getComputedStyle(canvas);
+  const track=style.getPropertyValue('--sentiment-track').trim();
+  const fill=style.getPropertyValue('--sentiment-fill').trim();
+  ctx.clearRect(0,0,width,height);
+
+  for(let row=0;row<dialRadius;row++){
+    const y=dialRadius-row-.5;
+    for(let col=0;col<width;col++){
+      const x=col+.5-dialRadius,radius=Math.hypot(x,y);
+      if(radius<dialInnerRadius||radius>dialRadius)continue;
+      const step=Math.atan2(y,-x)/dialAngle,boundary=Math.round(step);
+      const gap=boundary>0&&boundary<bandCount?1.3:0;
+      if(Math.sin(Math.abs(step-boundary)*dialAngle)*radius<gap)continue;
+      ctx.fillStyle=Math.floor(step)===selected?fill:track;
+      ctx.fillRect(col,row,1,1);
+    }
+  }
+
+  if(selected<0)return;
+  const angle=scoreAngle(score,selected);
+  const directionX=-Math.cos(angle),directionY=Math.sin(angle),length=scaleRadius-9;
+  ctx.fillStyle=style.color;
+  for(let row=0;row<height;row++){
+    const y=dialRadius-row-.5;
+    for(let col=0;col<width;col++){
+      const x=col+.5-dialRadius,distance=x*directionX+y*directionY;
+      if(distance<0||distance>length)continue;
+      const offset=Math.abs(x*directionY-y*directionX);
+      if(offset<=1.2+2*(1-distance/length))ctx.fillRect(col,row,1,1);
+    }
+  }
+  ctx.fillRect(dialRadius-3,dialRadius-3,6,6);
+}
+
+function SentimentGauge({score}){
+  const selected=score===null?-1:sentimentBands.findIndex(({max})=>score<=max);
+  const active=sentimentBands[selected],canvas=useRef(null);
+  useLayoutEffect(()=>drawSentimentDial(canvas.current,score,selected),[score,selected]);
+  return <div className="bk-sentiment-gauge" data-band={active?.id}>
+    <div className="bk-sentiment-face" aria-hidden="true">
+      <canvas className="bk-sentiment-dial" ref={canvas} width={dialWidth} height={dialHeight} aria-hidden="true"/>
+      {sentimentBands.map(({id,label},index)=><span key={id} className="bk-sentiment-label"
+        data-active={index===selected?'':undefined} style={sentimentLabelPositions[index]}>{label}</span>)}
+      <div className="bk-sentiment-ticks">
+        {sentimentScale.map(({value,position})=><span key={value} style={position}>{value%25===0?value:null}</span>)}
+      </div>
+    </div>
+    {active?<div className="bk-sentiment-score" role="meter" aria-label="공포·탐욕 지수"
+      aria-valuemin={0} aria-valuemax={100} aria-valuenow={score} aria-valuetext={score+'점, '+active.label}>
+      <b>{score}</b><span>/ 100</span>
+    </div>:<p className="bk-sentiment-score">집계 전</p>}
+  </div>;
+}
+
+export function SentimentPanel({state:initial,index}){
+  const state=useViewUpdate(initial,marketQuotes);
+  const title='공포·탐욕 지수',daily=chartBars(state,index,'D'),openingDay=firstGameDay(state);
+  const {score}=sentimentIndex(daily,investorActivity(state,index)),history=sentimentHistory(state,index,daily);
+  return <>
+    <Title side={<TermHelp label={title} iconOnly>최근 5·20거래일 수익률과 이전 20거래일 평균가 대비 현재가를 각각 30%·35%·25% 반영해. 가격의 움직임은 이 종목의 평소 변동폭에 맞춰 계산해. 나머지 10%는 체결가로 추정한 매수·매도 흐름이야.</TermHelp>}>{title}</Title>
+    <SentimentGauge score={score}/>
+    {history.length>0&&<ol className="bk-sentiment-history" aria-label="최근 거래일 마감 지수">
+      {history.map(({day,score})=>{
+        const band=sentimentBands.find(({max})=>score<=max);
+        return <li key={day} data-band={band.id}>
+          <div><small>{shortDayLabel(day,openingDay)}</small><strong>{band.label}</strong></div>
+          <b className="bk-sentiment-history-score">{score}<span className="bk-sr">점</span></b>
+        </li>;
+      })}
+    </ol>}
+  </>;
 }
 export function InstrumentInfo({state:initial,index}){
   const state=useViewUpdate(initial,marketQuotes);

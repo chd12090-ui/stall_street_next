@@ -6,7 +6,7 @@
 .fortune-sheet::-webkit-scrollbar{display:none}
 .fortune-chassis{
   --slot-black:#14261f;--slot-display:#eed8a6;--slot-label:#d8deb9;
-  --slot-panel:#263b2e;--slot-trim:#8b8255;--slot-shadow:#0e2019;--slot-rule:#52634a;
+  --slot-panel:var(--color-primary);--slot-trim:#8b8255;--slot-shadow:#0e2019;--slot-rule:var(--color-text-muted);
   --match-paper:#f2dcaa;--match-edge:#c39555;--match-light:#f4c36b;
   position:relative;container-type:inline-size;isolation:isolate;
   color:var(--slot-label)
@@ -176,12 +176,12 @@
   border:2px solid var(--slot-black);border-top:2px solid var(--slot-rule);
   background:
     linear-gradient(90deg,#22372b 0 3%,#607458 3% 4%,transparent 4% 96%,#5c6d51 96% 97%,#22372b 97%),
-    linear-gradient(#3f5240 0 4px,#293e32 4px 28px,#172b23 28px);
+    linear-gradient(#3f5240 0 4px,#293e32 4px 28px,var(--color-night) 28px);
   box-shadow:inset 0 -2px var(--slot-shadow)
 }
 .fortune-plinth::before,.fortune-plinth::after{
   content:'';position:absolute;top:3px;left:9%;width:20%;height:6px;
-  background:repeating-linear-gradient(#172b23 0 2px,#54654c 2px 3px,transparent 3px 4px);
+  background:repeating-linear-gradient(var(--color-night) 0 2px,#54654c 2px 3px,transparent 3px 4px);
   border-inline:2px solid #23392e
 }
 .fortune-plinth::after{left:auto;right:9%}

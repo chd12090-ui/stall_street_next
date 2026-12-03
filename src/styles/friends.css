@@ -1,5 +1,5 @@
 #frame[data-section="league"]{
-  --office-paper:var(--color-bg);--office-surface:#fff;--office-field:var(--color-primary-subtle);
+  --office-paper:var(--color-bg);--office-surface:var(--color-white);--office-field:var(--color-primary-subtle);
   --office-border:#aab5ad;--office-rule:#d1d8cf;--office-ink:var(--color-text);
   --office-muted:#506058;--office-steel:#526861;
   background:var(--office-paper)

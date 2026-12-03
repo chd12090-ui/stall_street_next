@@ -1,6 +1,7 @@
 #overlay[data-dialog="salary-negotiation"]{padding:0}
 #overlay .salary-sheet{
-  --salary-night:#1c2424;--salary-edge:#58645c;--salary-muted:#bcc3b7;--salary-ink:#f3eede;
+  --salary-night:var(--color-dark-surface);--salary-edge:#58645c;
+  --salary-muted:var(--color-text-muted-on-dark);--salary-ink:var(--color-ivory);
   --salary-brass:#e2bf80;--salary-focus:#ffd584;--salary-field:#2c3635;
   --control-paper:var(--salary-field);--control-border:var(--salary-edge);--control-ink:var(--salary-ink);
   --control-active:var(--salary-brass);--control-on-active:#342f26;--focus-ring:var(--salary-focus);--control-focus:var(--focus-ring);
@@ -42,7 +43,7 @@
   display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none
 }
 .salary-heading h2{margin:0;color:#fbefcf;text-shadow:2px 2px #141b1c;font:normal var(--page-title)/1.25 var(--pixel)}
-.salary-heading .ui-control{--control-fill:#202929;--control-edge:#637069;--control-text:#f6eedb;pointer-events:auto}
+.salary-heading .ui-control{--control-fill:#202929;--control-edge:#637069;--control-text:var(--salary-ink);pointer-events:auto}
 .salary-body{
   flex:1 0 auto;display:flex;flex-direction:column;gap:var(--page-gap);min-width:0;
   padding:var(--page-top) var(--page-gutter) var(--screen-bottom);

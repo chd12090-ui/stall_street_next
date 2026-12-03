@@ -1,14 +1,17 @@
 import {drawAnnotations} from './chart-drawings.mjs';
 import {barsPerDay,candlePeriod} from './tape.mjs';
 import {candleWindow} from './candle-gestures.mjs';
+import {tradingColors} from '../styles/trading-colors.mjs';
 
+const studyBlue='#286997',donchianEdge='#32704b',keltnerEdge='#a04d8e';
 export const colors={
-  up:'#d74b59',down:'#367bd0',even:'#879591',band:'#3d75a8',mid:'#7855a8',sma:'#587549',ema:'#b04d63',vwap:'#24704e',
-  rsi:'#794d98',macd:'#286997',signal:'#985360',stochK:'#2a6897',stochD:'#975670',atr:'#9a5745',
+  up:tradingColors['--color-rise-mark'],down:tradingColors['--color-fall-mark'],
+  even:'#879591',band:'#3d75a8',mid:'#7855a8',sma:'#587549',ema:'#b04d63',vwap:'#24704e',
+  rsi:'#794d98',macd:studyBlue,signal:'#985360',stochK:studyBlue,stochD:'#975670',atr:'#9a5745',
   pctb:'#4769a4',bbw:'#577837',grid:'#dce3e0',axis:'#51635f',mark:'#685182',wma:'#15797c',
-  dcHi:'#32704b',dcMid:'#687b62',dcLo:'#32704b',kcHi:'#a04d8e',kcMid:'#a27a81',kcLo:'#a04d8e',adx:'#675480',
+  dcHi:donchianEdge,dcMid:'#687b62',dcLo:donchianEdge,kcHi:keltnerEdge,kcMid:'#a27a81',kcLo:keltnerEdge,adx:'#675480',
   plusDI:'#227a49',minusDI:'#a33d63',mfi:'#6247a8',cmf:'#297a64',cci:'#745685',willr:'#356d9a',roc:'#915473',
-  livePrice:'#28322f',averagePrice:'#2d68b6',
+  livePrice:'#28322f',averagePrice:tradingColors['--color-fall'],
   bandFill:'rgba(90,146,199,.095)',referenceFill:'rgba(168,142,196,.062)',histUp:'#e58591',histDown:'#86b2eb',
   timeBand:'rgba(159,176,205,.105)',volume:'rgba(117,130,147,.36)',
 };

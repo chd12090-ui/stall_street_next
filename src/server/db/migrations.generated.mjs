@@ -55,5 +55,9 @@ export const migrations = Object.freeze([
   {
     "name": "0013_news_and_market_alerts",
     "sql": "ALTER TABLE friend_room_members ADD COLUMN news_alerts INTEGER NOT NULL DEFAULT 1;\n--> statement-breakpoint\nALTER TABLE friend_room_members ADD COLUMN market_alerts INTEGER NOT NULL DEFAULT 1;\n"
+  },
+  {
+    "name": "0014_friend_trade_activity",
+    "sql": "ALTER TABLE friend_trading_snapshots ADD COLUMN activity TEXT;\n"
   }
 ]);

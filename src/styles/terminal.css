@@ -17,18 +17,8 @@
 .bk-detail-controls{position:relative;margin-block-start:8px}
 .bk-detail-controls-base{display:grid;gap:4px}
 .chart-tools-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:6px}
-.broker .chart-tools-row .chart-mode{
-  position:relative;justify-self:start;min-inline-size:74px;
-  --control-paper:#dedede;--control-border:#b9b9b9
-}
-.chart-mode::before{
-  content:"";position:absolute;inset:0 auto 0 0;width:50%;background:#f8f8f8;pointer-events:none
-}
-.chart-mode[data-mode="candle"]::before{transform:translateX(100%)}
-@media(prefers-reduced-motion:no-preference){
-  .chart-mode::before{transition:transform .18s ease-out}
-}
-.broker .chart-tools-row .chart-mode button{position:relative;min-height:28px;padding:2px 7px;background:transparent}
+.chart-tools-row .chart-mode{justify-self:start;min-inline-size:74px}
+.chart-tools-row .chart-mode button{min-height:28px;padding:2px 7px}
 .chart-tools-row .analysis-toolbar{display:flex;align-items:stretch;gap:4px}
 #frame .broker .chart-tools-row .t-setting{
   inline-size:30px;min-block-size:30px;border:0;--control-fill:transparent;--control-text:#66716e

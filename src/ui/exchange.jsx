@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import * as broker from '../game/broker.mjs';
 import * as terminal from '../game/terminal.mjs';
 import {marketQuotes,chartReadouts} from '../game/exchange-events.mjs';
-import {investorActivity,quoteInfo,quoteTrend} from '../game/tape.mjs';
+import {quoteInfo,quoteTrend} from '../game/tape.mjs';
 import {stocks,symbolIndex} from '../game/world.mjs';
 import {localRates} from '../game/market.mjs';
 import {hasGlasses} from '../game/ai-glasses.mjs';
@@ -12,7 +12,8 @@ import {countries} from '../game/atlas-data.mjs';
 import {watch} from '../game/discovery.mjs';
 import {Flag} from './news-marks.jsx';
 import {InstrumentListRow,QuoteChange} from './exchange-list.jsx';
-import {HistoryPanel,FlowPanel,InstrumentInfo,InstrumentNews} from './exchange-panels.jsx';
+import {TradeActivityPanel,SentimentPanel,InstrumentInfo,InstrumentNews} from './exchange-panels.jsx';
+import {FriendActivity} from './exchange-friend-activity.jsx';
 import {BrokerAccount} from './exchange-account.jsx';
 import {Select,useFundHistory,useViewUpdate,ShareButton,CompanyMark} from './exchange-controls.jsx';
 import {Icon,Sheet} from './controls.jsx';
@@ -23,6 +24,7 @@ export {ChartSettings} from './chart-settings.jsx';
 const view=broker.brokerView;
 const marketIndices=[symbolIndex.HRIDX,symbolIndex.AMIDX];
 const indexRefreshMs=900,readingsPerIndex=5;
+const collapsedResultCount=12;
 const readIndexQuotes=state=>marketIndices.map(index=>quoteInfo(state,index));
 function Favorite({index}){
   const asset=stocks[index],saved=watch.has(asset.code);
@@ -34,6 +36,7 @@ function ActionTabs({items,action,current}){
 }
 function Results({initial,scope}){
   const state=useViewUpdate(initial,marketQuotes),root=useRef(null),ranking=useRef(null);
+  const [expanded,setExpanded]=useState(false);
   const rates=localRates(state),rate=rates[view.money];
   // Live value rankings stay in place while a row has focus.
   const liveRank=view.sort==='turn'||view.sort==='cap';
@@ -44,8 +47,11 @@ function Results({initial,scope}){
   ranking.current={scope,visible};
   return <div id="bk-results" ref={root}>
     <div className="bk-listcap"><span>종목 <b>{total}</b></span></div>
-    {visible.map(({a,i,q,rate:quoteRate},rank)=><InstrumentListRow key={i} asset={a} index={i} rank={rank+1}
-      trend={quoteTrend(state,i,q)} price={cash(q.price*quoteRate/rate,view.money)} pct={q.pct}/>)}
+    <div id="bk-explore-list">{(expanded?visible:visible.slice(0,collapsedResultCount)).map(({a,i,q,rate:quoteRate},rank)=>
+      <InstrumentListRow key={i} asset={a} index={i} rank={rank+1}
+        trend={quoteTrend(state,i,q)} price={cash(q.price*quoteRate/rate,view.money)} pct={q.pct}/>)}</div>
+    {total>collapsedResultCount&&<button type="button" className="bk-show-more" aria-controls="bk-explore-list"
+      aria-expanded={expanded} onClick={()=>setExpanded(open=>!open)}>{expanded?'접기':'펼치기'}</button>}
     {!total&&<p className="bk-empty">조건에 맞는 종목이 없어.</p>}</div>;
 }
 function Account({initial}){
@@ -105,7 +111,7 @@ function MarketFilters({scope}){
   const hasSectors=view.group!=='fund'&&view.group!=='coin';
   return <>
     <div className="bk-heading bk-explore-heading">
-      <h2>시장 탐색</h2>
+      <h2>탐색</h2>
       <div className="bk-selects">
         {hasSectors&&<Select className="ui-compact" id="bk-sector" aria-label="섹터" value={view.sector}>
           {broker.sectorOptions(scope).map(([id,label])=><option key={id} value={id}>{label}</option>)}
@@ -144,7 +150,8 @@ function Overview({initial:state}){
     </defs></svg>
     <div className="bk-overview-sections">
       <Account initial={state}/>
-      <section className="bk-explore"><MarketFilters scope={scope}/><Results initial={state} scope={scope}/></section>
+      <section className="bk-explore"><MarketFilters scope={scope}/>
+        <Results key={[view.group,view.fundType,view.sector,view.sort].join('/')} initial={state} scope={scope}/></section>
       <ActivityLinks state={state}/>
     </div></div>;
 }
@@ -172,7 +179,7 @@ function CandlePrices(){
 }
 function ChartTools({detailed}){
   const mode=detailed?'candle':'line';
-  return <div className="chart-tools-row"><div className="bk-choice-switch chart-mode" role="group" aria-label="차트 유형" data-mode={mode}>
+  return <div className="chart-tools-row"><div className="ui-inset-switch chart-mode" role="group" aria-label="차트 유형" data-mode={mode}>
     {chartModes.map(([id,label])=><button key={id} type="button" data-act="chart-mode" data-value={id}
       aria-label={label} title={label} aria-pressed={mode===id}><ChartModeIcon mode={id}/></button>)}
   </div>
@@ -214,24 +221,6 @@ function Chart({chart}){
   </section>;
 }
 
-function InvestorSummary({initial,index}){
-  const state=useViewUpdate(initial,marketQuotes);
-  const {count,buy,sell}=investorActivity(state,index),classified=buy+sell;
-  const buyPct=classified?Math.round(100*buy/classified):0;
-  const sellPct=100-buyPct,leading=buy>=sell;
-  const direction=classified?(leading?'매수 '+buyPct:'매도 '+sellPct)+'%':'방향 집계 전';
-  const summary=classified?'추정 매수 '+buyPct+'%, 매도 '+sellPct+'%':'방향을 추정할 체결이 아직 없어.';
-  return <section className="bk-investor-flow" aria-labelledby="bk-investor-heading">
-    <header><h2 id="bk-investor-heading">투자자 동향</h2><b>{number(count)}건</b></header>
-    <div className="bk-investor-mix" title="체결가 변화로 매수·매도 방향을 추정해.">
-      <div className="bk-investor-track" role="img" aria-label={summary} data-classified={classified>0}>
-        {classified>0&&<span style={{width:buyPct+'%'}}/>}
-      </div>
-      <strong className={classified?(leading?'bk-up':'bk-down'):'bk-flat'}>{direction}</strong>
-    </div>
-  </section>;
-}
-
 function Quote({initial,index}){
   const state=useViewUpdate(initial,marketQuotes),a=stocks[index],q=quoteInfo(state,index);
   return <div className="bk-quote"><div className="bk-title-line">
@@ -257,8 +246,8 @@ function MarketBack({label}){
 }
 function Instrument({state,index}){
   if(view.symbol!==index)broker.selectSymbol(index);
-  const a=stocks[index],tab=view.tab,Panel={history:HistoryPanel,flow:FlowPanel,info:InstrumentInfo}[tab];
-  const ready=useFundHistory(['chart','history','flow'].includes(tab)?index:null);
+  const a=stocks[index],tab=view.tab,Panel={sentiment:SentimentPanel,flow:TradeActivityPanel,info:InstrumentInfo}[tab];
+  const ready=useFundHistory(tab==='info'?null:index);
   const chart=ready&&tab==='chart'?terminal.chartView(state):null;
   return <div className="broker bk-detail"><header className="bk-detail-top view-heading"><MarketBack label="종목 목록으로 돌아가기"/>
     <div>{hasGlasses(state)&&!a.archiveOnly&&<button type="button" className="bk-ai-glasses ui-control ui-compact"
@@ -268,7 +257,7 @@ function Instrument({state,index}){
     <InstrumentControls tab={tab} chart={chart}/>
     <section className={'bk-panel bk-panel-'+tab} aria-busy={!ready||undefined}>
       {!ready?<p className="bk-note" role="status">이전 시세를 불러오는 중…</p>:
-        chart?<><Chart chart={chart}/><InvestorSummary initial={state} index={index}/><InstrumentNews state={state} index={index}/></>:<Panel state={state} index={index}/>}
+        chart?<><Chart chart={chart}/><FriendActivity initial={state} code={a.code}/><InstrumentNews state={state} index={index}/></>:<Panel state={state} index={index}/>}
     </section>
     <OrderActions initial={state} index={index}/></div>;
 }

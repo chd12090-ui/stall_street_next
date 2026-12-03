@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {accountTick,actualTimestamp,continuousTradingDay,gameDayStart,marketClock} from '../src/game/clock-calendar.mjs';
+import {accountTick,actualTimestamp,continuousTradingDay,gameDayStart,gameTime,gameTimestamp,marketClock,realTime} from '../src/game/clock-calendar.mjs';
 import {startLive,syncLiveClock} from '../src/game/live-clock.mjs';
 import {exchange,loadable,placeOrder} from '../src/game/market.mjs';
 import {dailyActivity} from '../src/game/investment-activity.mjs';
@@ -10,6 +10,24 @@ import {fundTracking} from '../src/game/securities-data.mjs';
 import {snapPrice,stocks,symbolIndex} from '../src/game/world.mjs';
 
 const at=(day,hour,minute=0,second=0)=>actualTimestamp(gameDayStart(day)+((hour*60+minute)*60+second)*1000);
+
+test('the clock moves to KST at normal speed and settles the restored save only once per day',()=>{
+  const change=Date.UTC(2026,11,3,13,50),midnight=Date.UTC(2026,11,3,15);
+  const prior=startLive(null,change-1000);
+  const restored=startLive(structuredClone(prior),change);
+  assert.equal(restored.openingDay,prior.openingDay);
+  assert.equal(restored.wallMinute,realTime(change).minute);
+  assert.deepEqual(restored.history.map(row=>row.day),[prior.day]);
+  assert.ok(gameTimestamp(change)>gameTimestamp(change-1));
+  assert.equal(gameTimestamp(change+1000)-gameTimestamp(change),1000);
+  assert.equal(actualTimestamp(gameTimestamp(midnight)),midnight);
+  assert.equal(gameTime(midnight-1000).minute,1439);
+  assert.equal(syncLiveClock(restored,midnight-1000).rolled,false);
+  assert.equal(syncLiveClock(restored,midnight).rolled,true);
+  assert.equal(restored.wallMinute,0);
+  assert.deepEqual(restored.history.map(row=>row.day),[prior.day,prior.day+1]);
+  assert.equal(syncLiveClock(restored,midnight+1000).rolled,false);
+});
 
 test('investor activity counts only today’s observed trades across midnight and the session change',()=>{
   const day=continuousTradingDay+2,index=symbolIndex.MOON;

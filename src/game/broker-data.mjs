@@ -1,7 +1,7 @@
 import {nyangUnitsPerLegacyCoin,fundTracking} from './securities-data.mjs';
 import {stocks, fmtMoney, quantityUnit, previousSession, symbolIndex, isSpot} from './world.mjs';
 import {continuousTradingDay,marketClock} from './clock-calendar.mjs';
-import {quoteInfo, schedule, sourceSessionBars, sessionBars, lastClose, quoteAt, instrumentPressure} from './tape.mjs';
+import {quoteInfo, schedule, sourceSessionBars, sessionBars, lastClose, quoteAt, instrumentPressure, closedSessionActivity} from './tape.mjs';
 import {fxRates} from './fx.mjs';
 import {publicCompanyHistory} from './company-filings.mjs';
 import {getValuation} from './analysis-metrics.mjs';
@@ -34,6 +34,51 @@ export function shortValue(value, suffix = '', digits = 2) {
 export const percent = (n, signed = false) => Number.isFinite(n) ? (signed && n > 0 ? '+' : '') + number(n,2,2) + '%' : '—';
 export const cls = n => n > 0 ? 'bk-up' : n < 0 ? 'bk-down' : 'bk-flat';
 export const shareCount = (qty, i) => number(qty, stocks[i].lot < 1 ? 8 : 0) + quantityUnit(i);
+
+export const sentimentBands=[
+  {id:'extreme-fear',label:'극단적 공포',min:0,max:24},
+  {id:'fear',label:'공포',min:25,max:44},
+  {id:'neutral',label:'중립',min:45,max:55},
+  {id:'greed',label:'탐욕',min:56,max:75},
+  {id:'extreme-greed',label:'극단적 탐욕',min:76,max:100},
+];
+
+const trendSessions=20,shortSessions=5,sentimentWindow=trendSessions+2;
+const average=values=>values.reduce((sum,value)=>sum+value,0)/Math.max(1,values.length);
+
+export function sentimentIndex(daily,{buy,sell}){
+  const price=daily.at(-1)?.c;
+  const closes=daily.slice(-sentimentWindow,-1).map(bar=>bar.c).filter(close=>Number.isFinite(close)&&close>0);
+  const trades=buy+sell,tradeSignal=(buy-sell)/(trades+50);
+  if(!closes.length||!Number.isFinite(price)||price<=0)return {score:trades?Math.round(50+5*tradeSignal):null};
+
+  // Use completed returns to set the scale for the live move.
+  const changes=closes.slice(1).map((close,index)=>Math.log(close/closes[index]));
+  const meanChange=average(changes);
+  const volatility=Math.sqrt(average(changes.map(change=>(change-meanChange)**2)));
+  const scale=2*Math.max(.02,volatility);
+  const signal=(ratio,sessions)=>Math.tanh(Math.log(ratio)/(scale*Math.sqrt(sessions)));
+  const momentum=period=>{
+    const sessions=Math.min(period,closes.length);
+    return signal(price/closes.at(-sessions),sessions)*sessions/period;
+  };
+  const baseline=closes.slice(-trendSessions),confidence=baseline.length/trendSessions;
+  const trend=signal(price/average(baseline),Math.max(1,baseline.length/3))*confidence;
+  const score=Math.round(50+50*(.30*momentum(shortSessions)+.35*momentum(trendSessions)+.25*trend+.10*tradeSignal));
+  return {score};
+}
+
+export function sentimentHistory(state,i,daily){
+  const last=daily.length-1-Number(Boolean(daily.at(-1)?.partial));
+  const readings=[];
+  for(let position=last;position>=Math.max(0,last-4);position--){
+    const {day}=daily[position];
+    const window=daily.slice(Math.max(0,position+1-sentimentWindow),position+1);
+    const {score}=sentimentIndex(window,closedSessionActivity(state,i,day));
+    if(score!==null)readings.push({day,score});
+  }
+  return readings;
+}
 
 // Split each observed bar's volume independently into buyer and seller groups.
 // Largest-remainder rounding ensures both side totals equal the traded volume.

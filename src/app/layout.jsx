@@ -1,5 +1,6 @@
 // Root layout. The stylesheets keep the order of the original index.html:
 // later files intentionally override earlier ones (ui-controls.css near the end).
+import {tradingColors} from '../styles/trading-colors.mjs';
 import '../styles/theme.css';
 import '../styles/icons.css'; // was @import at the top of style.css
 import '../styles/style.css';
@@ -51,7 +52,7 @@ export const viewport = {
 
 export default function RootLayout({children}) {
   return (
-    <html lang="ko">
+    <html lang="ko" style={tradingColors}>
       <head>
         {/* Pretendard ships ~90 unicode-range subsets; serve them as-is from public/. */}
         <link rel="stylesheet" href="/art/fonts/pretendard/pretendard.css" />

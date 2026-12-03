@@ -1,13 +1,21 @@
+export const gameClockRate=1;
 const dayMs=86_400_000, kstMs=9*3_600_000;
 export const tapeEpochDay=Date.UTC(2026,10,16)/dayMs;
 // The continuous tape starts at the November 29 game-day boundary.
 export const continuousTradingDay=Date.UTC(2026,10,29)/dayMs-tapeEpochDay;
-export const gameClockRate=2;
 const marketStartMinute=9*60;
 export const marketDayOffset=marketStartMinute/5;
-const gameClockStart=Date.UTC(2026,10,20,13,30); // 22:30 KST
-export const gameTimestamp=now=>now+Math.max(0,now-gameClockStart)*(gameClockRate-1);
-export const actualTimestamp=gameAt=>gameAt-Math.max(0,gameAt-gameClockStart)*(1-1/gameClockRate);
+const acceleratedStart=Date.UTC(2026,10,20,13,30);
+const realtimeStart=Date.UTC(2026,11,3,13,50);
+const acceleratedTimestamp=now=>now+Math.max(0,now-acceleratedStart);
+const acceleratedEnd=acceleratedTimestamp(realtimeStart);
+// Carry whole days forward so saved market days stay ordered and the wall time matches KST.
+const carriedTime=Math.ceil((acceleratedEnd-realtimeStart)/dayMs)*dayMs;
+export const gameTimestamp=now=>now>=realtimeStart?now+carriedTime:acceleratedTimestamp(now);
+export function actualTimestamp(gameAt){
+  if(gameAt>=acceleratedEnd)return Math.max(realtimeStart,gameAt-carriedTime);
+  return gameAt-Math.max(0,gameAt-acceleratedStart)/2;
+}
 const pad=n=>String(n).padStart(2,'0');
 export const weekdayIndex=day=>((day%7)+7)%7;
 export const weekStart=day=>day-weekdayIndex(day);

@@ -23,7 +23,7 @@ function PressStage({investment,selection,onSelect}){
         <button key={kind} type="button" className="press-part" data-press-part={kind}
           aria-label={name+' 선택'} aria-pressed={kind===selection.kind}
           aria-controls="press-upgrade-controls" onClick={()=>onSelect(kind)}>
-          <span className="press-part-label">{name}</span>
+          <span className="workshop-upgrade-tag">{name}</span>
         </button>)}
     </div>
   </div>;
@@ -36,7 +36,7 @@ export function WorkshopPressPage({state}){
   function select(kind){
     setSelection(current=>({...current,kind,[kind]:current[kind]+1}));
   }
-  return <section className="workshop-press-page" aria-labelledby="press-bay-title">
+  return <section className="workshop-upgrade-page" aria-labelledby="press-bay-title">
     <header className="view-heading press-bay-heading">
       <div className="detail-title">
         <button type="button" className="detail-back" data-act="workshop-back" aria-label="뒤로가기"><Icon name="down"/></button>
@@ -45,21 +45,21 @@ export function WorkshopPressPage({state}){
       <span className="press-wallet"><span className="sr-only">사용 가능 원화 </span><Icon name="coin"/>{fmtMoney(cash)}</span>
     </header>
     <PressStage investment={investment} selection={selection} onSelect={select}/>
-    <section id="press-upgrade-controls" className="press-bay-console" aria-labelledby="press-upgrade-title">
-      <div className="press-upgrade-description">
-        <div className="press-upgrade-heading">
+    <section id="press-upgrade-controls" className="workshop-upgrade-console" aria-labelledby="press-upgrade-title">
+      <div className="workshop-upgrade-description">
+        <div className="workshop-upgrade-heading">
           <h2 id="press-upgrade-title">{part.effect}</h2>
-          <span className="press-upgrade-level">Lv. {quote.level} <span className="press-upgrade-limit">/ {quote.maxLevel}</span></span>
+          <span className="workshop-upgrade-level">Lv. {quote.level} <span className="workshop-upgrade-limit">/ {quote.maxLevel}</span></span>
         </div>
-        <p className="press-upgrade-note">{part.note}</p>
+        <p className="workshop-upgrade-note">{part.note}</p>
       </div>
-      <dl className="press-upgrade-effect">
+      <dl className="workshop-upgrade-effect">
         <dt>{part.label}</dt>
         <dd>{part.format(quote.value)}{!maxed&&<><span aria-hidden="true">→</span>
           <span className="sr-only">다음 단계 </span><strong>{part.format(quote.nextValue)}</strong></>}</dd>
       </dl>
-      <div className="press-upgrade-footer">
-        <button type="button" className="ui-control ui-primary press-upgrade-buy" data-act="workshop-buy"
+      <div className="workshop-upgrade-footer">
+        <button type="button" className="ui-control ui-primary workshop-upgrade-buy" data-act="workshop-buy"
           data-kind={selection.kind} data-level={quote.level} disabled={maxed||cash<quote.cost||state.phase!=='open'}>
           <span>{maxed?'최대 강화 완료':part.action}</span>
           {!maxed&&<strong><Icon name="coin"/>{fmtMoney(quote.cost)}</strong>}

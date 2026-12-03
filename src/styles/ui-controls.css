@@ -42,6 +42,20 @@
 .ui-tabs>button[aria-pressed=true]{
   color:var(--control-active);box-shadow:inset 0 -2px var(--control-active);background:var(--control-subtle)
 }
+.ui-inset-switch{
+  --switch-track:#dedede;
+  position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--switch-track)
+}
+.ui-inset-switch::before{
+  content:"";position:absolute;inset:2px auto 2px 2px;width:calc(50% - 4px);
+  border:1px solid color-mix(in srgb,var(--switch-track) 75%,var(--color-white));
+  background:#f8f8f8;pointer-events:none
+}
+.ui-inset-switch:has(>button:last-child[aria-pressed=true])::before{transform:translateX(calc(100% + 4px))}
+.ui-inset-switch>button{position:relative;display:grid;place-items:center;min-width:0;background:transparent}
+@media (prefers-reduced-motion:no-preference){
+  .ui-inset-switch::before{transition:transform .18s ease-out}
+}
 #frame :is(.ui-control,.btn,.ui-select,.ui-disclosure) {
   box-sizing:border-box;
   min-block-size:var(--control-regular);

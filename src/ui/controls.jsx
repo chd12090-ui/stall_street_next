@@ -8,7 +8,7 @@ export function HelpGlyph(){
     <circle cx="8" cy="8" r="7.2"/><path d="M7 4h2v5H7zM7 10h2v2H7z"/>
   </svg>;
 }
-export function TermHelp({label,children}){
+export function TermHelp({label,children,iconOnly=false}){
   const id=useId(),root=useRef(null),button=useRef(null),hint=useRef(null);
   const [open,setOpen]=useState(false);
   useLayoutEffect(()=>{
@@ -37,7 +37,7 @@ export function TermHelp({label,children}){
       document.removeEventListener('focusin',closeOutside);
     };
   },[open]);
-  return <span className="term-label" ref={root}>{label}
+  return <span className="term-label" ref={root}>{!iconOnly&&label}
     <button type="button" className="term-help" ref={button} aria-label={label+' 설명'} aria-expanded={open}
       aria-controls={id} aria-describedby={open?id:undefined} onClick={event=>{
         event.currentTarget.focus({preventScroll:true});setOpen(value=>!value);

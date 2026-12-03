@@ -4,6 +4,9 @@ import {DB} from '../test-support/game-db.mjs';
 import {serveGameApi} from '../src/server/game-api.mjs';
 import {defaultNickname,limitNickname,validNickname} from '../src/game/nickname.mjs';
 import {actualTimestamp,gameDayStart,gameTime,gameTimestamp} from '../src/game/clock-calendar.mjs';
+import {initial} from '../src/game/market.mjs';
+import {symbolIndex} from '../src/game/securities-data.mjs';
+import {tradingSnapshot} from '../src/game/spy-snapshot.mjs';
 import {intimidationCooldownDays,intimidationFee} from '../src/game/desk-intimidation-state.mjs';
 import {ritualOffer} from '../test-support/ritual-offer.mjs';
 
@@ -45,6 +48,36 @@ async function join(session, code, nickname) {
   const membership = await accepted(call(rooms, session, {action:'join', code, nickname}));
   return {...session, room:membership.code};
 }
+
+test('friend activity returns only the selected symbol’s anonymous weekly ratio, including legacy snapshots',async()=>{
+  const reader=await host(),writer=await join(newGuest(),reader.room,'분할냥');
+  const legacy=await join(newGuest(),reader.room,'기존냥');
+  const outside=await host();
+  const sameGuest=await join(writer,outside.room,'다른방냥');
+  await start(reader);
+  await start(outside);
+  const when=Date.UTC(2026,11,2,3),capturedAt=gameTimestamp(when),{day}=gameTime(when);
+  const fill=(qty,step=0,i=symbolIndex.MOON)=>({i,qty,step,price:23_500});
+  const state={...initial(),day,history:[
+    {day:day-7,trades:[fill(7)]},
+    {day:day-6,trades:[fill(2),fill(3)]},
+  ],fills:[fill(2),fill(-1),fill(1,0,symbolIndex.MART),fill(3,287)]};
+  const sync={action:'sync',...tradingSnapshot(state,capturedAt)};
+  assert.equal(sync.trades.length,3);
+  assert.ok(sync.trades.every(row=>row.at>=gameDayStart(day)));
+  for(const session of [writer,reader,sameGuest])await accepted(call(reports,session,sync,when));
+  await accepted(call(reports,legacy,{action:'sync',capturedAt,positions:[],trades:[
+    {at:capturedAt-1000,code:'MOON',qty:-4,price:22_200,currency:'KRW'},
+    {at:capturedAt-1000,code:'MOON',qty:-9,price:22_200,currency:'KRW',forced:true},
+  ]},when));
+  const path='/api/friends/activity?symbol=MOON';
+  assert.deepEqual(await accepted(call(path,reader,undefined,when)),{buyPercent:60});
+  assert.deepEqual(await accepted(call(path.replace('MOON','MART'),reader,undefined,when)),{buyPercent:100});
+  assert.deepEqual(await accepted(call(path,sameGuest,undefined,when)),{buyPercent:null});
+  assert.equal((await call(path,{...newGuest(),room:reader.room},undefined,when)).status,403);
+  const tomorrow=actualTimestamp(gameDayStart(day+1));
+  assert.deepEqual(await accepted(call(path,reader,undefined,tomorrow)),{buyPercent:33});
+});
 
 test('guest room creation can be retried, invites can be pasted, and restoration checks membership', async () => {
   const session = newGuest(), request = create();

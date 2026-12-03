@@ -486,6 +486,9 @@ function sessionActivity(i,day,from,to,second,pressure){
   const before=prefix[start],observed=live>=0?tallyPrints(prefix[end],marketPrints(rows[live],i),second):prefix[end];
   return {count:observed.count-before.count,buy:observed.buy-before.buy,sell:observed.sell-before.sell};
 }
+export function closedSessionActivity(state,i,day){
+  return sessionActivity(i,day,0,barsPerDay,null,instrumentPressure(state.ritualEvents,i));
+}
 export function investorActivity(state,i){
   const now=marketClock(state,state.cursor??0),opening=marketClock(state,0);
   const pressure=instrumentPressure(state.ritualEvents,i);

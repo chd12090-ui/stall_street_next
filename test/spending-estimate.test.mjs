@@ -46,13 +46,13 @@ test('the history lists daily charges only once, at the close of their game day'
 });
 
 test('the forecast follows a full game day of actual payments at fixed mental and market values',()=>{
-  const start=actualTimestamp(gameDayStart(9)),end=actualTimestamp(gameDayStart(10));
+  const start=Date.UTC(2026,11,3,15),end=start+86_400_000;
   const state=startLive(null,start);
   const forecast=estimateDailySpending(state.mental,state.cash,state.cash);
   let paid=0;
   for(let at=start;at<end;at+=spendingInterval)paid+=chargeLiveSpending(state,at);
   assert.equal(forecast,paid);
-  assert.equal(estimateDailySpending(100,1_000_000,1_000_000),21_600);
+  assert.equal(estimateDailySpending(100,1_000_000,1_000_000),43_200);
   assert.equal(estimateDailySpending(0,1_000_000,71),71);
   assert.equal(estimateDailySpending(0,1_000_000,0),0);
 });

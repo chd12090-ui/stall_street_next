@@ -2,6 +2,7 @@ import {deskRequestId,spyFee,spyWindowMs} from '../game/desk-charges.mjs';
 import {gameTimestamp} from '../game/clock-calendar.mjs';
 import {readChatBody} from './friend-chat.mjs';
 import {progressChanged,progressSql} from './room-progress.mjs';
+import {validateFriendActivity} from './friend-activity.mjs';
 
 const spyPath='/api/desk-reports';
 const spyReply=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'private, no-store'}});
@@ -17,6 +18,8 @@ async function storeTradingSnapshot(db,user,body,now,progressId){
   if(!Number.isSafeInteger(capturedAt)||Math.abs(capturedAt-gameNow)>300_000||
      !Array.isArray(positions)||positions.length>256||!Array.isArray(trades))
     return spyError('거래 기록을 다시 동기화해 줘.');
+  const activity=body.activity===undefined?null:validateFriendActivity(body.activity,capturedAt);
+  if(body.activity!==undefined&&activity===null)return spyError('친구 동향 기록을 확인해 줘.');
   const codes=new Set(),holdings=[],fills=[];
   for(const row of positions){
     if(!spyCode(row?.code)||codes.has(row.code)||!positiveSafe(row.qty)||
@@ -32,11 +35,11 @@ async function storeTradingSnapshot(db,user,body,now,progressId){
     fills.push({at:row.at,code:row.code,qty:row.qty,price:row.price,currency:row.currency,forced:row.forced===true});
   }
   const stored=await db.prepare(`
-    INSERT INTO friend_trading_snapshots (member_id,captured_at,positions,trades)
-    SELECT ?1,?2,?3,?4 WHERE EXISTS (SELECT 1 FROM friend_room_members WHERE member_id=?1) AND ${progressSql('?1')}=?5
-    ON CONFLICT(member_id) DO UPDATE SET captured_at=excluded.captured_at,positions=excluded.positions,trades=excluded.trades
+    INSERT INTO friend_trading_snapshots (member_id,captured_at,positions,trades,activity)
+    SELECT ?1,?2,?3,?4,?5 WHERE EXISTS (SELECT 1 FROM friend_room_members WHERE member_id=?1) AND ${progressSql('?1')}=?6
+    ON CONFLICT(member_id) DO UPDATE SET captured_at=excluded.captured_at,positions=excluded.positions,trades=excluded.trades,activity=excluded.activity
     WHERE excluded.captured_at>=friend_trading_snapshots.captured_at
-  `).bind(user,capturedAt,JSON.stringify(holdings),JSON.stringify(fills),progressId).run();
+  `).bind(user,capturedAt,JSON.stringify(holdings),JSON.stringify(fills),activity===null?null:JSON.stringify(activity),progressId).run();
   if(!stored.meta.changes){
     const current=await db.prepare('SELECT '+progressSql('?1')+' AS id').bind(user).first();
     if(current.id!==progressId)return progressChanged(current.id);

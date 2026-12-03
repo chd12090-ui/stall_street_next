@@ -3,7 +3,7 @@
 #frame[data-section="election"],.election-page,.election-heading,.election-close{background:#253d33}
 .election-page{
   --ballot-paper:var(--px-document);
-  --ballot-box:#fafcf8;
+  --ballot-box:var(--color-bg);
   --ballot-ink:#b33d34;
   display:flex;flex-direction:column;min-height:100%;color:var(--px-ink);
   line-height:1.45
@@ -21,7 +21,7 @@
 }
 #frame[data-section="election"] #screen{scroll-padding-top:56px}
 #frame .election-heading h1{font-size:clamp(var(--section-title),calc(5.45 * var(--game-vw)),22px);line-height:1.35;word-break:keep-all}
-.election-close{--control-fill:#253d33;--control-text:var(--scene-text);--control-edge:var(--scene-rule)}
+.election-close{--control-fill:var(--color-primary);--control-text:var(--scene-text);--control-edge:var(--scene-rule)}
 .election-close .ico{--is:19px}
 .election-phase{
   display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 12px;

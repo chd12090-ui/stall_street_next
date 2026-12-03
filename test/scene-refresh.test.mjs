@@ -4,6 +4,7 @@ import {ECON,estimateDailySpending,grossAssets,initial,netWealth,reconcileFinanc
 import {rollDeskRate} from '../src/game/loan-desk.mjs';
 import {characterPoses,homeHandOrigin,whenHomePoseReady,petDuration} from '../src/game/player-character.mjs';
 import {setBankDesk} from '../src/game/credit-view.mjs';
+import {gameTime} from '../src/game/clock-calendar.mjs';
 import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 const {BankPage,DeskPage,FinanceBody}=await loadJsx(new URL('../src/ui/finance.jsx',import.meta.url));
 const {HomePage,HomeHud,HomeCharacter,GameClockSheet,AssetsPage,MentalBody,DayReview}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url));
@@ -65,10 +66,11 @@ test('the bathroom shares a row for the interactive clock and net assets above a
     assert.match(hud,/<time class="pov-clock-text"[^>]*data-pov-minutes="">03:45<\/time>/);
     assert.doesNotMatch(hud,/pov-clock-rate|배속|pov-seconds|03:45:43|i-clock/);
   }
-  const clock=renderView(GameClockSheet,{state:{...live,day:26,openingDay:25,cursor:284,wallMinute:23*60+40}});
+  const {day}=gameTime(Date.UTC(2026,11,4,14,40));
+  const clock=renderView(GameClockSheet,{state:{...live,day,openingDay:day-1,cursor:284,wallMinute:23*60+40}});
   assert.match(clock,/role="dialog".*?게임 시간.*?<b>Day 2<\/b><time[^>]*>23:40<\/time>/);
-  assert.match(clock,/<dt>진행 속도<\/dt><dd>2배속<\/dd>.*?<dt>다음 정산<\/dt><dd class="game-clock-remaining">실제 시간으로 약 10분 남음<\/dd>/);
-  const nearMidnight=renderView(GameClockSheet,{state:{...live,day:26,cursor:287,wallMinute:1439}});
+  assert.match(clock,/<dt>진행 속도<\/dt><dd>1배속<\/dd>.*?<dt>다음 정산<\/dt><dd class="game-clock-remaining">실제 시간으로 약 20분 남음<\/dd>/);
+  const nearMidnight=renderView(GameClockSheet,{state:{...live,day,cursor:287,wallMinute:1439}});
   assert.match(nearMidnight,/실제 시간으로 1분 미만 남음/);
 });
 

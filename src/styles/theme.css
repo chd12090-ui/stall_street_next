@@ -5,18 +5,16 @@
   --color-on-primary:#FFF7E3;
   --color-bg:#FCFBF5;
   --color-surface:#FFFBED;
-  --color-text:#233D2E;
+  --color-ivory:#F3EFDF;
+  --color-white:#FFFFFF;
+  --color-night:#172B23;
+  --color-dark-surface:#1C2325;
+  --color-text:var(--color-primary);
   --color-text-muted:#52664E;
+  --color-text-muted-on-dark:#BCC3B7;
   --color-border:#A5B598;
   --color-divider:#C3CCB5;
   --color-focus:#1E74AD;
   --color-attention:#F2A7B8;
-  --color-rise:#B83C4C;
-  --color-fall:#2D68B6;
-  --color-rise-mark:#D74B59;
-  --color-fall-mark:#367BD0;
-  --color-rise-soft:#F6E4E7;
-  --color-fall-soft:#DFEBF7;
-  --color-rise-on-dark:#FFBBC4;
-  --color-fall-on-dark:#BDD9FF;
+  --color-reward:#F0CB86;
 }

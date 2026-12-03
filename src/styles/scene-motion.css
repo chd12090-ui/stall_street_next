@@ -143,7 +143,7 @@
 .expression-reading strong{display:flex;align-items:center;gap:7px;font:normal var(--section-title)/1.3 var(--pixel)}
 .expression-reading strong::before{content:'';width:5px;height:5px;background:var(--lab-pink)}
 .expression-reading .ui-control{flex:0 0 auto}
-.expression-reading,.expression-keys{--control-active:var(--lab-pink);--control-on-active:#432c37}
+.expression-reading,.expression-keys{--control-active:var(--lab-pink);--control-on-active:var(--lab-key-ink)}
 .expression-keys{
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
   margin-block:8px 2px;padding:3px;background:var(--lab-rim);border-bottom:2px solid var(--lab-edge)
@@ -152,7 +152,7 @@
 .expression-keys button span{font-weight:500}
 .fortune-machine,.loan-machine{position:relative;isolation:isolate}
 .rest-ad{
-  --ad-main:#d5e5ab;--ad-ink:#223e34;--ad-outline:#78946c;position:relative;isolation:isolate;
+  --ad-main:#d5e5ab;--ad-ink:var(--color-text);--ad-outline:#78946c;position:relative;isolation:isolate;
   min-height:165px;display:grid;grid-template-columns:minmax(80px,.82fr) 1.18fr;align-items:center;gap:8px;
   padding:13px 12px;background:var(--ad-main);border:3px double var(--ad-outline);color:var(--ad-ink)
 }

@@ -3,6 +3,7 @@ import {spyWindowMs} from './desk-charges.mjs';
 import {stocks,symbolIndex,nyangUnitsPerLegacyCoin,quantityRound} from './securities-data.mjs';
 import {fxRates} from './fx.mjs';
 import {quoteAt} from './tape.mjs';
+import {friendBuyPercent,recentFriendActivity} from './friend-activity.mjs';
 
 // The report protocol keeps the denomination even if an older client submits a snapshot.
 const reportCode=asset=>asset.code==='BIT'?asset.ticker:asset.code;
@@ -36,7 +37,7 @@ export function tradingSnapshot(state,capturedAt){
   }
   if(state.phase==='open')appendFills(trades,state.fills,state.day,from,capturedAt);
   const positions=state.holdings.flatMap((qty,i)=>qty>0?[{code:reportCode(stocks[i]),qty,average:state.costs[i]/qty,costKRW:state.costsKRW[i]}]:[]);
-  return {capturedAt,positions,trades:trades.sort((a,b)=>b.at-a.at)};
+  return {capturedAt,positions,trades:trades.sort((a,b)=>b.at-a.at),activity:recentFriendActivity(state,capturedAt)};
 }
 
 const botStrategies={
@@ -46,6 +47,30 @@ const botStrategies={
   'bot-dividend':{core:[['VOLT',28],['MART',23]],traded:'HARB',qty:4,buyMinute:655,sellMinute:1070},
   'bot-chart':{core:[['NOVA',8],['RAIL',19]],traded:'ARC',qty:5,buyMinute:275,sellMinute:680},
 };
+function* botFills({qty,buyMinute,sellMinute},from,through){
+  const today=realTime(through).day;
+  for(let day=realTime(from).day;day<=today;day++){
+    const start=gameDayStart(day);
+    for(const [minute,quantity] of [[buyMinute,qty],[sellMinute,-qty]]){
+      const at=start+minute*60_000;
+      if(at>=from&&at<=through)yield {day,at,quantity};
+    }
+  }
+}
+
+export function botFriendBuyPercent(friends,code,from,through){
+  let buy=0,sell=0;
+  for(const friend of friends){
+    const plan=botStrategies[friend.room];
+    if(plan?.traded!==code)continue;
+    for(const {quantity} of botFills(plan,from,through)){
+      if(quantity>0)buy++;
+      else sell++;
+    }
+  }
+  return friendBuyPercent(buy,sell);
+}
+
 function quoteClock(at){
   const {day,minute,cursor,second}=realTime(at);
   return {clockMode:'kst',phase:'open',day,cursor,wallMinute:minute,wallSecond:second};
@@ -66,23 +91,19 @@ export function botDayProfit(friend,day){
 }
 
 export function botTradingSnapshot(friend,issuedAt){
-  const {core,traded,qty,buyMinute,sellMinute}=botStrategies[friend.room];
+  const plan=botStrategies[friend.room],{core,traded,sellMinute}=plan;
   const positions=core.map(([code,qty])=>{
     const stock=stocks[symbolIndex[code]];
     return botPosition(code,qty,stock.base,fxRates(0,0)[stock.currency]);
   });
   const trades=[],from=issuedAt-spyWindowMs;
   const stock=stocks[symbolIndex[traded]],today=realTime(issuedAt).day;
-  for(let day=realTime(from).day;day<=today;day++){
-    for(const [minute,quantity] of [[buyMinute,qty],[sellMinute,-qty]]){
-      const at=gameDayStart(day)+minute*60_000;
-      if(at<from||at>issuedAt)continue;
-      const clock=quoteClock(at),price=quoteAt(clock,symbolIndex[traded]);
-      trades.push({at,code:traded,qty:quantity,price,currency:stock.currency,forced:false});
-      if(day===today&&quantity>0&&issuedAt<gameDayStart(day)+sellMinute*60_000){
-        const market=marketClock(clock);
-        positions.push(botPosition(traded,quantity,price,fxRates(market.day,market.cursor)[stock.currency]));
-      }
+  for(const {day,at,quantity} of botFills(plan,from,issuedAt)){
+    const clock=quoteClock(at),price=quoteAt(clock,symbolIndex[traded]);
+    trades.push({at,code:traded,qty:quantity,price,currency:stock.currency,forced:false});
+    if(day===today&&quantity>0&&issuedAt<gameDayStart(day)+sellMinute*60_000){
+      const market=marketClock(clock);
+      positions.push(botPosition(traded,quantity,price,fxRates(market.day,market.cursor)[stock.currency]));
     }
   }
   return {capturedAt:issuedAt,positions,trades:trades.reverse()};

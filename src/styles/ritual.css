@@ -1,6 +1,6 @@
 #frame[data-section="ritual"]{
   --ritual-wood:#413c39;--ritual-sky:#303c40;--ritual-shadow:#302d2c;--ritual-rule:#796958;
-  --ritual-ink:#fff3d9;--ritual-muted:#dfd0bb;--ritual-brass:#d7b783;--ritual-field:#594f45;
+  --ritual-ink:var(--color-on-primary);--ritual-muted:#dfd0bb;--ritual-brass:#d7b783;--ritual-field:#594f45;
   background:var(--ritual-sky)
 }
 #frame[data-section="ritual"] #screen{display:flex;flex-direction:column}

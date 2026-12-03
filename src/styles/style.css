@@ -15,7 +15,10 @@
   --scene-pine-rgb:32,55,45;--scene-panel-opacity:93.333%;
   --scene-pine:rgb(var(--scene-pine-rgb));--scene-panel:rgba(var(--scene-pine-rgb),var(--scene-panel-opacity));--scene-text:var(--color-on-primary);--scene-rule:#91a083;--focus-ring:var(--color-focus);
   --panel-shadow-offset:2px 2px;
+  --scene-shadow:var(--panel-shadow-offset) #10241f55;
   --scene-muted:#cedec2;--scene-accent:var(--color-primary-subtle);--scene-accent-edge:#a7be8b;
+  --scene-task-gold:#efc875;--scene-task-ink:#4d3919;
+  --browser-background:var(--color-night);
   --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
   /* Standalone footers also clear the device inset. Tab pages end above the navigation bar. */
   --screen-bottom:calc(var(--page-bottom) + var(--safe-bottom));
@@ -26,13 +29,13 @@
   --dialog-min-edge:14px;
   --nav-item-height:52px;--nav-padding:6px;--nav-bottom-padding:max(12px,calc(var(--safe-bottom) + 8px));
   --nav-height:calc(var(--nav-item-height) + var(--nav-padding) + var(--nav-bottom-padding) + 1px);
-  color-scheme:light;font-family:var(--ui);color:var(--ink);background:var(--browser-background,#17271f);font-size:var(--text-floor);-webkit-text-size-adjust:100%;
+  color-scheme:light;font-family:var(--ui);color:var(--ink);background:var(--browser-background);font-size:var(--text-floor);-webkit-text-size-adjust:100%;
 }
 /* Mobile browsers already place the viewport inside their chrome. */
 @media (max-width:599px) and (pointer:coarse){:root{--hud-top-gap:12px}}
 :root[data-fixed-game-width]{--game-vw:calc(var(--fixed-game-width) / 100);--frame-inset:14px;overscroll-behavior-x:contain}
 *,*::before,*::after{box-sizing:border-box}
-body{margin:0;min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding-block:var(--frame-inset);background-color:var(--browser-background,#182a22);background-image:radial-gradient(ellipse at 50% 42%,rgba(109,140,102,.17),transparent 65%),radial-gradient(circle,rgba(160,185,144,.10) 1px,transparent 1.4px),linear-gradient(90deg,rgba(193,211,171,.025) 1px,transparent 1px),linear-gradient(0deg,rgba(193,211,171,.025) 1px,transparent 1px);background-size:auto,9px 9px,45px 45px,45px 45px}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding-block:var(--frame-inset);background-color:var(--browser-background);background-image:radial-gradient(ellipse at 50% 42%,rgba(109,140,102,.17),transparent 65%),radial-gradient(circle,rgba(160,185,144,.10) 1px,transparent 1.4px),linear-gradient(90deg,rgba(193,211,171,.025) 1px,transparent 1px),linear-gradient(0deg,rgba(193,211,171,.025) 1px,transparent 1px);background-size:auto,9px 9px,45px 45px,45px 45px}
 button,input,select{font:inherit}
 button{appearance:none;-webkit-appearance:none;border:0;border-radius:0;color:inherit;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:disabled{cursor:default}

@@ -1,10 +1,10 @@
 :where(.desk-loan-popup,.desk-service-sheet,.loan-desk-page,.st-private){
-  --loan-accent:#7e3f40;--loan-accent-hover:#965253;--loan-edge:#572f33;
-  --loan-tint:#eedbd2;--loan-tint-hover:#e5cabc;--loan-surface:#f5e8da;--loan-line:#c09d8a;--loan-shadow:#c8ab9d;
+  --loan-accent:#7e3f40;--loan-edge:#572f33;
+  --loan-tint:#eedbd2;--loan-surface:#f5e8da;--loan-line:#c09d8a;--loan-shadow:#c8ab9d;
 }
 #frame[data-section="loan-desk"]{background:#403632}
 .loan-desk-page{
-  --desk-paper:#fff6de;--desk-ink:#402b32;--desk-muted:#70585b;--desk-rule:#cfb697;
+  --desk-ink:#402b32;
   position:relative;isolation:isolate;container-type:size;height:100%;
   color:var(--desk-ink);background:#62594f;
 }

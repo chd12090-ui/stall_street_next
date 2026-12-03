@@ -16,7 +16,7 @@ const app = {
   tab:'chart', symbol:null, period:'D',historyPage:0,
   expanded:null,flowPeriod:5
 };
-const tabs=[['chart','차트'],['history','시세'],['flow','동향'],['info','종목정보']];
+const tabs=[['chart','차트'],['sentiment','탐욕'],['flow','거래 동향'],['info','종목정보']];
 export const productFilters=[
   ['all','전체','market-grid'],['domestic','국내주식','market-domestic'],['overseas','해외주식','market-globe'],
   ['fund','ETF','market-fund'],['coin','코인','coin'],
@@ -119,14 +119,14 @@ export function valuationComparison(state,index,bundle,metric){
   }):[];
   return {value:current[metric],eps:current.eps,average:peers.length?peers.reduce((sum,value)=>sum+value,0)/peers.length:null,count:peers.length};
 }
-const labelsPeriod={'5':'5분','D':'일별','M':'월별','Y':'연별'};
+const labelsPeriod={'5':'5분','D':'일별','W':'주별','M':'월별'};
 function historyDate(state,bar,tf){
   if(tf==='5')return calendar(bar.day,bar.step,state);
   if(tf==='D')return shortDayLabel(bar.day,firstGameDay(state));
   return candlePeriod(bar,tf);
 }
 function historyData(s,i){
- const a=stocks[i],tf=app.period,data=chartBars(s,i,tf),size=12;
+ const tf=app.period,data=chartBars(s,i,tf),size=6;
  const maxPage=Math.max(0,Math.ceil(data.length/size)-1);
  app.historyPage=Math.min(app.historyPage,maxPage);
  const skip=app.historyPage*size,edge=data.length-skip,subset=data.slice(Math.max(0,edge-size),edge).reverse();
@@ -135,12 +135,13 @@ function historyData(s,i){
 }
 function flowData(s,i){
  const a=stocks[i],daily=chartBars(s,i,'D'),bars=daily.slice(-app.flowPeriod);
- const labels=isSpot(a)?['소액 계정','대형 계정','유동성 공급자']:['개인','기관','외국인'];
+ const labels=isSpot(a)?['소액 계정','대형 계정','유동성 공급자']:
+   a.market==='mora'?['개인','기관','외국인']:['개인','기관'];
  const totals=labels.map(()=>({net:0}));
  const fmt=n=>fmtUnit(n,a.currency);
  const rows=bars.map(b=>{
    const group=allocateFlow(i,b),mid=b.v&&b.pv?b.pv/b.v:(b.h+b.l+b.c)/3;
-   const net=group.map(g=>g.net*mid);
+   const net=group.slice(0,labels.length).map(g=>g.net*mid);
    net.forEach((amount,j)=>{totals[j].net+=amount;});
    return {b,net};
  });
@@ -216,7 +217,7 @@ export function handleBroker(action,el){
   case 'bk-group':if(!productFilters.some(([id])=>id===v))return false;app.group=v;app.sector='all';return true;
   case 'bk-fund':if(!etfFilters.some(([id])=>id===v))return false;app.fundType=v;return true;
   case 'bk-currency':if(!isExchangeCurrency(v))return false;app.money=v;return true;
-  case 'bk-period':app.period=v;app.historyPage=0;app.expanded=null;return true;
+  case 'bk-period':if(!Object.hasOwn(labelsPeriod,v))return false;app.period=v;app.historyPage=0;app.expanded=null;return true;
   case 'bk-page':app.historyPage=Math.max(0,app.historyPage+Number(v));app.expanded=null;return true;
   case 'bk-bar':app.expanded=Number(v);return true;
   case 'bk-flow-range':app.flowPeriod=Number(v);return true;

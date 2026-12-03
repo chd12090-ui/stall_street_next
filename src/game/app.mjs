@@ -855,9 +855,10 @@ function defaultOrderQuantity(i,side){
   return side==='sell'?Math.min(1,state.holdings[i]):1;
 }
 const orderQuantityDigits=i=>Math.round(-Math.log10(stocks[i].lot));
-function setOrderQuantity(qty){
+function setOrderQuantity(qty,preset){
   modal.qty=qty;
   modal.qtyText=undefined;
+  modal.qtyPreset=preset;
   updateModal();
 }
 const orderStamp=i=>[state.orders[i],state.orderPrices[i],state.orderTime?.[i]].join('/');
@@ -1881,13 +1882,10 @@ function act(name, el) {
       break;
     case 'open-atlas':if(canOpenAtlasCountry(v))go('news/world/'+v);break;
     case 'favorite':discover.toggleWatch(v);render();if(modal)updateModal();break;
-    case 'fx':case 'order-fx':{
+    case 'fx':{
       if(v&&!isExchangeCurrency(v))break;
-      const returning=name==='order-fx'?{...modal}:null;
-      const funding=returning&&orderMath(returning).funding;
-      if(funding>0){openFunding(returning,funding);break;}
       const to=v||'USD',from=to==='KRW'?'USD':'KRW';
-      openModal('fx',{from,to,amount:'',returning});break;
+      openModal('fx',{from,to,amount:''});break;
     }
     case 'fx-direction':{
       if(modal?.type!=='fx'||modal.returning||!isExchangeCurrency(v)||modal.from===v)break;
@@ -1922,10 +1920,6 @@ function act(name, el) {
       if(modal.side!==v){modal.side=v;setOrderQuantity(defaultOrderQuantity(modal.i,v));}break;
     case 'order-kind':
       if(modal?.type==='trade'&&['limit','market'].includes(v)){modal.kind=v;updateModal();}break;
-    case 'order-current':
-      if(modal?.type==='trade'){
-        modal.kind='limit';modal.price=snapPrice(modal.i,quoteAt(state,modal.i));updateModal();
-      }break;
     case 'price-step':{
       if(modal?.type!=='trade'||modal.kind!=='limit'||!['up','down'].includes(v))break;
       const next=orderPriceStep(modal.i,priceDraft(),v==='up'?1:-1);
@@ -1938,11 +1932,19 @@ function act(name, el) {
       if(next!==null)setOrderQuantity(next);
       break;
     }
+    case 'qty-manual':{
+      if(modal?.type!=='trade')break;
+      modal.qtyPreset=undefined;
+      updateModal();
+      overlay.querySelector('#order-qty')?.focus();
+      break;
+    }
     case 'qty-proportion':{
-      if(modal?.type!=='trade'||!['10','25','50','100'].includes(v))break;
+      if(modal?.type!=='trade'||!['25','50','100'].includes(v))break;
       const {max}=orderMath(),{lot}=stocks[modal.i];
-      const amount=Math.floor((max/lot)*Number(v)/100+1e-7)*lot;
-      setOrderQuantity(Math.min(max,quantityRound(Math.max(lot,amount))));break;
+      if(!max)break;
+      const percent=Number(v),amount=Math.floor((max/lot)*percent/100+1e-7)*lot;
+      setOrderQuantity(Math.min(max,quantityRound(Math.max(lot,amount))),{max,percent});break;
     }
     case 'submit-order':case 'cancel-order':{
       if(modal?.type!=='trade')break;
@@ -1989,6 +1991,7 @@ document.addEventListener('input',e=>{
   if(modal?.type==='fx'&&e.target.id==='fx-amount'){modal.amount=applyAmountGrouping(e.target,currencies[modal.from].digits);updateModal();}
   if(modal?.type==='trade'&&e.target.id==='order-qty'){
     const digits=orderQuantityDigits(modal.i);
+    modal.qtyPreset=undefined;
     modal.qtyText=applyAmountGrouping(e.target,digits);
     modal.qty=amountFromText(modal.qtyText,digits)??NaN;updateModal();
   }

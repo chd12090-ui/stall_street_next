@@ -1,5 +1,5 @@
 .status-desk{
-  --st-paper:var(--px-paper,#f4f3e7);--st-ink:var(--px-ink,#233d2e);
+  --st-paper:var(--px-paper,var(--color-bg));--st-ink:var(--px-ink,var(--color-text));
   --st-muted:var(--px-muted);--st-line:var(--px-rule);--st-soft:var(--px-soft);
   width:100%;min-width:0;padding:var(--page-top) var(--page-gutter) var(--page-bottom);color:var(--st-ink);background:var(--st-paper);
   font:normal var(--body-size)/1.48 var(--ui,system-ui,sans-serif);overflow-wrap:anywhere

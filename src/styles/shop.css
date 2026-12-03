@@ -1,8 +1,8 @@
 #overlay[data-dialog="shop"]{padding:0}
 #overlay .shop-sheet{
-  --shop-ground:#0f161a;--shop-list:#1c2325;
+  --shop-ground:#0f161a;--shop-list:var(--color-dark-surface);
   --shop-edge:#52605e;--shop-rule:#353f40;--shop-action:#303b3c;
-  --shop-ink:#ecece2;--shop-muted:#bbc0b8;--shop-accent:#d7c49c;
+  --shop-ink:#ecece2;--shop-muted:var(--color-text-muted-on-dark);--shop-accent:#d7c49c;
   --control-focus:var(--shop-accent);
   height:100%;max-height:none;padding:0;border:0;box-shadow:none;overflow:hidden;
   color:var(--shop-ink);background:var(--shop-ground);color-scheme:dark

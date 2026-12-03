@@ -22,7 +22,7 @@ export function investmentSummary(state){
 
 export function nextSettlementWait(state){
   if(!usesKst(state))return null;
-  const gameNow=gameDayStart(state.day)+(state.wallMinute??state.cursor*5)*60_000;
+  const gameNow=gameDayStart(state.day)+(state.wallMinute??state.cursor*5)*60_000+(state.wallSecond??0)*1000;
   const remaining=actualTimestamp(gameDayStart(state.day+1))-actualTimestamp(gameNow);
   if(remaining<60_000)return '1분 미만';
   const totalMinutes=Math.ceil(remaining/60_000);

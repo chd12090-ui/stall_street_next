@@ -1,11 +1,12 @@
 .credit-page {
-  --bank-ink:#293b2f;--bank-muted:var(--px-muted);--bank-line:#b5bd9d;--bank-paper:#f7f3df;--bank-dark:#233d30;
+  --bank-ink:var(--color-text);--bank-muted:var(--px-muted);--bank-line:#b5bd9d;
+  --bank-paper:var(--color-ivory);--bank-dark:var(--color-primary);
   min-height:100%;width:100%;color:var(--bank-ink);background:#e5e5ce;
   font:normal var(--body-size)/1.5 var(--ui,system-ui,sans-serif);overflow-wrap:anywhere
 }
 :where(.credit-page:not(.credit-loan-sheet),.bank-loan-popup,.bank-service-sheet,.rehab-sheet,.st-bank:not(.st-private),[data-act="fx"]){
-  --loan-accent:#20596a;--loan-accent-hover:#2e6e7c;--loan-edge:#153f4e;
-  --loan-tint:#deedf0;--loan-tint-hover:#cce1e5;--loan-surface:#eef3ef;--loan-line:#98afb1;--loan-shadow:#a9bfc2;
+  --loan-accent:#20596a;--loan-edge:#153f4e;
+  --loan-tint:#deedf0;--loan-surface:#eef3ef;--loan-line:#98afb1;--loan-shadow:#a9bfc2;
 }
 .counter-sheet .credit-loan-sheet,
 .credit-page:not(.credit-loan-sheet){
