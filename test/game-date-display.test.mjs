@@ -80,7 +80,7 @@ test('workshop income appears in the asset forecast and settles once, preserving
   assert.ok(income().includes('<dt>누적급여</dt><dd>'+fmtMoney(459_286+ECON.salary+dailyPay)+'</dd>'));
   nextDay(state);
   assert.ok(income().includes(wageLine(0)));
-  const report=day=>renderView(SettlementSummary,{state,day});
+  const report=day=>renderView(SettlementSummary,{state,day,detailed:true});
   assert.match(report(0),/<dt>이전 급여 정산 입금<\/dt><dd>114,286원<\/dd>/);
   assert.match(report(1),/<dt>고정급 입금<\/dt><dd>300,000원<\/dd><\/div><div><dt>성과급 입금<\/dt><dd>45,000원<\/dd>/);
   assert.ok(report(2).includes('<dt>성과급 입금</dt><dd>'+fmtMoney(dailyPay)+'</dd>'));

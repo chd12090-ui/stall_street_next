@@ -13,7 +13,7 @@ import {dailySalary,startingDailySalary,validSalaryRecord} from './salary-negoti
 import {validRehabilitationSave} from './rehabilitation-record.mjs';
 import {validHomePetRecovery} from './home-pet-recovery.mjs';
 import {workshopWages,validWorkshopSave} from './workshop-wages.mjs';
-import {workshopInvestmentOffer,validWorkshopPurchases} from './workshop-investment.mjs';
+import {migrateSubcontractRates,workshopInvestmentOffer,validWorkshopPurchases} from './workshop-investment.mjs';
 import {fortuneSymbols,bingoReduction,canDrawFortune,fortuneGridFor,isFortuneGrid,spinGrid} from './fortune-rules.mjs';
 import {missingMental,spendingInterval,spendingPerTick} from './mental-rules.mjs';
 import {avatarMentalBonus,avatarOffer,avatarUnlocked,equippedAvatar,validAvatarSave} from './friend-avatar.mjs';
@@ -31,7 +31,8 @@ const toward=(v,target,step)=>v+Math.sign(target-v)*Math.min(Math.abs(target-v),
 export const initial=()=>({
   version:3,saleHistoryVersion:1,nyangUnits:true,bitcoinCurrency:'USD',day:0,phase:'open',cash:ECON.initial,wallets:freshWallets(),mental:75,holdings:zeroes(),costs:zeroes(),costsKRW:zeroes(),basisEstimated:flags(),
   orders:zeroes(),ordered:flags(),cursor:0,orderPrices:blanks(),orderFees:zeroes(),fills:[],expired:[],fxLog:[],startWealth:ECON.initial,
-  luck:null,discount:0,discountToday:0,weekendRebate:0,weekendLog:[],cashSequence:0,profit:0,realizedKRW:0,credit:emptyCredit(),history:[],edits:0,sound:true
+  luck:null,discount:0,discountToday:0,weekendRebate:0,weekendLog:[],cashSequence:0,profit:0,realizedKRW:0,credit:emptyCredit(),history:[],
+  subcontractRateStartTick:null,edits:0,sound:true
 });
 export const mood=n=>n<25?'지침':n>=60&&n<80?'평온':'안정';
 
@@ -499,7 +500,8 @@ function upgradeCoinUnits(state){
   });
   return revised;
 }
-export function upgrade(old){
+export function upgrade(saved){
+  const old=migrateSubcontractRates(saved);
   if(old.version===3){
     const credit=upgradeCreditBanks(old.credit);
     const needsListings=old.holdings.length<stocks.length;
@@ -604,6 +606,9 @@ export function buyWorkshopInvestment(s,kind,expectedLevel){
   if(offer.cost===null)return kind==='staff'?'직원을 모두 고용했어.':'최대 단계에 도달했어.';
   if(offer.level!==expectedLevel)return '단계가 바뀌었어. 새 비용을 확인해 줘.';
   if(exchangeable(s,'KRW')<offer.cost)return '사용할 수 있는 원화가 부족해.';
+  if(s.subcontractRateStartTick===undefined){
+    s.subcontractRateStartTick=migrateSubcontractRates(s).subcontractRateStartTick??null;
+  }
   adjust(s,'KRW',-offer.cost);
   s.startWealth-=offer.cost;
   s.workshopPurchases=[...(s.workshopPurchases??[]),{kind,cost:offer.cost,day:s.day,

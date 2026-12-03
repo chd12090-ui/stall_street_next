@@ -110,8 +110,7 @@ export function GameClockSheet({state}){
     <div className="game-clock-readout"><b>{dayLabel(state)}</b><time dateTime={time}>{time}</time></div>
     <dl className="game-clock-facts">
       <div><dt>진행 속도</dt><dd>{gameClockRate}배속</dd></div>
-      <div><dt>다음 정산</dt><dd><time dateTime="00:00">00:00</time>
-        {remaining&&<small>실제 시간으로 {remaining} 남음</small>}</dd></div>
+      {remaining&&<div><dt>다음 정산</dt><dd className="game-clock-remaining">실제 시간으로 {remaining} 남음</dd></div>}
     </dl>
   </Sheet>;
 }

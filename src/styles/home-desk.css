@@ -222,8 +222,9 @@
 .game-clock-facts{margin:6px 0 0}
 .game-clock-facts>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 2px}
 .game-clock-facts>div+div{border-block-start:1px solid var(--px-rule)}
+.game-clock-facts dt{flex:none}
 .game-clock-facts dd{margin:0;text-align:end;font-weight:750}
-.game-clock-facts small{display:block;margin-top:3px;color:var(--px-muted);font-size:var(--body-size);font-weight:500}
+.game-clock-facts .game-clock-remaining{min-inline-size:0;color:var(--px-muted);font-weight:600;word-break:keep-all}
 @media(prefers-reduced-motion:reduce){.game-clock-sheet{animation:none}}
 #overlay:is([data-dialog="mental"],[data-dialog="character-test"]){padding-block:calc(var(--page-bottom) + var(--safe-top)) var(--screen-bottom)}
 .mental-lab{

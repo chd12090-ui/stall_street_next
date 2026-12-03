@@ -1,8 +1,18 @@
 import {memo} from 'react';
 import {exchangeable} from '../../game/market.mjs';
 import {fmtMoney} from '../../game/world.mjs';
-import {subcontractHourlyRate,workshopInvestment} from '../../game/workshop-investment.mjs';
+import {subcontractBaseRate,subcontractPay,workshopInvestment} from '../../game/workshop-investment.mjs';
+import {subcontractClockUpdates} from '../../game/exchange-events.mjs';
+import {workerFaceRects,workerFacesPath,workerFacesSize} from '../../game/rhythm/worker-faces.js';
 import {Icon} from '../controls.jsx';
+import {useViewUpdate} from '../exchange-controls.jsx';
+
+function WorkerPortrait({avatar,...props}){
+  const {x,y,width,height}=workerFaceRects[avatar];
+  return <svg {...props} viewBox={`${x} ${y} ${width} ${height}`} overflow="hidden">
+    <image href={workerFacesPath} {...workerFacesSize}/>
+  </svg>;
+}
 
 function PackingStation({hired}){
   return <>
@@ -11,7 +21,7 @@ function PackingStation({hired}){
       <path fill="#596d7a" d="M20-26h4v4h-4zM18-16h4v3h-4z"/>
       <path fill="#87969c" d="M-7-25H6v4h5v13h-22v-11h4z"/>
       <path fill="#677e84" d="M5-17h5v8H5z"/>
-      <image className="packing-head" x="-11" y="-39" width="22" height="20" href="/rhythm/worker-face-1.webp"/>
+      <WorkerPortrait avatar={1} className="packing-head" x="-11" y="-39" width="22" height="20"/>
       <path fill="#bd865e" d="M-7-22h13v3H2v4H0v-2h-3v-2h-4z"/>
     </g>}
     <path fill="#a47c54" d="M-14-17h25v9h-25z"/>
@@ -39,7 +49,7 @@ function SortingStation({hired}){
       <path fill="#ead6af" d="M-7-24H5v-2h7v3h3v3h2v11H-9v-10h2z"/>
       <path fill="#ad7957" d="M4-25h7v2h3v6H7v-2H4z"/>
       <path fill="#62595a" d="M9-14h7v5H6v-3h3z"/>
-      <image className="sorting-head" x="-15" y="-34" width="19" height="18" href="/rhythm/worker-face-2.webp"/>
+      <WorkerPortrait avatar={2} className="sorting-head" x="-15" y="-34" width="19" height="18"/>
       <path fill="#698575" d="M-10-21h9v2h-3v3h-3v-3h-3z"/>
     </g>}
     <path fill="#5c695c" d="M-24-11h16v2h-16zM-24-14h2v3h-2zM-9-13h2v3h-2z"/>
@@ -62,7 +72,7 @@ function InspectionStation({hired}){
       <path fill="#424a50" d="M-6-26H6v3h5v4h3v10H-9v-11h3z"/>
       <path fill="#e9e0c9" d="M-7-23h7v3h-2v7h-3v4h-3z"/>
       <g className="inspection-head">
-        <image x="-13" y="-36" width="21" height="19" href="/rhythm/worker-face-3.webp"/>
+        <WorkerPortrait avatar={3} x="-13" y="-36" width="21" height="19"/>
         <path fill="#c0aa83" d="M-14-25h3v1h-3zM-15-22h3v1h-3z"/>
       </g>
       <path fill="#798f8c" d="M1-20h5v3H3v3H1z"/>
@@ -171,8 +181,8 @@ function KilnRoomBackdrop(){
 
 // The shop-floor scene shares the workshop's original cat and porcelain sprites.
 // Its three benches stay in place, so each hire visibly fills an empty station.
-const SubcontractRoom=memo(function SubcontractRoom({count,hourlyPerWorker}){
-  const pace=Math.log2(hourlyPerWorker/subcontractHourlyRate)+1;
+const SubcontractRoom=memo(function SubcontractRoom({count,ratePerWorker}){
+  const pace=Math.log2(ratePerWorker/subcontractBaseRate)+1;
   return <svg className="subcontract-room" viewBox="0 -45 192 152" shapeRendering="crispEdges" role="img"
     style={{'--crew-beat':Math.max(.8,2.8/pace)+'s','--dispatch-period':Math.max(3,9/pace)+'s'}}
     aria-label={'부품 조립 작업대 세 곳 중 '+count+'곳에서 고양이 직원이 일하는 하청 작업실'}>
@@ -231,7 +241,7 @@ function ConsoleControl({kind,title,quote,cash,open,locked=false}){
       </span>
     </header>
     <div className="subcontract-control-effect">
-      <span>{hire?'시간당 합계':'시간당 수입 (1명)'}</span>
+      <span>{hire?'초당 합계':'초당 수입 (1명)'}</span>
       <b>{fmtMoney(quote.value)}{!full&&<><span className="subcontract-arrow" aria-hidden="true">→</span>
         <span className="sr-only">{hire?'고용 후':'강화 후'}</span><strong>{fmtMoney(quote.nextValue)}</strong></>}</b>
     </div>
@@ -246,8 +256,13 @@ function ConsoleControl({kind,title,quote,cash,open,locked=false}){
   </section>;
 }
 
+function SubcontractEarnings({initial}){
+  const state=useViewUpdate(initial,subcontractClockUpdates);
+  return <strong>{fmtMoney(subcontractPay(state))}</strong>;
+}
+
 export function SubcontractPage({state}){
-  const {staff,productivity,staffEarned}=workshopInvestment(state);
+  const {staff,productivity}=workshopInvestment(state);
   const cash=exchangeable(state,'KRW'),open=state.phase==='open';
   return <section className="subcontract-page" aria-labelledby="subcontract-title">
     <div className="subcontract-scene">
@@ -256,14 +271,14 @@ export function SubcontractPage({state}){
           <h1 id="subcontract-title">2차 하청</h1></div>
         <span className="subcontract-wallet"><span className="sr-only">사용 가능 원화 </span><Icon name="coin"/>{fmtMoney(cash)}</span>
       </header>
-      <SubcontractRoom count={staff.level} hourlyPerWorker={productivity.value}/>
+      <SubcontractRoom count={staff.level} ratePerWorker={productivity.value}/>
     </div>
     <div className="subcontract-management">
       <div className="subcontract-output">
-        <div className="subcontract-total"><span>오늘 하청 수입</span><strong>{fmtMoney(staffEarned)}</strong></div>
-        <div className="subcontract-pace"><span>시간당 합계</span><b>{fmtMoney(staff.value)}</b></div>
+        <div className="subcontract-total"><span>오늘 하청 수입</span><SubcontractEarnings initial={state}/></div>
+        <div className="subcontract-pace"><span>초당 합계</span><b>{fmtMoney(staff.value)}</b></div>
       </div>
-      <p className="subcontract-payday"><Icon name="clock"/>자리를 비워도 일해. 게임 시간 자정에 입금돼.</p>
+      <p className="subcontract-payday"><Icon name="clock"/>게임 시간 1초마다 수입이 쌓여. 자정에 성과급으로 입금돼.</p>
       <div className="subcontract-controls">
         <ConsoleControl kind="staff" title="직원 고용" quote={staff} cash={cash} open={open}/>
         <ConsoleControl kind="productivity" title="생산량" quote={productivity} cash={cash} open={open} locked={!staff.level}/>

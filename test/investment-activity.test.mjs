@@ -65,7 +65,7 @@ test('the report uses each day’s new bank interest even across an older no-loa
   assert.equal(closed.credit.interestToday,newInterest);
   assert.equal(closed.credit.accruedTotal,paidBefore+newInterest);
   closed.credit.interestToday=closed.credit.accruedTotal; // The same save could also contain the overcounted day.
-  const html=renderView(SettlementSummary,{state:s,day:closed.day});
+  const html=renderView(SettlementSummary,{state:s,day:closed.day,detailed:true});
   assert.match(html,new RegExp('이날 붙은 은행 이자</dt><dd[^>]*>'+fmtMoney(newInterest)+'</dd>'));
   assert.equal(householdLedger(s).find(row=>row.type==='interest'&&row.day===closed.day).accruedInterest,newInterest);
 });
@@ -144,7 +144,7 @@ test('the settlement report shows the selected day’s investment and realized s
     liveSpending:{total:66887,count:1335},trades:[{i,qty:1},{i,qty:-1,realizedKRW:1200}],expired:[{i,qty:-1,realizedKRW:5000}]};
   state.history.push(receipt,{day:7,bill:{income:114286,incomePeriod:'day'},
     liveSpending:{total:4567},trades:[{i,qty:-1,realizedKRW:21000}]});
-  const draw=()=>renderView(SettlementSummary,{state,day:receipt.day});
+  const draw=()=>renderView(SettlementSummary,{state,day:receipt.day,detailed:true});
   const html=draw();
   assert.match(html,/<section class="day-living"><h3>투자 손익<\/h3>.*<dt>매도 손익<\/dt><dd>\+1,450원<\/dd>/);
   assert.match(html,/<dt>이날 투자 손익<\/dt><dd>−10,519원<\/dd>/);
@@ -202,7 +202,7 @@ test('partial sales use real trade cost; dividends settle once in each native cu
   assert.equal(m.saleProfit,expected);assert.equal(m.dividendIncome,rec.dividends.reduce((n,r)=>n+r.amountKRW,0));
   const ledger=householdLedger(s).filter(r=>r.type==='dividend');
   assert.equal(householdLedgerTotals(ledger).income,m.dividendIncome);
-  assert.match(renderView(SettlementSummary,{state:s,row:rec,notices:[]}),/받은 배당금/);
+  assert.match(renderView(SettlementSummary,{state:s,day:rec.day,detailed:true}),/받은 배당금/);
   assert.match(activityBody(s,'dividends',novemberEnd),/\$0\.21/);
   assert.ok(activityLinks(s).includes('>'+m.dividendIncome.toLocaleString('ko-KR')+'원</b>'));
   assert.ok(activityBody(s,'dividends').includes('>'+m.dividendIncome.toLocaleString('ko-KR')+'원</strong>'));

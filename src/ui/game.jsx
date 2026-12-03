@@ -104,7 +104,7 @@ function Dialog(props){
     case 'day-summary':return <DaySlip title="하루 정산" date={dayLabel(state)}><DayReview state={state}/></DaySlip>;
     case 'shop':return <ShopSheet sound={state.sound} state={state} problem={modal.problem}/>;
     case 'ai-forecast':return <Sheet title="AI 안경" theme="ai-forecast-sheet"><ForecastBody state={state} index={modal.index} prediction={modal.prediction}/></Sheet>;
-    case 'settlement-report':return <SettlementSummary state={state} day={modal.day} notices={notices}/>;
+    case 'settlement-report':return <SettlementSummary state={state} day={modal.day} notices={notices} detailed={modal.detailed}/>;
     case 'reset-save':return <Sheet title="게임 기록 초기화"><ResetBody modal={modal}/></Sheet>;
     case 'spending':return <DaySlip title="실시간 소비" date={dayLabel(state)}><SpendingBody state={state}/></DaySlip>;
     case 'salary-negotiation':return <SalarySheet key={state.salaryNegotiation?.day??'first-offer'} state={state} modal={modal}/>;

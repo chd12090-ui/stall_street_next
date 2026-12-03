@@ -2,7 +2,7 @@ import {advanceMarket, advanceMentalClock, initial, initializeMentalClock, match
 import {rebaseCredit} from './credit.mjs';
 import {rebaseLoanDesk} from './loan-desk.mjs';
 import {applyDueIntimidations} from './desk-intimidation-state.mjs';
-import {actualTimestamp, gameDayStart, gameTimestamp, realTime, usesKst, weekStart} from './clock-calendar.mjs';
+import {accountTick, actualTimestamp, gameDayStart, gameTimestamp, realTime, usesKst, weekStart} from './clock-calendar.mjs';
 import {dailyMentalRecoveryMinute,recoverDailyMental} from './mental-rules.mjs';
 
 const mentalRecoveryTime=day=>gameDayStart(day)+dailyMentalRecoveryMinute*60_000;
@@ -41,6 +41,14 @@ function retainLegacyActivity(state,wall){
     return {...row,day:wall.day,step:Math.floor(second/300),second:second%300,
       ...(['staff','productivity'].includes(row.kind)&&start<0&&{priorWorkSeconds:-start})};
   });
+  const rateStart=state.subcontractRateStartTick;
+  if(Number.isSafeInteger(rateStart)){
+    const inOpenDay=state.phase==='open'&&rateStart>=accountTick(state.day,0);
+    const offsetTicks=inOpenDay
+      ? accountTick(wall.day,0,wall.minute*60+wall.second)-accountTick(state.day,state.cursor)
+      : accountTick(offset,0);
+    state.subcontractRateStartTick+=offsetTicks;
+  }
   state.fxLog=state.fxLog.map(row=>({...row,day:row.day+offset,step:legacyStep(row.step)}));
   state.weekendLog=state.weekendLog.map(row=>({...row,day:row.day+offset,step:legacyStep(row.step)}));
   state.openingDay=offset;

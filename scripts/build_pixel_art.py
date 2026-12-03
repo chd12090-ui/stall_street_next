@@ -22,6 +22,7 @@ PROP_MS = (185, 185, 185, 185)
 IDLE_POSES = (0, 1, 2, 1)
 TELLER_MS = (1570, 135, 230, 135)
 WEBP = dict(lossless=True, method=6, quality=95, exact=True)
+COMPACT_WEBP = {**WEBP, 'quality': 100}
 
 
 def save_loop(name, render, poses=PROP_POSES, durations=PROP_MS):
@@ -36,7 +37,7 @@ def save_loop(name, render, poses=PROP_POSES, durations=PROP_MS):
 def save_stall_mouse():
     frames, durations = mouse_visit()
     frames[0].save(OUT/'stall-mouse.webp', save_all=True, append_images=frames[1:],
-                   duration=durations, loop=1, minimize_size=True, **WEBP)
+                   duration=durations, loop=1, minimize_size=True, **COMPACT_WEBP)
 
 
 def draw_profiles():
@@ -46,15 +47,24 @@ def draw_profiles():
         save_loop(f'leader-{place}',lambda pose:portrait(cat,index,pose,attire),IDLE_POSES,blink)
     for index,(name,cat) in enumerate(GUIDE_CATS.items()):
         portrait(cat,index,0).save(OUT/f'{name}-still.webp', **WEBP)
-        if index:
-            face, outline = face_pixels(cat, 0)
-            face.putalpha(outline)
-            face.crop((3,4,23,22)).save(ROOT/f'public/rhythm/worker-face-{index}.webp', **WEBP)
+    draw_workshop_faces()
     labels = {place:cat.label for place,cat in COUNTRY_CATS.items()}
     output = ROOT/'src/game/country-animals.mjs'
     output.write_text('// Generated alongside the atlas portraits.\n'
                       'export const countryAnimals = '+json.dumps(labels,ensure_ascii=False,indent=2)+';\n',
                       encoding='utf-8')
+
+
+def draw_workshop_faces():
+    # Keep the hand-drawn tabby in the first tile. Each tile has a transparent gutter.
+    sheet = Image.new('RGBA', (88,20))
+    with Image.open(ROOT/'scripts/artwork/workshop-tabby.webp') as tabby:
+        sheet.paste(tabby, (1,1))
+    for index,cat in enumerate(list(GUIDE_CATS.values())[1:], start=1):
+        face, outline = face_pixels(cat, 0)
+        face.putalpha(outline)
+        sheet.paste(face.crop((3,4,23,22)), (index*22+1,1))
+    sheet.save(ROOT/'public/rhythm/worker-faces.webp', **COMPACT_WEBP)
 
 
 def tissue(phase):

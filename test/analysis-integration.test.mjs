@@ -103,7 +103,7 @@ test('instrument information uses metric tiles and period switches, and the char
   }
 });
 
-test('settlement shows the main totals with the breakdown initially collapsed',async()=>{
+test('settlement opens a dedicated breakdown from the button beside confirmation',async()=>{
   const {SettlementSummary,DayReview}=await loadJsx(new URL('../src/ui/home-reports.jsx',import.meta.url));
   const state=initial();
   const html=renderView(SettlementSummary,{state,notices:[]});
@@ -123,9 +123,14 @@ test('settlement shows the main totals with the breakdown initially collapsed',a
   assert.match(report,/<option value="4" selected="">Day 3<\/option>/);
   assert.match(report,/<div class="day-spending settlement-report"><div class="spent-total"><span>.*?순자산 합계<\/span><strong>5,098,960원<\/strong>/);
   assert.match(report,/<dl class="day-expense-lines settlement-highlights">.*급여 입금 합계<\/dt><dd>120,000원.*실시간 소비<\/dt><dd>30,000원.*투자 손익<\/dt><dd>\+11,000원<\/dd>/);
-  assert.match(report,/<details class="settlement-details"><summary[^>]*>자세히 보기<\/summary>.*투자 손익<\/h3>.*<\/details>/);
-  assert.doesNotMatch(report,/정산일 소비 합계/);
-  assert.match(report,/<footer class="settlement-actions"><button[^>]+class="btn primary full" data-act="dismiss">확인<\/button><\/footer>/);
+  assert.doesNotMatch(report,/<details|<summary|<h3>투자 손익|정산일 소비 합계/);
+  assert.match(report,/<footer class="settlement-actions"><button[^>]+data-act="settlement-view" data-value="details">자세히 보기<\/button><button[^>]+data-act="dismiss">확인<\/button>/);
+  const detail=renderView(SettlementSummary,{state:withHistory,day:4,detailed:true});
+  assert.match(detail,/<h2 id="dialog-title"[^>]*>정산 상세<\/h2>/);
+  assert.match(detail,/<option value="4" selected="">Day 3<\/option>/);
+  assert.match(detail,/<h3>입금<\/h3>.*?<h3>소비<\/h3>.*?<h3>투자 손익<\/h3>/);
+  assert.match(detail,/data-act="settlement-view" data-value="summary">요약 보기<\/button>/);
+  assert.doesNotMatch(detail,/<details|<summary|settlement-highlights/);
   assert.doesNotMatch(report,/마감 내역|다음 정산보고서|분석 복기/);
   assert.match(renderView(SettlementSummary,{state:withHistory}),/<option value="7" selected="">Day 6<\/option>/);
 });

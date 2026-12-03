@@ -252,35 +252,40 @@ function ClosedReport({row,amounts}) {
   </>;
 }
 
-export function SettlementSummary({state,day,notices=[]}) {
+export function SettlementSummary({state,day,notices=[],detailed=false}) {
   const row=state.history.find(record=>record.day===day)??state.history.at(-1);
   const amounts=row?closedAmounts(state,row):null;
   const leading=row?<SettlementDate state={state} row={row}/>:<span className="day-slip-date">{dayLabel(state)}</span>;
   const pastNotices=row?(state.intimidationNotices??[]).filter(notice=>notice.day===row.day&&!notices.some(current=>current.id===notice.id)):[];
   const visibleNotices=[...notices,...pastNotices];
-  return <DaySlip title="정산보고서" leading={leading} tag={row?.legacy?'이전 모의 정산':undefined} centered focusHeading>
+  return <DaySlip title={detailed?'정산 상세':'정산보고서'} leading={leading} tag={row?.legacy?'이전 모의 정산':undefined} centered focusHeading>
     <div className="day-spending settlement-report">
       {amounts&&<ReportTotal amount={amounts.netAssets}/>}
-      {row?<SettlementHighlights row={row} amounts={amounts}/>:
-        <p className="settlement-first">아직 정산한 날이 없어. 첫 보고서는 게임 시각 자정에 나와.</p>}
+      {!detailed&&(row?<SettlementHighlights row={row} amounts={amounts}/>:
+        <p className="settlement-first">아직 정산한 날이 없어. 첫 보고서는 게임 시각 자정에 나와.</p>)}
       {visibleNotices.length>0&&<section className="settlement-alert"><h3>익명의 협박</h3>{visibleNotices.map(notice=>
         <div className="settlement-incident" key={notice.id}><time>{dayLabel(state,notice.day)}</time><b>정신력 −{notice.points}점</b></div>)}</section>}
-      <details className="settlement-details">
-        <summary className="ui-disclosure ui-control ui-compact">자세히 보기</summary>
-        <div className="settlement-details-body">
-          {row?<ClosedReport row={row} amounts={amounts}/>:<>
-            <ReportSection title="오늘 내역">
-              <Line label="고정급 입금 예정">{won(dailySalary(state))}</Line>
-              <Line label="성과급 입금 예정">{won(workshopWages(state))}</Line>
-              <Line label="실시간 소비">{won(todayLiveSpending(state)?.total??0)}</Line>
-            </ReportSection>
-            <ReportSection title="쌓인 대출 이자"><Line label="은행 창구">{won(creditStatus(state).loan?.interest??0)}</Line><Line label="대부 창구">{won(deskLoanBalance(state)?.interest??0)}</Line></ReportSection>
-          </>}
-        </div>
-      </details>
+      {detailed&&(row?<ClosedReport row={row} amounts={amounts}/>:<OpenReport state={state}/>)}
       <footer className="settlement-actions">
-        <button type="button" className="btn primary full" data-act="dismiss">확인</button>
+        <button type="button" className="btn" data-act="settlement-view" data-value={detailed?'summary':'details'}>
+          {detailed?'요약 보기':'자세히 보기'}
+        </button>
+        <button type="button" className="btn primary" data-act="dismiss">확인</button>
       </footer>
     </div>
   </DaySlip>;
+}
+
+function OpenReport({state}) {
+  return <>
+    <ReportSection title="오늘 내역">
+      <Line label="고정급 입금 예정">{won(dailySalary(state))}</Line>
+      <Line label="성과급 입금 예정">{won(workshopWages(state))}</Line>
+      <Line label="실시간 소비">{won(todayLiveSpending(state)?.total??0)}</Line>
+    </ReportSection>
+    <ReportSection title="쌓인 대출 이자">
+      <Line label="은행 창구">{won(creditStatus(state).loan?.interest??0)}</Line>
+      <Line label="대부 창구">{won(deskLoanBalance(state)?.interest??0)}</Line>
+    </ReportSection>
+  </>;
 }

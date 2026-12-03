@@ -67,7 +67,7 @@ test('the bathroom shares a row for the interactive clock and net assets above a
   }
   const clock=renderView(GameClockSheet,{state:{...live,day:26,openingDay:25,cursor:284,wallMinute:23*60+40}});
   assert.match(clock,/role="dialog".*?게임 시간.*?<b>Day 2<\/b><time[^>]*>23:40<\/time>/);
-  assert.match(clock,/<dt>진행 속도<\/dt><dd>2배속<\/dd>.*?<dt>다음 정산<\/dt><dd><time[^>]*>00:00<\/time><small>실제 시간으로 약 10분 남음<\/small>/);
+  assert.match(clock,/<dt>진행 속도<\/dt><dd>2배속<\/dd>.*?<dt>다음 정산<\/dt><dd class="game-clock-remaining">실제 시간으로 약 10분 남음<\/dd>/);
   const nearMidnight=renderView(GameClockSheet,{state:{...live,day:26,cursor:287,wallMinute:1439}});
   assert.match(nearMidnight,/실제 시간으로 1분 미만 남음/);
 });

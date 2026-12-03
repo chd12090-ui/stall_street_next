@@ -86,7 +86,6 @@
   padding:0;border:0;background:transparent
 }
 .settlement-report .settlement-highlights{margin:0}
-.settlement-details-body{display:grid;gap:10px;padding-block-start:12px}
 .day-slip .settlement-report .day-living+.day-living{padding-block-start:10px;border-block-start:1px solid var(--day-rule)}
 .day-slip :is(.settlement-report,.live-spending) .spent-total{
   display:grid;border-inline:0;padding-block:8px
@@ -111,10 +110,16 @@
 .settlement-incident{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums;font-size:var(--body-size)}
 .settlement-day-select{min-width:0}
 .settlement-day-select .dropdown-trigger{font-variant-numeric:tabular-nums}
-.settlement-actions .btn{padding:6px 10px;min-width:0;word-break:keep-all}
+.settlement-actions{
+  position:sticky;inset-block-end:0;z-index:1;display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+  padding-block-start:8px;border-block-start:1px solid var(--day-rule);background:var(--day-stock)
+}
+.settlement-actions .btn{min-width:0;word-break:keep-all}
 .reset-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .reset-actions .btn{min-width:0}
 
+#overlay[data-dialog="settlement-report"]{z-index:21}
 .day-paper-dialog.day-centered{
   width:min(100%,370px);filter:drop-shadow(0 4px 0 #acaa92) drop-shadow(0 7px 12px #11261d52)
 }

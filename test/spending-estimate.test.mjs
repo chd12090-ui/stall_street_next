@@ -14,7 +14,7 @@ import {householdLedger,householdLedgerTotals,householdSnapshot} from '../src/ga
 
 test('the history lists daily charges only once, at the close of their game day',()=>{
   const at=actualTimestamp(gameDayStart(9)),state=startLive(null,at);
-  const firstReport=renderView(SettlementSummary,{state});
+  const firstReport=renderView(SettlementSummary,{state,detailed:true});
   assert.match(firstReport,/Day 1/);
   assert.match(firstReport,/<dt>고정급 입금 예정<\/dt><dd>500,000원/);
   assert.ok(firstReport.includes('<dt>성과급 입금 예정</dt><dd>0원</dd>'));
@@ -40,7 +40,7 @@ test('the history lists daily charges only once, at the close of their game day'
   const wages=householdLedger(state).filter(row=>row.type==='salary');
   assert.equal(wages.length,1);
   assert.equal(wages[0].legs[0].amount,bill.income);
-  const closedReport=renderView(SettlementSummary,{state,day:state.day});
+  const closedReport=renderView(SettlementSummary,{state,day:state.day,detailed:true});
   assert.ok(closedReport.includes('<dt>고정급 입금</dt><dd>'+fmtMoney(bill.income)+'</dd>'));
   assert.ok(closedReport.includes('<dt>성과급 입금</dt><dd>0원</dd>'));
 });
@@ -135,7 +135,7 @@ test('rehabilitation winnings fund the household and refresh its forecast withou
   assert.equal(self.assets,previousClose);
   settle(state);
   assert.equal(state.history.at(-1).gains,0);
-  assert.match(renderView(SettlementSummary,{state}),/회생 지원금<\/dt><dd>1,000,000원/);
+  assert.match(renderView(SettlementSummary,{state,detailed:true}),/회생 지원금<\/dt><dd>1,000,000원/);
 });
 
 test('minute charges preserve older ten-second receipts and are collected once per visible interval',()=>{
@@ -177,7 +177,7 @@ test('retired expenses only appear as paid amounts on archived days',()=>{
   const record=state.history[0];
   record.bill={...record.bill,due:18000,debt:3000,items:[{name:'시장 장보기',amount:18000}]};
   record.purchase={amount:80000};
-  const receipt=renderView(SettlementSummary,{state,day:record.day});
+  const receipt=renderView(SettlementSummary,{state,day:record.day,detailed:true});
   assert.match(receipt,/95,000원/);
   assert.doesNotMatch(receipt,/시장 장보기|생활비 품목/);
   const paid=householdLedger(state).filter(row=>row.category==='living');

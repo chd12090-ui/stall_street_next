@@ -48,7 +48,7 @@ import {readRoomRituals,mergeRoomRituals,sendRoomRitual,sharedRituals} from './r
 import {getRoomSession,migrateLegacyGame,resetRoomProgress,setRoomProgressId,getConfirmedRoomProgressId,repairRoomRitual,roomFetch,gameSaveBase,saveRoomProfile} from './room-session.mjs';
 import {acknowledgeProgressReset,adoptRoomProgress,legacyRitualOrphan,repairGuestRitual,restartProgress,sharedRitualRepairDue} from './game-progress.mjs';
 import {bindPersonalRecords} from './personal-records.mjs';
-import {homeClockUpdates,newspaperUpdates} from './exchange-events.mjs';
+import {homeClockUpdates,newspaperUpdates,subcontractClockUpdates} from './exchange-events.mjs';
 import {trackGameAlerts} from './game-alerts.mjs';
 
 
@@ -904,6 +904,14 @@ function selectSettlementDay(day){
   updateModal();
   overlay.querySelector('.sheet').scrollTop=0;
 }
+function showSettlementDetails(detailed){
+  if(modal?.type!=='settlement-report')return;
+  modal.detailed=detailed;
+  updateModal();
+  overlay.querySelector('.sheet').scrollTop=0;
+  const focusTarget=detailed?'#dialog-title':'[data-act="settlement-view"]';
+  overlay.querySelector(focusTarget)?.focus({preventScroll:true});
+}
 function bindGameProgress(fresh){
   state=fresh;
   bindElectionCalendar(fresh);
@@ -1069,7 +1077,7 @@ function publishClock(tick){
   }
   if((changed||tick.spent||tick.markHoldings||tick.mentalChanged||tick.financeChanged||staffMinute)&&modal?.type==='day-summary')updateModal();
   if(tick.minuteChanged&&modal?.type==='game-clock')updateModal();
-  if(staffMinute&&modal?.type==='settlement-report'&&!state.history.length)updateModal();
+  if(staffMinute&&modal?.type==='settlement-report'&&modal.detailed&&!state.history.length)updateModal();
   if(summaryChanged&&modal?.type==='activity')updateModal();
   else if(tick.minuteChanged&&modal?.type==='activity'&&modal.kind==='orders')updateModal();
   if(tab==='assets'&&(tick.spent||staffMinute&&assetsView==='overview'&&!changed))renderScreen();
@@ -1077,7 +1085,8 @@ function publishClock(tick){
   if((changed||tick.spent||tick.mentalChanged||tick.financeChanged||tick.markHoldings)&&modal?.type==='spending')updateModal();
   if(modal?.type==='rehabilitation'&&(changed||tick.spent||tick.financeChanged||tick.markHoldings))updateModal();
   if((changed||tick.spent)&&modal?.type==='fx')updateModal();
-  if(inWorkshopRoom(tab)&&!changed&&(tick.spent||tab===workshopRooms.subcontract&&staffMinute))renderScreen();
+  if(inWorkshopRoom(tab)&&!changed&&tick.spent)renderScreen();
+  if(tab===workshopRooms.subcontract)subcontractClockUpdates.publish(state);
   if(modal?.type==='trade'&&(changed||tick.spent||tick.minuteChanged))updateModal();
   if(tick.spent&&modal?.type==='wallet')updateModal();
   if((tick.markHoldings||tick.mentalChanged||tick.mentalClockChanged||tick.financeChanged||tick.spent||tick.advanced)&&modal?.type==='mental')updateModal();
@@ -1207,7 +1216,7 @@ function purchaseWorkshopUpgrade(kind,level){
       if(room===workshopRooms.press){
         if(state.sound)void playWorkshopUpgradeAudio(kind);
       }else beep('money');
-      const messages={staff:'하청 직원이 작업을 시작했어.',productivity:'직원들의 시간당 생산량이 늘었어.',
+      const messages={staff:'하청 직원이 작업을 시작했어.',productivity:'직원들의 초당 수입이 올랐어.',
         recharge:'피버캣이 피버 배터리를 더 빨리 충전해.',guard:'프레스의 콤보 보호 확률이 올랐어.'};
       feedback(messages[kind]);
     }
@@ -1858,6 +1867,7 @@ function act(name, el) {
     case 'settlement-history':
       if(modal?.type==='day-summary')openModal('settlement-report',{day:state.history.at(-1)?.day});
       break;
+    case 'settlement-view':showSettlementDetails(v==='details');break;
     case 'spin':void pullFortune();break;
     case 'watch-recovery':startRecovery();break;
     case 'analyze-article':{

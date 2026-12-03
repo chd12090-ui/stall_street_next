@@ -7,4 +7,4 @@ export function channel() {
   };
 }
 export const marketQuotes=channel(), newspaperUpdates=channel(), chartReadouts=channel();
-export const homeClockUpdates=channel();
+export const homeClockUpdates=channel(), subcontractClockUpdates=channel();

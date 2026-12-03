@@ -1,6 +1,7 @@
 import {assemblyHeight, assemblyPose, CAT_AWAKE_COMBO, FIELD_WIDTH as WIDTH, PRESS, pressCatPose, pressGrade, pressPadY, pressStroke, railProgress, REAR_PREVIEW_SECONDS, releaseBeat, SEAT_FIT, STATION, THROW_LEAD_BEATS} from './motion.js';
 import {ceramic, loadCeramics} from './ceramics.js';
 import {feverRechargeHits, feverSeconds} from './fever.js';
+import {workerFaceRects, workerFacesPath} from './worker-faces.js';
 
 const HEIGHT = 116;
 const FOOT = 19;
@@ -13,10 +14,10 @@ const beamCat = {x:STATION.x-30,y:PRESS_BEAM_Y};
 const workerCat = {x:123,y:60};
 const workerFace = {x:workerCat.x-10,y:workerCat.y-16,width:21,height:18};
 const workerCoats = [
-  {face:'worker-face',left:-9,body:'#DBB27E',throwArm:'#DBB27E',pressArm:'#CFA477',paw:'#F1D4A2'},
-  {face:'worker-face-1',left:-10,body:'#8A98A0',throwArm:'#8A98A0',pressArm:'#5B6D7D',paw:'#BABCAD'},
-  {face:'worker-face-2',left:-10,body:'#EBDAC2',throwArm:'#AD7855',pressArm:'#57515D',paw:'#EBDAC2'},
-  {face:'worker-face-3',left:-10,body:'#424A50',chest:'#EEE5D0',throwArm:'#424A50',pressArm:'#30383E',paw:'#EEE5D0'},
+  {body:'#DBB27E',throwArm:'#DBB27E',pressArm:'#CFA477',paw:'#F1D4A2'},
+  {body:'#8A98A0',throwArm:'#8A98A0',pressArm:'#5B6D7D',paw:'#BABCAD'},
+  {body:'#EBDAC2',throwArm:'#AD7855',pressArm:'#57515D',paw:'#EBDAC2'},
+  {body:'#424A50',chest:'#EEE5D0',throwArm:'#424A50',pressArm:'#30383E',paw:'#EEE5D0'},
 ];
 export const workshopCatAreas = {
   beam:{x:beamCat.x-1,y:beamCat.y-15,width:45,height:20,crown:[beamCat.x+8,beamCat.y-10]},
@@ -38,25 +39,38 @@ const timerDigits = [
 ];
 const defaultCamera = {width:WIDTH,height:HEIGHT,x:0,y:0};
 const pictures = {};
-let backdrop,artReady,feverCatReady;
+const workerFaces = [];
+let backdrop,pressFrame,artReady,feverCatReady;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi,n));
 const phase = (n,length) => ((n % length) + length) % length;
-function loadPicture(name,extension) {
+function loadPicture(name,url='/rhythm/'+name+'.webp') {
   return new Promise(resolve => {
     const image = new Image();
     pictures[name] = image;
     image.onload = image.onerror = resolve;
-    image.src = '/rhythm/'+name+extension;
+    image.src = url;
   });
 }
 export function loadFeverCatArt() {
-  return feverCatReady ??= loadPicture('beam-fever','.svg');
+  return feverCatReady ??= loadPicture('beam-fever','/rhythm/beam-fever.svg');
+}
+async function loadWorkerFaces() {
+  await loadPicture('worker-faces',workerFacesPath);
+  const atlas = pictures['worker-faces'];
+  if (!atlas.naturalWidth) return;
+  // Cache individual tiles so the pet animation scales each face independently.
+  for (const {x,y,width,height} of workerFaceRects) {
+    const face = document.createElement('canvas');
+    face.width = width;
+    face.height = height;
+    face.getContext('2d').drawImage(atlas,x,y,width,height,0,0,width,height);
+    workerFaces.push(face);
+  }
 }
 export function loadStageArt() {
-  if (artReady) return artReady;
-  const picturesReady = ['workshop',...workerCoats.map(coat=>coat.face)].map(name => loadPicture(name,'.webp'));
-  artReady = Promise.all([...picturesReady,loadFeverCatArt(),loadCeramics()]);
-  return artReady;
+  return artReady ??= Promise.all([
+    loadPicture('workshop'),loadWorkerFaces(),loadFeverCatArt(),loadCeramics(),
+  ]);
 }
 function rect(ctx,x,y,w,h,color) {
   ctx.fillStyle = color;
@@ -193,7 +207,10 @@ function drawRearBelt(ctx,notes,beat,lineBeat,bpm,left,right,visibleFrom) {
   const speed = span/(REAR_PREVIEW_SECONDS*bpm/60-THROW_LEAD_BEATS);
   for (let x=left+8;x<right;x+=26) rect(ctx,x,top+7,3,6,rearBelt.rail);
   drawBelt(ctx,left,right,top,-lineBeat*speed,scale,rearBelt);
-  for (const note of notes) {
+  const first = Math.max(0,firstNoteAt(notes,beat+THROW_LEAD_BEATS)-1);
+  for (let i=first;i<notes.length;i++) {
+    const note = notes[i];
+    if(note.beat-REAR_PREVIEW_SECONDS*bpm/60>beat)break;
     const progress = railProgress(note,beat,bpm,visibleFrom);
     if (progress===null) continue;
     const x = right-2-progress*span;
@@ -205,14 +222,19 @@ function drawRearBelt(ctx,notes,beat,lineBeat,bpm,left,right,visibleFrom) {
   }
 }
 
-function drawWorker(ctx,beat,lineBeat,notes,pressReach,pressure,offsetX,coat) {
+function drawWorker(ctx,beat,lineBeat,notes,pressReach,pressure,offsetX,avatar) {
   let nextBeat = Infinity, lastBeat = -Infinity;
   for (const note of notes) {
     if (note.defective) continue;
     const release = releaseBeat(note);
-    if (release > beat) nextBeat = Math.min(nextBeat,release);
-    else lastBeat = Math.max(lastBeat,release);
+    if (release > beat) {
+      nextBeat = release;
+      break;
+    }
+    lastBeat = release;
   }
+  const coat = workerCoats[avatar]??workerCoats[0];
+  const face = workerFaces[avatar]??workerFaces[0];
   const since = beat - lastBeat;
   const until = nextBeat - beat;
   const follow = clamp(1-since/.27,0,1);
@@ -231,7 +253,7 @@ function drawWorker(ctx,beat,lineBeat,notes,pressReach,pressure,offsetX,coat) {
   rect(ctx,cx+5,cy+2,3,9,'#688472');
   rect(ctx,cx-7,cy+7,16,12,'#65816F');
   rect(ctx,cx+3,cy+10,5,4,'#829680');
-  blit(ctx,coat.face,cx+coat.left,cy-16);
+  if (face) ctx.drawImage(face,Math.round(cx-face.width/2),cy-16);
   // A folded work cap leaves the original ears and face visible.
   rect(ctx,cx-7,cy-14,12,2,'#859887');
   rect(ctx,cx-6,cy-16,9,3,'#9DAE98');
@@ -303,8 +325,9 @@ function drawBase(ctx,pose,scale,left,right,defective=false) {
   if (scale !== 1) ctx.restore();
 }
 function drawJoin(ctx,note,pose,age,scale,still,activeFever) {
+  const fever = note.fever;
+  if (fever && !activeFever) return;
   const perfect = note.status === 'perfect';
-  const fever = activeFever && note.fever;
   const hot = fever ? '#F26451' : perfect ? '#73CFFC' : '#FFD89F';
   const white = fever ? '#FFE3CC' : perfect ? '#EDFAFF' : '#FFFFEF';
   const lamps = perfect ? 9 : 4;
@@ -335,8 +358,9 @@ function drawJoin(ctx,note,pose,age,scale,still,activeFever) {
       rect(ctx,x+side*3,yWave-3,2,1,white);
     }
   }
-  for (let i=0;i<lamps;i++) {
-    const lane = (i+.5)/lamps;
+  const sparkCount = fever ? lamps+2 : lamps;
+  for (let i=0;i<sparkCount;i++) {
+    const lane = (i+.5)/sparkCount;
     const dx = (lane-.5)*(perfect ? 140 : 74);
     const dy = (perfect ? 76 : 53) + i%3*21;
     const x = left + lane*width + dx*age;
@@ -364,9 +388,14 @@ function drawFixture(ctx,grade,fever) {
   rect(ctx,x-3,101,6,1,'#607964');
 }
 
-function drawPressFrame(ctx) {
+function bakePressFrame() {
   const left = STATION.x-46;
   const right = STATION.x+39;
+  const canvas = document.createElement('canvas');
+  canvas.width = right-left+13;
+  canvas.height = FRONT_BELT_Y-PRESS_BEAM_Y;
+  const ctx = canvas.getContext('2d');
+  ctx.translate(3-left,-PRESS_BEAM_Y);
   for (const x of [left,right]) {
     rect(ctx,x,15,7,FRONT_BELT_Y-15,'#7A9280');
     rect(ctx,x,15,2,FRONT_BELT_Y-15,'#9EAF99');
@@ -380,6 +409,12 @@ function drawPressFrame(ctx) {
   rect(ctx,left+4,27,7,4,'#6B8573');
   rect(ctx,right-7,23,10,4,'#6B8573');
   rect(ctx,right-4,27,7,4,'#6B8573');
+  return canvas;
+}
+
+function drawPressFrame(ctx) {
+  pressFrame ??= bakePressFrame();
+  ctx.drawImage(pressFrame,STATION.x-49,PRESS_BEAM_Y);
 }
 
 function drawFeverBattery(ctx,time=0,charge=feverRechargeHits,rechargeHits=feverRechargeHits) {
@@ -559,13 +594,28 @@ function drawTrail(ctx,pose) {
   rect(ctx,trail.x+9,trail.y-4,6,2,'#CEDCC0');
 }
 
+// Both the song chart and the idle conveyor provide notes in beat order.
+function firstNoteAt(notes,beat){
+  let low=0,high=notes.length;
+  while(low<high){
+    const middle=(low+high)>>>1;
+    if(notes[middle].beat<beat)low=middle+1;
+    else high=middle;
+  }
+  return low;
+}
+
 function visibleAssemblies(notes,beat,chart,left,right,waiting,still) {
   const visible=[];
   const cullHold = PRESS.hold*chart.bpm*chart.belt/60;
-  for (const [i,note] of notes.entries()) {
+  const oldest = beat-Math.max(0,(right+34+cullHold-STATION.x)/chart.belt);
+  const first = Math.max(0,firstNoteAt(notes,oldest)-1);
+  for (let i=first;i<notes.length;i++) {
+    const note = notes[i];
     const age = beat-note.beat;
     const x = STATION.x+age*chart.belt;
-    if ((age<-1 && x+34<left) || (age>=0 && x-34>right+cullHold)) continue;
+    if (age<-1 && x+34<left) break;
+    if (age>=0 && x-34>right+cullHold) continue;
     if (waiting) {
       visible.push({note,pose:{baseX:x-SEAT_FIT.mountX,baseY:STATION.lowerTop},scale:1});
       continue;
@@ -609,7 +659,7 @@ export function drawStage(canvas,frame,still=false,view=defaultCamera,pets={},av
   drawPressFrame(ctx);
   drawFeverBattery(ctx,frame.feverTime,frame.feverCharge,frame.rechargeHits);
   drawPressCat(ctx,frame.combo ?? 0,frame.catImpactAge ?? Infinity,still,pets.beam,view.beamOffset ?? 0,fever);
-  drawWorker(ctx,beat,lineBeat,waiting ? [] : notes,press.reach,pets.worker,view.workerOffset ?? 0,workerCoats[avatar]??workerCoats[0]);
+  drawWorker(ctx,beat,lineBeat,waiting ? [] : notes,press.reach,pets.worker,view.workerOffset ?? 0,avatar);
   drawBelt(ctx,left,right,FRONT_BELT_Y,beltTravel,1,frontBelt);
   if (frame.mode==='playing' && lineBeat<.6) {
     rect(ctx,75,13,12,2,phase(beat,1)<.16 ? '#FFF0A9' : '#D7CD97');
@@ -634,6 +684,7 @@ export function drawStage(canvas,frame,still=false,view=defaultCamera,pets={},av
   const grade=pressIndicatorGrade(waiting ? [] : visible,chart,press);
   drawPress(ctx,press,grade,still,frame.feverTime);
   for (const {note,pose,scale,impactAge} of assemblies) {
-    if (pose.joined && impactAge>=0 && impactAge<(note.status==='perfect' ? .25 : .18)) drawJoin(ctx,note,pose,impactAge,scale,still,fever);
+    const duration = note.status==='perfect' ? .25 : .18;
+    if (pose.joined && impactAge>=0 && impactAge<duration) drawJoin(ctx,note,pose,impactAge,scale,still,fever);
   }
 }

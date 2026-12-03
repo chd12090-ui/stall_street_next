@@ -200,7 +200,7 @@ if __name__ == '__main__':
     frames = [paint_room(tau * i / 32) for i in range(32)]
     frames[0].save(ART / 'ritual-room.webp', lossless=True, method=6)
     frames[0].save(ART / 'ritual-room-mist.webp', save_all=True, append_images=frames[1:],
-                   duration=360, loop=0, lossless=True, method=6)
+                   duration=360, loop=0, lossless=True, method=6, quality=100, minimize_size=True, exact=True)
     front = [foreground_mist(tau * i / 80) for i in range(80)]
     front[0].save(ART / 'ritual-foremist-still.webp', lossless=True, method=6)
     front[0].save(ART / 'ritual-foremist.webp', save_all=True, append_images=front[1:],
