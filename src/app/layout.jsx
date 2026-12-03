@@ -24,6 +24,8 @@ import '../styles/shop.css';
 import '../styles/rehabilitation-art.css'; // was @import at the top of rehabilitation.css
 import '../styles/rehabilitation.css';
 import '../styles/salary-negotiation.css';
+import '../ui/rhythm/workshop-press.css';
+import '../ui/rhythm/subcontract.css';
 import '../styles/fortune.css';
 import '../styles/day-report.css';
 import '../styles/type-access.css';

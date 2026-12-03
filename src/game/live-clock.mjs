@@ -33,6 +33,14 @@ function retainLegacyActivity(state,wall){
   if(state.avatarPurchases)state.avatarPurchases=state.avatarPurchases.map(row=>({
     ...row,day:state.phase==='open'&&row.day===state.day?wall.day:row.day+offset,step:legacyStep(row.step),
   }));
+  if(state.workshopPurchases)state.workshopPurchases=state.workshopPurchases.map(row=>{
+    if(state.phase!=='open'||row.day!==state.day)return {...row,day:row.day+offset,step:legacyStep(row.step)};
+    const elapsed=Math.max(0,(state.cursor-row.step)*300-row.second);
+    const start=wall.minute*60+wall.second-elapsed;
+    const second=Math.max(0,start);
+    return {...row,day:wall.day,step:Math.floor(second/300),second:second%300,
+      ...(['staff','productivity'].includes(row.kind)&&start<0&&{priorWorkSeconds:-start})};
+  });
   state.fxLog=state.fxLog.map(row=>({...row,day:row.day+offset,step:legacyStep(row.step)}));
   state.weekendLog=state.weekendLog.map(row=>({...row,day:row.day+offset,step:legacyStep(row.step)}));
   state.openingDay=offset;

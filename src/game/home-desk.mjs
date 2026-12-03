@@ -1,5 +1,5 @@
 import {dailySpendingEstimate,grossAssets,mood,spendingInterval,spendingPerTick,spendingWealthCharge,spendingWealthRate,stockValue} from './market.mjs';
-import {gameClockRate,venueClockText} from './clock-calendar.mjs';
+import {actualTimestamp,gameDayStart,usesKst} from './clock-calendar.mjs';
 import {fmtMoney} from './world.mjs';
 
 export const mentalLabel=value=>'정신력 '+value+'/100, '+mood(value)+' · 표정 미리보기 및 회복';
@@ -20,9 +20,14 @@ export function investmentSummary(state){
   return {held,value,profit:value-cost};
 }
 
-export function homeClock(state){
-  const minutes=venueClockText(state);
-  return {minutes,label:'게임 시각 '+minutes+' · '+gameClockRate+'배속'};
+export function nextSettlementWait(state){
+  if(!usesKst(state))return null;
+  const gameNow=gameDayStart(state.day)+(state.wallMinute??state.cursor*5)*60_000;
+  const remaining=actualTimestamp(gameDayStart(state.day+1))-actualTimestamp(gameNow);
+  if(remaining<60_000)return '1분 미만';
+  const totalMinutes=Math.ceil(remaining/60_000);
+  const hours=Math.floor(totalMinutes/60),minutes=totalMinutes%60;
+  return '약 '+[hours&&hours+'시간',minutes&&minutes+'분'].filter(Boolean).join(' ');
 }
 
 export const spendingPeriod=spendingInterval/60_000+'분';

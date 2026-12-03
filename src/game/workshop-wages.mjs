@@ -1,7 +1,8 @@
 import {feverRechargeHits} from './rhythm/fever.js';
+import {subcontractPay} from './workshop-investment.mjs';
 
 const count = value => Number.isSafeInteger(value) && value >= 0;
-const scoreFields = ['perfect', 'good', 'miss', 'stray', 'maxCombo'];
+const scoreFields = ['perfect', 'good', 'pass', 'miss', 'stray', 'maxCombo'];
 
 function validReceipt(row) {
   const fever = row?.fever;
@@ -26,7 +27,7 @@ export function validWorkshopSave(state) {
 }
 
 export function workshopWages(state, day = state.day) {
-  let pay = 0;
+  let pay = subcontractPay(state, day);
   const rows = state.workshopShifts ?? [];
   for (let i = rows.length - 1; i >= 0 && rows[i].day >= day; i--) {
     if (rows[i].day === day) pay += rows[i].pay;

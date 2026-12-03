@@ -1,5 +1,6 @@
 import {dailySpendingEstimate,financialMood,grossAssets,netWealth,todayLiveSpending} from './market.mjs';
 import {workshopWages} from './workshop-wages.mjs';
+import {workshopExpenses} from './workshop-investment.mjs';
 import {dailySalary} from './salary-negotiation.mjs';
 import {recordedBillPaid,recordedPurchase} from './living.mjs';
 import {householdLedger,householdLedgerTotals,rehabilitationIncomeOnDay} from './status.mjs';
@@ -63,7 +64,8 @@ export function closedAmounts(state, record) {
   const exchangeCost=sumOnDay(state.fxLog,record.day,'cost');
   const sales=collectActivity(state,record.day,false);
   const avatars=(state.avatarPurchases??[]).filter(row=>row.day===record.day);
-  return {bill,paid,purchase,live,refund,intimidation,spy,ritual,glasses:glassesSpend(state,record.day),avatars,dividends,rehabilitation,
+  return {bill,paid,purchase,live,refund,intimidation,spy,ritual,glasses:glassesSpend(state,record.day),avatars,
+    workshopExpenses:workshopExpenses(state,record.day),dividends,rehabilitation,
     repayment,bankInterest,deskInterest,exchangeCost,sales,netAssets:closingNetAssets(state,record,ledger)};
 }
 
@@ -78,6 +80,7 @@ export function reviewValues(state){
     ['살굿 제물',ritualSpend(state,day)],
     ['AI 안경',glassesSpend(state,day)],
     ['아바타 해금',sumOnDay(state.avatarPurchases,day,'cost')],
+    ...workshopExpenses(state,day),
     ['협박 비용',sumOnDay(state.intimidationCharges,day,'cost')],
     ['염탐 보고서',sumOnDay(state.spyCharges,day,'cost')],
     ['환전 비용',sumOnDay(state.fxLog,day,'cost')],

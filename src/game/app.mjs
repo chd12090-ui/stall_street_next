@@ -1,7 +1,7 @@
 import {paintDialog,paintFeedback,paintNavigation,paintNotice,paintScreen} from '../ui/game.jsx';
 import {activityNames} from './investment-activity.mjs';
 import {householdSnapshot} from './status.mjs';
-import {stocks,roll,projected,limit,orderAmounts,orderFeeRate,localRates,placeOrder,loadable,upgrade,exchangeable,exchange,netWealth,takeDeskLoan,repayDeskLoan,chargeLiveSpending,spendingInterval,todayLiveSpending,mentalDecayRate,mentalConnectionReduction,buyAvatar,equipAvatar} from './market.mjs';
+import {stocks,roll,projected,limit,orderAmounts,orderFeeRate,localRates,placeOrder,loadable,upgrade,exchangeable,exchange,netWealth,takeDeskLoan,repayDeskLoan,chargeLiveSpending,spendingInterval,todayLiveSpending,mentalDecayRate,mentalConnectionReduction,buyAvatar,equipAvatar,buyWorkshopInvestment} from './market.mjs';
 import {quoteAt} from './tape.mjs';
 import * as terminal from './terminal.mjs';
 import {currencies,symbolIndex,quantityUnit,articleById,fmtMoney,snapPrice,quantityRound} from './world.mjs';
@@ -28,7 +28,8 @@ import {intimidateTestFriend,testFriend,testFriends} from './test-friends.mjs';
 import {sendBotChat,threadForStorage} from './friend-threads.mjs';
 import {bindFortuneLever} from './fortune.mjs';
 import {canDrawFortune,canUnlockFortuneReroll,fortuneRerollAdSeconds,lineWins,unlockFortuneReroll} from './fortune-rules.mjs';
-import {answerSound,muteGame,bindSelectionAudio,playGameSound,prepareGameAudio,preparePaperAudio,stopPaperAudio,stopFortuneAudio,prepareRitualAudio,playRitualAudio,stopRitualAudio} from './game-audio.mjs';
+import {answerSound,muteGame,bindSelectionAudio,playGameSound,prepareGameAudio,preparePaperAudio,stopPaperAudio,stopFortuneAudio,
+  prepareRitualAudio,playRitualAudio,stopRitualAudio,playWorkshopUpgradeAudio,stopWorkshopUpgradeAudio,workshopMuteKey} from './game-audio.mjs';
 import {mentalRecoveryDue,startLive,syncLiveClock} from './live-clock.mjs';
 import {dayLabel,gameClockRate,gameTime,gameTimestamp,usesKst} from './clock-calendar.mjs';
 import {amountFromText,applyAmountGrouping,groupAmount} from './number-entry.mjs';
@@ -38,6 +39,7 @@ import {assemblyPay,negotiateSalary,negotiationAdSeconds,salaryQuote,todaysNegot
 import {applyForRehabilitation,leaveRehabilitationSession,rehabilitationView,startRehabilitationRound,stopRehabilitationRound} from './rehabilitation.mjs';
 import {afterHomePat} from './home-pet-recovery.mjs';
 import {recordWorkshopShift} from './workshop-wages.mjs';
+import {workshopInvestment} from './workshop-investment.mjs';
 import {pendingShifts} from './rhythm/pending-shifts.js';
 import {buyGlasses,forecastWithGlasses,hasGlasses} from './ai-glasses.mjs';
 import {avatarOffers,avatarUnlocked,equippedAvatar} from './friend-avatar.mjs';
@@ -108,6 +110,9 @@ const tabs = [
 let tab='home', lastFeed='paper', assetId=null, articleId=null, leagueView='', modal = null, returnFocus = null, toastTimer = 0;
 let assetsView='overview',marketCalendar=false;
 let workshopOpen=false;
+let workshopInitialFocus='primary';
+const workshopRooms={press:'workshop-press',subcontract:'workshop-subcontract'};
+const inWorkshopRoom=section=>section===workshopRooms.press||section===workshopRooms.subcontract;
 let chatInvite='',dialogSession=0;
 let deferredSettlementNotice=false,deferredDayReport=false,chartRenderPending=false;
 const spinTimers=[];
@@ -152,7 +157,7 @@ function setWorkshopPlaying(playing){
 }
 function renderNavigation() {
   const navSection=['credit','loan-desk'].includes(tab)?'assets':['international','ritual'].includes(tab)?'news':
-    tab==='election'?'home':tab==='settings'?'league':tab;
+    tab==='election'||inWorkshopRoom(tab)?'home':tab==='settings'?'league':tab;
   const avatar=String(equippedAvatar(state));
   if(frame.dataset.playerAvatar!==avatar)frame.dataset.playerAvatar=avatar;
   if(frame.dataset.section!==tab)frame.dataset.section=tab;
@@ -180,9 +185,10 @@ function renderScreen(rebuildHeadlines=false){
   const options=tab==='home'&&!workshopOpen?(rebuildHeadlines?homeOptions():{latest:homeNews[headlineIndex],characterPreview}):undefined;
   const run=state.resetId;
   const workshop=workshopOpen?{
-    scope:storeKey+':'+run, shifts:state.workshopShifts,
+    scope:storeKey+':'+run, shifts:state.workshopShifts, initialFocus:workshopInitialFocus,
     onReturn:returnToStall, onPayout:receipt=>saveWorkshopShift(run,receipt), onPlayingChange:setWorkshopPlaying,
-    onNegotiate:openWorkshopNegotiation, negotiationDue:state.phase==='open'&&!todaysNegotiation(state),
+    onOpenWorkshopMenu:openWorkshopMenu, negotiationDue:state.phase==='open'&&!todaysNegotiation(state),
+    pressEffects:workshopInvestment(state),
     getAssemblyPay:()=>assemblyPay(state),
     getWorkDayLabel:time=>{
       const day=usesKst(state)?Math.max(state.day,gameTime(time).day):state.day;
@@ -370,19 +376,21 @@ function rememberArticleView() {
   });
   if(articleViews.size>12)articleViews.delete(articleViews.keys().next().value);
 }
-const validSection=section=>['status','credit','loan-desk','international','ritual','election','settings'].includes(section)||tabs.some(([id])=>id===section);
+const validSection=section=>inWorkshopRoom(section)||['status','credit','loan-desk','international','ritual','election','settings'].includes(section)||tabs.some(([id])=>id===section);
 function route(path,write=false){
   const [first,second,third]=path.split('/');
   const isWorld=first==='international'||(first==='news'&&second==='world');
   const isRitual=first==='ritual'||(first==='news'&&second==='ritual');
   if(first==='credit'&&second==='account')return route('assets',write);
-  const section=isRitual?'ritual':isWorld?'international':first==='status'?'assets':
-    first==='league'&&['election','settings'].includes(second)?second:first;
+  const workshopRoom=first==='home'&&second==='workshop'&&Object.hasOwn(workshopRooms,third)?workshopRooms[third]:null;
+  const section=workshopRoom??(isRitual?'ritual':isWorld?'international':first==='status'?'assets':
+    first==='league'&&['election','settings'].includes(second)?second:first);
   const item=first==='news'&&(second==='paper'||second==='world'||second==='ritual')?third:second;
   if(!validSection(section))return;
   if(tab==='news'&&(section!=='news'||(item||null)!==articleId))stopPaperAudio();
   if(section==='news'&&state.sound)preparePaperAudio();
   if(tab==='ritual'&&!isRitual)stopRitualAudio();
+  if(tab===workshopRooms.press&&section!==tab)stopWorkshopUpgradeAudio();
   if(isRitual&&state.sound&&state.mental>0&&!state.ritualPending&&!ritualUsedToday(state))prepareRitualAudio();
   if(first==='news'||isWorld||isRitual)lastFeed=isRitual?'ritual':isWorld?'world':'paper';
   const returningFromRank=modal?.type==='friend-rank'&&section==='league'&&!item;
@@ -393,7 +401,9 @@ function route(path,write=false){
   if(viewingList)listPosition[tab]=screen.scrollTop;
   const returning=section===tab&&!viewingList;
   if(articleId&&(section!=='news'||item!==articleId))rememberArticleView();
-  const leavingWorkshop=workshopOpen;
+  const leavingWorkshop=workshopOpen||inWorkshopRoom(tab);
+  const openedWorkshopRoom=workshopOpen&&inWorkshopRoom(section);
+  workshopInitialFocus=tab===workshopRooms.press?'press-investment':tab===workshopRooms.subcontract?'subcontract':'primary';
   dismiss(false);tab=section;
   workshopOpen=section==='home'&&second==='workshop';
   assetId=section==='market'&&Object.hasOwn(symbolIndex,item)?symbolIndex[item]:null;
@@ -421,7 +431,7 @@ function route(path,write=false){
   const paperId=articleId||pendingArticle;
   const canonical=isRitual?'news/ritual':bankEntry?'credit':isWorld?'news/world'+atlasRouteSuffix():section==='news'?'news/paper'+(paperId?'/'+paperId:''):section==='assets'?'assets'+(investmentSection?'/investment':item==='ledger'?'/ledger':''):section==='league'?'league'+(rankEntry?'/rank':leagueView?'/'+leagueView:'')+(chatInvite?'/'+chatInvite:''):section==='election'?'election':section==='settings'?'league/settings':marketCalendar?'market/calendar':section==='market'&&assetId===null?'market':path;
   if(location.hash.slice(1)!==canonical&&(write||location.hash||section==='election')){
-    const entry=write&&rankEntry?{openedRank:true}:write&&openedSettings?{openedSettings:true}:write&&articleId?{openedArticle:articleId}:null;
+    const entry=write&&openedWorkshopRoom?{fromWorkshop:true}:write&&rankEntry?{openedRank:true}:write&&openedSettings?{openedSettings:true}:write&&articleId?{openedArticle:articleId}:null;
     try{history[write?'pushState':'replaceState'](entry,'','#'+canonical);}catch{}
   }
   render();
@@ -439,14 +449,23 @@ function route(path,write=false){
   if(tab==='election')void electionPulse();
   if(tab==='ritual'||pendingArticle?.startsWith('ritual-'))void ritualPulse();
   if(viewingChat())void chatPulse();
-  if(leavingWorkshop&&!workshopOpen&&!modal&&(deferredDayReport||deferredSettlementNotice))showSettlementReport(!deferredDayReport);
+  if(leavingWorkshop&&!workshopOpen&&!inWorkshopRoom(tab)&&!modal&&(deferredDayReport||deferredSettlementNotice))showSettlementReport(!deferredDayReport);
 }
 function go(id){route(id,true);}
 function returnToStall(){go('home');}
-function openWorkshopNegotiation(button){
-  if(!workshopOpen||modal)return;
-  openModal('salary-negotiation');
+function openWorkshopMenu(kind,button){
+  if(!workshopOpen||modal||frame.hasAttribute('data-workshop-playing'))return;
+  if(kind==='press-investment'||kind==='subcontract'){
+    go('home/workshop/'+(kind==='press-investment'?'press':'subcontract'));
+    return;
+  }
+  openModal(kind);
   returnFocus=button;
+}
+function returnToWorkshop(){
+  if(!inWorkshopRoom(tab))return;
+  if(history.state?.fromWorkshop)history.back();
+  else route('home/workshop');
 }
 function syncAtlasRoute(action) {
   const path='news/world'+atlasRouteSuffix(), previous=location.hash.slice(1);
@@ -858,7 +877,7 @@ function openFunding(draft,needed){
 }
 function showSettlementReport(onlyForNotice=false){
   if(onlyForNotice&&!intimidationReportNotices(state).length){deferredSettlementNotice=false;return;}
-  if(workshopOpen||modal?.type==='friend-rank'){
+  if(workshopOpen||inWorkshopRoom(tab)||modal?.type==='friend-rank'){
     if(onlyForNotice)deferredSettlementNotice=true;
     else deferredDayReport=true;
     return;
@@ -1014,7 +1033,7 @@ function syncAndSave(spend=false,now=Date.now(),checkpoint=false){
 }
 function renderDayChange(){
   headlineIndex=0;
-  if(location.hash==='#league/rank'&&modal||['market-calendar-day','market-search','shop','ai-forecast','rehabilitation','trade'].includes(modal?.type)||modal?.type==='fx'&&modal.returning){
+  if(location.hash==='#league/rank'&&modal||inWorkshopRoom(tab)||['market-calendar-day','market-search','shop','ai-forecast','rehabilitation','trade'].includes(modal?.type)||modal?.type==='fx'&&modal.returning){
     deferredDayReport=true;
     render();updateModal();return;
   }
@@ -1035,6 +1054,7 @@ function publishClock(tick){
   if(tick.rolled){renderDayChange();void electionPulse();beep('morning');return;}
   // Home headlines follow market slots.
   const changed=tick.advanced||tick.filled||tick.expired;
+  const staffMinute=tick.minuteChanged&&state.workshopPurchases?.some(row=>row.kind==='staff');
   const summaryChanged=changed||tick.minuteChanged&&tab==='home';
   let homePainted=false;
   const kioskUpdated=tab==='news'&&!articleId&&(changed||chartRenderPending||tick.minuteChanged)&&news.refreshKiosk(screen,state);
@@ -1047,14 +1067,17 @@ function publishClock(tick){
       homePainted=tab==='home';
     }
   }
-  if((changed||tick.spent||tick.markHoldings||tick.mentalChanged||tick.financeChanged)&&modal?.type==='day-summary')updateModal();
+  if((changed||tick.spent||tick.markHoldings||tick.mentalChanged||tick.financeChanged||staffMinute)&&modal?.type==='day-summary')updateModal();
+  if(tick.minuteChanged&&modal?.type==='game-clock')updateModal();
+  if(staffMinute&&modal?.type==='settlement-report'&&!state.history.length)updateModal();
   if(summaryChanged&&modal?.type==='activity')updateModal();
   else if(tick.minuteChanged&&modal?.type==='activity'&&modal.kind==='orders')updateModal();
-  if(tick.spent&&tab==='assets')renderScreen();
+  if(tab==='assets'&&(tick.spent||staffMinute&&assetsView==='overview'&&!changed))renderScreen();
   if(tab==='ritual'&&(tick.spent||tick.mentalChanged||tick.markHoldings||tick.repriceRitual))renderScreen();
   if((changed||tick.spent||tick.mentalChanged||tick.financeChanged||tick.markHoldings)&&modal?.type==='spending')updateModal();
   if(modal?.type==='rehabilitation'&&(changed||tick.spent||tick.financeChanged||tick.markHoldings))updateModal();
   if((changed||tick.spent)&&modal?.type==='fx')updateModal();
+  if(inWorkshopRoom(tab)&&!changed&&(tick.spent||tab===workshopRooms.subcontract&&staffMinute))renderScreen();
   if(modal?.type==='trade'&&(changed||tick.spent||tick.minuteChanged))updateModal();
   if(tick.spent&&modal?.type==='wallet')updateModal();
   if((tick.markHoldings||tick.mentalChanged||tick.mentalClockChanged||tick.financeChanged||tick.spent||tick.advanced)&&modal?.type==='mental')updateModal();
@@ -1166,6 +1189,29 @@ function purchaseShopItem(item,offeredPrice){
     shop.problem=problem?{item,message:problem}:null;
     updateModal();
     if(!problem)overlay.querySelector('[aria-label="상품 설명 닫기"]')?.focus({preventScroll:true});
+  });
+}
+function purchaseWorkshopUpgrade(kind,level){
+  const room=tab;
+  if(!inWorkshopRoom(room)||modal)return;
+  const products=room===workshopRooms.subcontract?['staff','productivity']:['recharge','guard'];
+  if(!products.includes(kind))return;
+  return writeToday(()=>{
+    if(tab!==room||modal)return;
+    const next={...state};
+    const problem=buyWorkshopInvestment(next,kind,level);
+    if(problem)feedback(problem);
+    else if(!save(next))feedback('저장하지 못했어. 다시 시도해 줘.');
+    else{
+      state=next;
+      if(room===workshopRooms.press){
+        if(state.sound)void playWorkshopUpgradeAudio(kind);
+      }else beep('money');
+      const messages={staff:'하청 직원이 작업을 시작했어.',productivity:'직원들의 시간당 생산량이 늘었어.',
+        recharge:'피버캣이 피버 배터리를 더 빨리 충전해.',guard:'프레스의 콤보 보호 확률이 올랐어.'};
+      feedback(messages[kind]);
+    }
+    renderScreen();
   });
 }
 function openGlassesForecast(index){
@@ -1716,6 +1762,7 @@ function act(name, el) {
     case 'ritual-repair':void repairPreviousRitual(true);break;
     case 'ritual-start':void startRitual(v,el.dataset.previous);break;
     case 'tab':go(el.dataset.tab);break;
+    case 'workshop-back':returnToWorkshop();break;
     case 'market-search':if(tab==='market'&&assetId===null&&!marketCalendar)openModal('market-search');break;
     case 'dismiss':dismiss();break;
     case 'change-room':location.assign('?lobby=1');break;
@@ -1723,7 +1770,7 @@ function act(name, el) {
     case 'reset-cancel':if(modal?.type==='reset-save')dismiss();break;
     case 'reset-confirm':void resetGame();break;
     case 'election-repair':void repairOldBallot();break;
-    case 'chat-invite':openModal(name);break;
+    case 'chat-invite':case 'shareholder-meeting':openModal(name);break;
     case 'friend-settings':go('league/settings');break;
     case 'settings-back':
       if(tab==='settings'){
@@ -1800,9 +1847,13 @@ function act(name, el) {
     case 'rehab-stay':if(modal?.type==='rehabilitation'&&modal.leaving&&!modal.inputPending)showRehabilitationExit(false);break;
     case 'rehab-leave':void leaveRehabilitation(el.dataset.token);break;
     case 'bank-loan':case 'bank-repay':case 'desk-loan':openModal(name);break;
+    case 'game-clock':
+      if(tab==='home'&&!workshopOpen){el.focus({preventScroll:true});openModal(name);}
+      break;
     case 'day-summary':openModal('day-summary');break;
     case 'shop':if(tab==='home')openModal('shop');break;
     case 'shop-buy':void purchaseShopItem(v,Number(el.dataset.price));break;
+    case 'workshop-buy':void purchaseWorkshopUpgrade(el.dataset.kind,Number(el.dataset.level));break;
     case 'ai-forecast':void openGlassesForecast(i);break;
     case 'settlement-history':
       if(modal?.type==='day-summary')openModal('settlement-report',{day:state.history.at(-1)?.day});
@@ -1986,6 +2037,7 @@ document.addEventListener('change', e => {
   }
 });
 window.addEventListener('storage', e => {
+  if(e.key===workshopMuteKey&&e.newValue==='1')stopWorkshopUpgradeAudio();
   const thread=threadForStorage(e.key);
   if(thread&&tab==='league'){
     if(leagueView===thread)paintChat(screen,'',{view:thread});
@@ -2014,10 +2066,16 @@ window.addEventListener('storage', e => {
     if(previous.spyPending&&!state.spyPending)void loadSpyArchive(modal);
   }
   const mentalChanged=state.mental!==previous.mental;
+  if(!newDay&&modal?.type==='game-clock'&&state.wallMinute!==previous.wallMinute)updateModal();
   if(newDay)renderDayChange();
   else if(equippedAvatar(previous)!==equippedAvatar(state)||
     tab==='settings'&&(soundChanged||previous.avatarPurchases?.length!==state.avatarPurchases?.length)){
     render();if(modal)updateModal();
+  }
+  else if(inWorkshopRoom(tab)){
+    if(previous.workshopPurchases?.length!==state.workshopPurchases?.length||previous.cash!==state.cash||
+      previous.wallMinute!==state.wallMinute||JSON.stringify(previous.orders)!==JSON.stringify(state.orders)||
+      JSON.stringify(previous.orderPrices)!==JSON.stringify(state.orderPrices))renderScreen();
   }
   else if(modal?.type==='fortune-ad'&&(state.fortuneRerollReady||state.fortuneRerollUsed)){
     render();returnToFortune();
@@ -2058,6 +2116,7 @@ window.addEventListener('storage', e => {
 });
 document.addEventListener('keydown', e => {
   if(!modal){
+    if(e.key==='Escape'&&inWorkshopRoom(tab)){e.preventDefault();returnToWorkshop();return;}
     if(e.target.id==='friend-chat-input'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){
       e.preventDefault();e.target.form.requestSubmit();return;
     }
@@ -2111,12 +2170,12 @@ document.addEventListener('focusin',chatKeyboard);
 document.addEventListener('focusout',()=>queueMicrotask(chatKeyboard));
 document.addEventListener('visibilitychange',()=>void chatPulse());
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){pauseSpending();stopPaperAudio();stopFortuneAudio();stopRitualAudio();}
+  if(document.hidden){pauseSpending();stopPaperAudio();stopFortuneAudio();stopRitualAudio();stopWorkshopUpgradeAudio();}
   void clockPulse(true);
   if(!document.hidden){void electionPulse();void intimidationPulse();void ritualPulse();}
   resumeSpending();
 });
-window.addEventListener('pagehide',()=>{pauseSpending();stopPaperAudio();stopRitualAudio();void clockPulse(true);});
+window.addEventListener('pagehide',()=>{pauseSpending();stopPaperAudio();stopRitualAudio();stopWorkshopUpgradeAudio();void clockPulse(true);});
 window.addEventListener('pageshow',event=>{
   if(event.persisted){connectedSince=Date.now();resumeSpending();void clockPulse(true);}
 });

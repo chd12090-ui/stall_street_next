@@ -2,8 +2,8 @@ import { RhythmEngine } from './engine.js';
 import { BEAT_CHARTS, SEAT_CHART, nextChart, waitingFrame } from './score.js';
 import { drawStage, loadStageArt, projectSceneArea, workshopCamera, workshopCatAreas } from './stage.js';
 import { pendingShifts } from './pending-shifts.js';
-import { feverCombo, feverRechargeHits, feverSeconds, savedFeverCharge } from './fever.js';
-import { playGameSound, prepareGameAudio } from '../game-audio.mjs';
+import { feverCombo, feverSeconds, savedFeverCharge } from './fever.js';
+import { isWorkshopMuted, playGameSound, prepareGameAudio, workshopMuteKey } from '../game-audio.mjs';
 import { petCharacter, petDuration } from '../player-character.mjs';
 
 function petPressure(stroke, now) {
@@ -13,7 +13,7 @@ function petPressure(stroke, now) {
 }
 
 export function mountRhythmGame(root, {
-  scope, onReady, onPayout, onPlayingChange, onNegotiate, getShifts, getWorkDayLabel, getAssemblyPay, getAvatar=()=>0,
+  scope, onReady, onPayout, onPlayingChange, onOpenWorkshopMenu, getShifts, getWorkDayLabel, getAssemblyPay, getPressEffects, getAvatar=()=>0, initialFocus='primary',
 }) {
   const $ = id => root.querySelector('#'+id);
   const listeners = new AbortController();
@@ -22,7 +22,6 @@ export function mountRhythmGame(root, {
   let painted = false;
   void loadStageArt().then(()=>{artLoaded=true;});
   const money = value => Math.round(value).toLocaleString('ko-KR') + '원';
-  const mutedKey = 'stall-rhythm:muted';
   const beatKey = 'stall-rhythm:beat';
   const playlistKey = 'stall-rhythm:excluded-beats';
   const modal = $('dialog');
@@ -39,7 +38,12 @@ export function mountRhythmGame(root, {
   const catStrokes = {};
   const musicToggle = $('music-toggle');
   const pauseButton = $('pause');
-  const negotiationButton = $('pay-negotiation');
+  const menus = root.querySelector('.header-menus');
+  const workshopActions = [
+    [$('pay-negotiation'),'salary-negotiation'],
+    [$('press-investment'),'press-investment'],
+    [$('subcontract'),'subcontract'],
+  ];
   const picker = $('beat-picker');
   const musicSettings = $('music-settings');
   const beatOptions = Array.from(picker.querySelectorAll('[data-chart]'));
@@ -86,7 +90,7 @@ export function mountRhythmGame(root, {
 
   function readPreferences() {
     try {
-      muted=localStorage.getItem(mutedKey)==='1';
+      muted=isWorkshopMuted();
       selectedChart = charts.get(localStorage.getItem(beatKey)) ?? SEAT_CHART;
       try {
         const stored = JSON.parse(localStorage.getItem(playlistKey));
@@ -117,14 +121,14 @@ export function mountRhythmGame(root, {
     firstWorkDay ??= lastWorkDay;
     outbox.add({id:roundKey,time,chartId:state.chart.id,pay:state.pay,
       accuracy:state.accuracy,perfect:state.perfect,good:state.good,
-      miss:state.miss,stray:state.stray,maxCombo:state.maxCombo,endedEarly:state.endedEarly,fever:state.fever});
+      miss:state.miss,stray:state.stray,pass:state.pass||undefined,maxCombo:state.maxCombo,endedEarly:state.endedEarly,fever:state.fever});
     roundKey='';
   }
   function newRoundKey() {
     return globalThis.crypto?.randomUUID?.() ?? (Date.now()+'-'+Math.random().toString(36).slice(2));
   }
   listen(window,'storage',event=>{
-    if (event.key !== mutedKey) return;
+    if (event.key !== workshopMuteKey) return;
     muted=event.newValue==='1';
     engine.setMuted(muted);
   });
@@ -152,7 +156,7 @@ export function mountRhythmGame(root, {
     musicToggle.hidden=locked;
     musicToggle.disabled=locked;
     pauseButton.hidden=!locked;
-    negotiationButton.disabled=locked;
+    for (const [button] of workshopActions) button.disabled=locked;
     for (const target of Object.values(petTargets)) target.hidden=locked;
     for (const hand of Object.values(petHands)) hand.hidden=locked;
     if (locked) setPicker(false);
@@ -161,13 +165,14 @@ export function mountRhythmGame(root, {
   function syncFever(state) {
     const seconds = Math.min(feverSeconds,Math.ceil(state.feverTime));
     const charge = state.feverCharge;
+    const capacity = state.rechargeHits;
     const active = Boolean(seconds);
     if (!active && gameScreen.hasAttribute('data-fever') && judgement.classList.contains('fever')) judgement.style.opacity='0';
     gameScreen.toggleAttribute('data-fever',active);
-    battery.setAttribute('aria-valuemax',String(active ? feverSeconds : feverRechargeHits));
+    battery.setAttribute('aria-valuemax',String(active ? feverSeconds : capacity));
     battery.setAttribute('aria-valuenow',String(active ? seconds : charge));
-    battery.setAttribute('aria-valuetext',active ? `피버 ${seconds}초 남음` : charge===feverRechargeHits
-      ? `충전 완료. ${feverCombo} 콤보에 피버 발동` : `${charge} / ${feverRechargeHits}회 충전`);
+    battery.setAttribute('aria-valuetext',active ? `피버 ${seconds}초 남음` : charge===capacity
+      ? `충전 완료. ${feverCombo} 콤보에 피버 발동` : `${charge} / ${capacity}회 충전`);
   }
   function syncInterface(state) {
     if (leaving) return;
@@ -238,17 +243,17 @@ export function mountRhythmGame(root, {
   function onJudge(judge) {
     const notice=judgement;
     notice.className='judgement '+(judge.fever?'fever':judge.kind)+(judge.accent?' accent':'');
-    notice.textContent=judge.fever?'Fever!':judge.kind==='perfect'?'PERFECT!':judge.kind==='good'?'GOOD!':'MISS';
-    if (judge.earned || judge.reason==='defective') {
+    notice.textContent=judge.fever?'Fever!':judge.kind==='perfect'?'PERFECT!':judge.kind==='good'?'GOOD!':judge.kind.toUpperCase();
+    if (judge.kind==='pass' || judge.earned || judge.reason==='defective') {
       const detail=document.createElement('small');
-      detail.textContent=judge.reason==='defective' ? '금 간 변기는 흘려보내세요'
+      detail.textContent=judge.kind==='pass' ? '콤보 유지' : judge.reason==='defective' ? '금 간 변기는 흘려보내세요'
         : (judge.kind==='good'?(judge.early?'조금 빠름':'조금 늦음')+' · ':'')+'+'+money(judge.earned);
       notice.append(detail);
     }
     notice.style.opacity='1';
     judgementShownAt=performance.now();
     judgementStamp?.cancel();
-    if (judge.kind==='miss') return;
+    if (!judge.earned) return;
     try { navigator.vibrate?.(10); } catch {}
 
     if (reduceMotion.matches) return;
@@ -269,8 +274,8 @@ export function mountRhythmGame(root, {
   }
 
   readPreferences();
-  const engine = new RhythmEngine({loop:true,excludedCharts,getAssemblyPay,
-    getFeverCharge:()=>savedFeverCharge(getShifts() ?? [],outbox.receipts),
+  const engine = new RhythmEngine({loop:true,excludedCharts,getAssemblyPay,getPressEffects,
+    getFeverCharge:capacity=>savedFeverCharge(getShifts() ?? [],outbox.receipts,capacity),
     onChange:syncInterface,onJudge,onRoundEnd:recordResult});
   if (selectedChart) engine.prepare(selectedChart);
   function updateSound(state=engine.getState()) {
@@ -287,7 +292,7 @@ export function mountRhythmGame(root, {
   function setMuted(value) {
     muted=value;
     engine.setMuted(value);
-    try {localStorage.setItem(mutedKey,value?'1':'0');} catch {}
+    try {localStorage.setItem(workshopMuteKey,value?'1':'0');} catch {}
   }
   listen($('sound'),'click',async()=>{
     const button=$('sound');
@@ -410,7 +415,9 @@ export function mountRhythmGame(root, {
     openDialog('pause');
   }
   listen(pauseButton,'click',showPauseMenu);
-  listen(negotiationButton,'click',()=>{if(!controlsLocked)onNegotiate(negotiationButton);});
+  for (const [button,kind] of workshopActions) listen(button,'click',()=>{
+    if (!controlsLocked) onOpenWorkshopMenu(kind,button);
+  });
 
   listen(root,'keydown',event=>{
     if (event.defaultPrevented || event.target.closest?.('dialog') ||
@@ -476,6 +483,11 @@ export function mountRhythmGame(root, {
       body.insertAdjacentHTML('beforeend',
         '<div class="stat-grid">'+stat('결합 완료',state.perfect+state.good)+stat('정확도',state.accuracy+'%')+stat('최대 콤보',state.maxCombo)+
         stat('PERFECT',state.perfect)+stat('GOOD',state.good)+stat('MISS',state.miss+state.stray)+'</div>');
+      if (state.pass) {
+        const protection=document.createElement('p');
+        protection.textContent=`설비 PASS로 콤보 유지 ${state.pass}회`;
+        body.append(protection);
+      }
       dialogAction('돌아가기',()=>{closeDialog();engine.stop();primary.focus();});
     }
     updatePaymentStatus();
@@ -514,7 +526,7 @@ export function mountRhythmGame(root, {
       const shortcut = {left:arrow.left-screen.left,top:arrow.top-screen.top,bottom:arrow.bottom-screen.top};
       camera = workshopCamera(width,height,fieldEnd,field.offsetTop,shortcut);
       const card = investmentCard.getBoundingClientRect();
-      const menu = negotiationButton.getBoundingClientRect();
+      const menu = menus.getBoundingClientRect();
       for (const [cat,area] of Object.entries(workshopCatAreas)) {
         const target = projectSceneArea(area,camera,width,height);
         let shift = cat==='worker' ? camera.workerOffset ?? 0 : 0;
@@ -524,9 +536,9 @@ export function mountRhythmGame(root, {
           shift = Math.max(0,Math.ceil((card.right-screen.left+2-target.left)*camera.width/width));
           camera.beamOffset = shift;
           target.left += shift*width/camera.width;
-          if (screen.top+target.top<menu.bottom && screen.top+target.top+target.height>menu.top) {
-            target.width = Math.min(target.width,Math.max(0,menu.left-screen.left-target.left));
-          }
+        }
+        if (cat==='beam' && screen.top+target.top<menu.bottom && screen.top+target.top+target.height>menu.top) {
+          target.width = Math.min(target.width,Math.max(0,menu.left-screen.left-target.left));
         }
         Object.assign(petTargets[cat].style,{
           left:target.left+target.width/2+'px',
@@ -566,16 +578,18 @@ export function mountRhythmGame(root, {
     const interval=running || starting || transition || pets.beam || pets.worker ? 14 : status==='paused'||still ? 150 : 32;
     if (now-previousFrame<interval) return;
     previousFrame=now;
-    const state=engine.getState();
     const waiting=status==='idle'||status==='result';
+    const effectsChanged=waiting && engine.refreshPressEffects();
+    const state=engine.getState();
+    if (effectsChanged) syncFever(state);
     const beat=still ? .12 : (now-waitingSince)*SEAT_CHART.bpm/60000;
-    const frame=waiting ? {...waitingFrame(beat),feverCharge:state.feverCharge} : state;
+    const frame=waiting ? {...waitingFrame(beat),feverCharge:state.feverCharge,rechargeHits:state.rechargeHits} : state;
     if (waiting && registering) frame.notes=[];
     drawStage(scene,frame,still,camera,pets,getAvatar());
     if (!painted) {
       painted=true;
       onReady();
-      if (!hostScreen?.inert) primary.focus({preventScroll:true});
+      if (!hostScreen?.inert) ($(initialFocus) ?? primary).focus({preventScroll:true});
     }
     if (now-judgementShownAt>290 || (!running && !transition)) judgement.style.opacity='0';
     primary.classList.toggle('pressed',running && state.pressAge<.088);

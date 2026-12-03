@@ -17,14 +17,51 @@
 .pov-pet-body{transform-box:view-box;transform-origin:var(--cat-support);animation:character-rest 2700ms steps(1) infinite}
 .pov-pet-body{--pet-compress-x:.987;--pet-compress-y:.977;--pet-release-x:1.006}
 .pov-pet-sprite .pov-pet-body{--pet-compress-x:1.10;--pet-compress-y:.86;--pet-release-x:.96;--pet-release-y:1.05}
-/* Two quick dabs, four native SVG units (one drawn pixel) each. */
+.home-cat-frames{transform-box:view-box}
 @media(prefers-reduced-motion:no-preference){
-  .pov-tissue-dab{animation:tissue-dab 4.8s steps(1,end) infinite}
-  .petting .pov-tissue-dab{animation-play-state:paused}
+  .home-cat-frames{animation-timing-function:step-end;animation-iteration-count:infinite}
+  [data-character-pose="1"] .home-cat-frames{animation-name:home-cat-shades;animation-duration:6.4s}
+  [data-character-pose="2"] .home-cat-frames{animation-name:home-cat-phone;animation-duration:7s}
+  [data-character-pose="3"] .home-cat-frames{animation-name:home-cat-side-eye;animation-duration:5.4s}
+  [data-character-pose="4"] .home-cat-frames{animation-name:home-cat-sob;animation-duration:3.8s}
+  [data-character-pose="5"] .home-cat-frames{animation-name:home-cat-tremble;animation-duration:2.6s}
+  [data-character-pose="6"] .home-cat-frames{animation-name:home-cat-hiss;animation-duration:3.4s}
+  .petting .home-cat-frames{animation-play-state:paused}
 }
-@keyframes tissue-dab{
-  0%,63%,75%,89%,100%{transform:none}
-  67%,81%{transform:translate(4px,-4px)}
+/* Each full viewport offset brings the next hand-drawn pose into the same seat. */
+@keyframes home-cat-shades{
+  0%,23%,63%,91%,100%{transform:none}
+  11%,81%{transform:translateX(-100%)}
+  42%,58%{transform:translateX(-200%)}
+  46%,53%{transform:translateX(-300%)}
+  50%{transform:translateX(-400%)}
+}
+@keyframes home-cat-phone{
+  0%,12%,51%,77%,100%{transform:none}
+  10%,75%{transform:translateX(-100%)}
+  20%,45%,87%{transform:translateX(-200%)}
+  29%,35%,41%{transform:translateX(-300%)}
+  32%,38%{transform:translateX(-400%)}
+}
+@keyframes home-cat-side-eye{
+  0%,33%,70%,100%{transform:none}
+  17%,59%{transform:translateX(-100%)}
+  49%,85%{transform:translateX(-200%)}
+}
+@keyframes home-cat-sob{
+  0%,35%,68%,100%{transform:none}
+  16%,44%,79%{transform:translateX(-100%)}
+  24%,52%,88%{transform:translateX(-200%)}
+}
+@keyframes home-cat-tremble{
+  0%,34%,71%,100%{transform:none}
+  17%,24%,31%,52%,59%,67%{transform:translateX(-100%)}
+  20%,27%,48%,55%,63%{transform:translateX(-200%)}
+}
+@keyframes home-cat-hiss{
+  0%,29%,76%,100%{transform:none}
+  12%,24%,52%,70%{transform:translateX(-100%)}
+  18%,60%{transform:translateX(-200%)}
 }
 /* The desk artwork and its hit area use the same cover-scaled 108 × 192 grid. */
 .desk-pet-stage{position:absolute;inset:0;container-type:size;overflow:hidden;pointer-events:none}

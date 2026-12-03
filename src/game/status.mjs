@@ -7,6 +7,7 @@ import {deskLoanBalance} from './loan-desk.mjs';
 import {dailyBankInterest} from './credit.mjs';
 import {glassesPurchases} from './ai-glasses.mjs';
 import {friendAvatars} from './friend-avatar.mjs';
+import {workshopPurchaseLabel} from './workshop-investment.mjs';
 
 const leg=(currency,amount)=>({currency,amount});
 const entry=(id,type,category,title,day,step,legs,seq=null)=>({id,type,category,title,day,step,legs,seq});
@@ -88,6 +89,9 @@ export function householdLedger(s){
   }
   for(const {avatar,day,step,cost,seq} of s.avatarPurchases??[]){
     records.push(entry('avatar-'+avatar,'shop','living',friendAvatars[avatar]+' 해금',day,step,[leg('KRW',-cost)],seq));
+  }
+  for(const {kind,day,step,cost,seq} of s.workshopPurchases??[]){
+    records.push(entry('workshop-purchase-'+seq,'shop','living',workshopPurchaseLabel(kind),day,step,[leg('KRW',-cost)],seq));
   }
   for(const charge of s.intimidationCharges??[]){
     records.push(entry('desk-intimidation-'+charge.id,'desk-intimidation','living','협박 비용',charge.day,charge.step,

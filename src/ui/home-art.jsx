@@ -1,6 +1,32 @@
 import React, {memo,useEffect,useRef,useState} from 'react';
 import {characterPose,playerPoseSrc} from '../game/player-character.mjs';
 
+const poseFrames={
+  1:['home-proud','home-chin','home-lift','home-adjust','home-glint'],
+  2:['home-hold','home-blink','home-watch','home-reach','home-tap'],
+  3:['cat','home-glance','home-droop'],
+  4:['home-sob','home-sniff','home-dab'],
+  5:['home-tense','home-tremble-left','home-tremble-right'],
+  6:['cat','home-bristle','home-hiss'],
+};
+
+export function HomePoseArt({pose,avatar,children}){
+  const url=playerPoseSrc(pose.id,avatar);
+  return <>
+    <use href={url+'#'+(pose.fixture??'fixture')}/>
+    <g className="pov-pet-body" style={{'--cat-support':`${pose.support[0]}px ${pose.support[1]}px`}}>
+      {/* Held props share the cat's frames. The fixture has its own layer. */}
+      <svg width={pose.width} height={pose.height} viewBox={`0 0 ${pose.width} ${pose.height}`}
+        overflow="hidden" shapeRendering="crispEdges" aria-hidden="true">
+        <g className="home-cat-frames">{poseFrames[pose.id].map((id,index)=>
+          <use key={id} x={index*pose.width} href={url+'#'+id}/>)}</g>
+      </svg>
+      {children}
+    </g>
+    {pose.phoneOnSeat&&<use href={url+'#phone'}/>}
+  </>;
+}
+
 export const PixelArt=memo(function PixelArt({id,className='',alt='',width,height,eager=false,animated=true}) {
   const path='/art/pixel/'+id;
   const image=<img className={className} src={path+'.webp'} width={width} height={height} alt={alt}
@@ -51,7 +77,7 @@ export function MentalBrain({value}) {
   return <i className="mental-brain" data-brain-stage={pose.brainStage??pose.id} aria-hidden="true"/>;
 }
 
-export function MentalGauge({value,className='pov-mental-gauge'}) {
+export function MentalGauge({value,className}) {
   const segments=15,width=segments*4-2,filledSegments=Math.round(value*segments/100);
   return <svg className={className} width={width} height="18" viewBox={`0 0 ${width} 18`} shapeRendering="crispEdges" aria-hidden="true">
     {Array.from({length:segments},(_,index)=><rect key={index} x={index*4} width="2" height="18" fill={index<filledSegments?'currentColor':'#3f513f'}/>)}

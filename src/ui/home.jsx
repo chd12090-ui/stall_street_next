@@ -1,12 +1,12 @@
 import React, {memo, useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {dayLabel, gameClockRate} from '../game/clock-calendar.mjs';
-import {homeClock, investmentSummary, mentalLabel, panelMoney, panelProfit, profitSign} from '../game/home-desk.mjs';
+import {dayLabel, gameClockRate, venueClockText} from '../game/clock-calendar.mjs';
+import {investmentSummary, mentalLabel, nextSettlementWait, panelMoney, panelProfit, profitSign} from '../game/home-desk.mjs';
 import {netWealth,todayLiveSpending} from '../game/market.mjs';
 import {fmtMoney} from '../game/world.mjs';
-import {characterPose, floorBleed, handOrigins, homeHandSize, petDuration, playerPoseSrc, whenHomePoseReady} from '../game/player-character.mjs';
+import {characterPose, floorBleed, homeHandOrigin, homeHandSize, petDuration, whenHomePoseReady} from '../game/player-character.mjs';
 import {shortcutState} from '../game/election.mjs';
-import {Icon} from './controls.jsx';
-import {MentalBrain, MentalGauge, PixelArt, StallMouse} from './home-art.jsx';
+import {Icon,Sheet} from './controls.jsx';
+import {HomePoseArt, MentalBrain, PixelArt, StallMouse} from './home-art.jsx';
 import {newsCategories} from '../game/news-category.mjs';
 import {homeClockUpdates} from '../game/exchange-events.mjs';
 import {useViewUpdate} from './exchange-controls.jsx';
@@ -21,8 +21,7 @@ export const HomeCharacter=memo(function HomeCharacter({pose,avatar=0}) {
     if(drawing===pose)return;
     return whenHomePoseReady(pose,()=>sprite.current?.classList.contains('petting'),setDrawing,avatar);
   },[drawing,pose,avatar]);
-  const url=playerPoseSrc(drawing.id,avatar);
-  const [handX,handY]=handOrigins[drawing.id];
+  const [handX,handY]=homeHandOrigin(drawing);
   const [left,top,width,height]=drawing.petBounds;
   const hitArea={
     left:`${left/drawing.width*100}%`, top:`${top/drawing.height*100}%`,
@@ -31,16 +30,12 @@ export const HomeCharacter=memo(function HomeCharacter({pose,avatar=0}) {
   return <span ref={sprite} className="character-art pov-pet-sprite" data-pet-stage="" data-character-pose={drawing.id}
     style={{'--pet-duration':petDuration+'ms',transform:`translateY(${100*floorBleed/drawing.height}%)`}}>
     <svg aria-hidden="true" viewBox={`0 0 ${drawing.width} ${drawing.height}`} shapeRendering="crispEdges">
-      <use href={url+'#fixture'}/>
-      <g className="pov-pet-body" style={{'--cat-support':`${drawing.support[0]}px ${drawing.support[1]}px`}}>
-        <use href={url+'#cat'}/>
-        {drawing.id==='4' && <use className="pov-tissue-dab" href={url+'#wipe'}/>}
+      <HomePoseArt pose={drawing} avatar={avatar}>
         <g transform={`translate(${handX} ${handY})`}><g className="pov-pet-hand">
           <use className="pet-open" href="/art/player/petting-hand.svg#open" {...homeHandSize}/>
           <use className="pet-contact" href="/art/player/petting-hand.svg#contact" {...homeHandSize}/>
         </g></g>
-      </g>
-      {drawing.phoneOnSeat && <use href={url+'#phone'}/>}
+      </HomePoseArt>
     </svg>
     <button className="pov-pet-target" style={hitArea} type="button" data-act="pet-cat" aria-label="고양이 쓰다듬기" aria-description={drawing.alt}/>
   </span>;
@@ -102,35 +97,48 @@ function ElectionShortcut() {
   </button>;
 }
 
-function HomeTime({initial}){
-  const state=useViewUpdate(initial,homeClockUpdates),time=homeClock(state);
-  return <div className="pov-time"><b data-pov-day="">{dayLabel(state)}</b>
-    <span className="pov-clock" role="time" aria-label={time.label}>
-      <span className="pov-clock-rate" aria-hidden="true"><sub>{gameClockRate}</sub></span>
-      <strong className="pov-clock-text" data-pov-minutes="">{time.minutes}</strong>
-    </span></div>;
+function HomeTime({initial,interactive=false}){
+  const state=useViewUpdate(initial,homeClockUpdates),day=dayLabel(state),time=venueClockText(state);
+  const readout=<><b data-pov-day="">{day}</b><time className="pov-clock-text" dateTime={time} data-pov-minutes="">{time}</time></>;
+  return interactive?<button type="button" className="pov-time" data-act="game-clock" aria-haspopup="dialog"
+    aria-label={'게임 시간 정보 · '+day+' '+time}>{readout}</button>:<div className="pov-time">{readout}</div>;
+}
+
+export function GameClockSheet({state}){
+  const time=venueClockText(state),remaining=nextSettlementWait(state);
+  return <Sheet title="게임 시간" theme="game-clock-sheet">
+    <div className="game-clock-readout"><b>{dayLabel(state)}</b><time dateTime={time}>{time}</time></div>
+    <dl className="game-clock-facts">
+      <div><dt>진행 속도</dt><dd>{gameClockRate}배속</dd></div>
+      <div><dt>다음 정산</dt><dd><time dateTime="00:00">00:00</time>
+        {remaining&&<small>실제 시간으로 {remaining} 남음</small>}</dd></div>
+    </dl>
+  </Sheet>;
 }
 
 export function HomeHud({state,workshop=false,playing=false}){
   const value=state.mental,investment=investmentSummary(state);
-  const net=panelMoney(netWealth(state,investment.value)),spent=fmtMoney(todayLiveSpending(state)?.total??0);
+  const net=workshop?'':panelMoney(netWealth(state,investment.value));
+  const spent=workshop?'':fmtMoney(todayLiveSpending(state)?.total??0);
+  const accounts=<div className="pov-widget-column pov-accounts">
+    {workshop?<HomeTime initial={state}/>:<button type="button" className="pov-budget" data-act="spending" aria-haspopup="dialog" aria-label={'오늘 소비 '+spent}>
+      <Icon name="spending"/><strong data-pov-budget="">{spent}</strong></button>}
+    <HomeInvestment investment={investment} disabled={playing}/>
+  </div>;
   return <div className={'pov-top'+(workshop?' workshop-hud':'')} slot={workshop?'home-hud':undefined} inert={playing}>
-    <div className="pov-widget-column pov-accounts">
-      <HomeTime initial={state}/>
-      <div className="pov-budget-stack" inert={workshop} aria-hidden={workshop||undefined}>
-        <button type="button" className="pov-budget" data-act="tab" data-tab="assets" aria-label={'내 순자산 '+net}>
+    {workshop?accounts:<div className="pov-bathroom-hud">
+      <div className="pov-summary">
+        <HomeTime initial={state} interactive/>
+        <button type="button" className="pov-net" data-act="tab" data-tab="assets" aria-label={'내 순자산 '+net}>
           <Icon name="coin"/><strong data-pov-net="">{net}</strong></button>
-        <button type="button" className="pov-budget" data-act="spending" aria-haspopup="dialog" aria-label={'오늘 소비 '+spent}>
-          <Icon name="spending"/><strong data-pov-budget="">{spent}</strong></button>
       </div>
-      <HomeInvestment investment={investment} disabled={playing}/>
-    </div>
-    {!workshop&&<div className="pov-widget-column pov-indicators">
-      <button className={'pov-condition'+(value<25?' pov-low':'')} data-act="mental" aria-haspopup="dialog" aria-label={mentalLabel(value)}>
-        <MentalBrain value={value}/>
-        <MentalGauge value={value}/>
-      </button>
-      <ElectionShortcut/>
+      {accounts}
+      <div className="pov-widget-column pov-indicators">
+        <button type="button" className={'pov-condition'+(value<25?' pov-low':'')} data-act="mental" aria-haspopup="dialog" aria-label={mentalLabel(value)}>
+          <MentalBrain value={value}/><strong>{value}<small>/100</small></strong>
+        </button>
+        <ElectionShortcut/>
+      </div>
     </div>}
     <button type="button" className="pov-workshop-link" data-act="tab" data-tab={workshop?'home':'home/workshop'} disabled={playing}>
       <span className="home-switch-arrow"><Icon name="down"/></span>
@@ -148,6 +156,7 @@ export function HomePage({state,options,avatar=0}) {
     <span id="home-today-action" hidden>오늘 할 일</span>
     <div className="pov-art-plane">
       <PixelArt id="room-stall" className="pov-art" width={160} height={320} eager/>
+      <img className="pov-wall-notice" src="/art/player/wall-notice.webp" width="63" height="93" alt="총무과 공고. 근무시간 중 주식 금지." draggable={false}/>
       <StallMouse/>
       <figure className="pov-character-stage"><HomeCharacter pose={characterPose(value,characterPreview)} avatar={avatar}/></figure>
     </div>

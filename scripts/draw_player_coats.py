@@ -41,6 +41,31 @@ CALICO_BODY = {
     6: (((11,5,18,10), (10,10,17,12), (12,13,15,14)), ((0,24,5,31), (0,30,4,33), (23,16,28,19))),
 }
 
+# The reclining head uses the full seat grid so its markings follow the tilted ears.
+LOUNGING_FACE = {
+    'smoke': (((18,5,21,9),(29,10,34,15),(28,16,33,21)),),
+    'calico': (((15,5,19,19),(19,5,21,9)), ((29,10,34,21),(27,15,30,18))),
+    'tuxedo': (((20,14,23,20),(23,13,24,17),(22,19,26,21)),),
+}
+TUXEDO_HOME_PAWS = {
+    'lounging-body': ((3,25,8,29),(18,21,22,24)),
+    'lounging-phone': ((3,26,7,28),),
+    'lounging-far-arm': ((24,20,27,22),),
+    'cradled-phone': ((2,25,5,28),),
+    'supporting-paw': ((8,26,11,28),),
+    'scrolling-paw': ((7,22,10,25),),
+    'tapping-paw': ((8,23,11,25),),
+}
+CALICO_RECLINING_BODY = (
+    ((12,27,16,31),(17,26,19,29)),
+    ((27,19,32,26),(26,25,29,28)),
+)
+HOME_TONES = {
+    'smoke': {'#D8AA76':'#82949f', '#EBC898':'#a7b4ba', '#D19D76':'#71828c'},
+    'calico': {'#D8AA76':'#e1c8a9', '#EBC898':'#f4e3cc', '#D19D76':'#c39275'},
+    'tuxedo': {'#D8AA76':'#525d64', '#EBC898':'#6b747a', '#D19D76':'#69585c'},
+}
+
 
 def silhouette(commands):
     """Sample pixel centres, as SVG fills exclude the far edge of a rectangle."""
@@ -85,49 +110,67 @@ def patches(shape, rectangles, offset, color):
         return ET.Element(SVG+'path', {'fill':color, 'd':' '.join(commands)})
 
 
+def markings(number, part, coat):
+    name, ident = part.get('data-part'), part.get('id')
+    calico = coat.pattern == 'calico'
+    if name in ('head', 'eyelids'):
+        if ident == 'lounging-head':
+            colors = {
+                'smoke': (coat.shade,),
+                'calico': (coat.shade, coat.muzzle),
+                'tuxedo': (coat.muzzle,),
+            }[coat.pattern]
+            return zip(LOUNGING_FACE[coat.pattern], colors), (0,0)
+        if coat.pattern == 'tuxedo':
+            return [(TUXEDO_BLAZE, coat.muzzle)], TUXEDO_FACE_ORIGIN.get(number, (0,0))
+        marks = [(CALICO_LEFT,coat.shade),(CALICO_RIGHT,coat.muzzle)] if calico else [(SMOKE_FACE,coat.shade)]
+        return marks, FACE_ORIGIN.get(number, (0,0))
+    if coat.pattern == 'tuxedo':
+        rects = TUXEDO_BODY[number] if name == 'body' else TUXEDO_PAWS[name]
+        return [(TUXEDO_HOME_PAWS.get(ident, rects),coat.muzzle)], (0,0)
+    if calico and name == 'body':
+        shoulder, rump = CALICO_RECLINING_BODY if ident == 'lounging-body' else CALICO_BODY[number]
+        return [(shoulder,coat.shade), (rump,coat.muzzle)], (0,0)
+    if calico and name == 'gripping-paw':
+        return [(((23,16,32,19),),coat.shade)], (0,0)
+    return [], (0,0)
+
+
 def draw_pose(number, coat):
     root = ET.parse(ART/f'pose-{number}.svg')
     calico, tuxedo = coat.pattern == 'calico', coat.pattern == 'tuxedo'
+    tones = HOME_TONES[coat.pattern]
     for part in root.iter(SVG+'g'):
         name = part.get('data-part')
-        if name not in ('head', 'body', 'gripping-paw', 'wiping-paw'):
+        if name not in ('head', 'body', 'gripping-paw', 'wiping-paw', 'eyelids', 'brow', 'teeth'):
             continue
-        muzzle = next((path for path in part if path.get('fill') == '#F1D4A2'),None)
-        eyes = next((path for path in part if path.get('fill') == '#423633'),None)
-        for path in list(part):
+        paths = part.findall(SVG+'path')
+        muzzle = next((path for path in paths if path.get('fill') == '#F1D4A2'),None)
+        eyes = next((path for path in paths if path.get('fill') == '#423633'),None)
+        for path in paths:
             fill = path.get('fill')
             if fill == '#AC8059':
                 if name == 'head':
                     part.remove(path)  # Cheeks and ears have coat-specific markings.
                 else:
                     path.set('fill', coat.shade)
+            elif name == 'brow' and fill == '#956752':
+                path.set('fill', coat.shade)
+            elif fill in tones:
+                path.set('fill', tones[fill])
             elif fill == '#F1D4A2':
-                tooth = name == 'head' and path is not muzzle
+                tooth = name == 'teeth' or (name == 'head' and path is not muzzle)
                 path.set('fill', '#f4e7d3' if calico or tooth else coat.muzzle)
             elif fill == '#C3986B':
                 path.set('fill', '#c4ae96' if calico else coat.shade if tuxedo else '#70828d')
-            elif tuxedo and name == 'head' and number in (2,4) and path is eyes:
+            elif tuxedo and path is eyes and ((number in (2,4) and name in ('head','eyelids'))
+                                              or part.get('id') == 'home-adjust'):
                 path.set('fill', coat.eyes)
             elif tuxedo and fill == '#484C46':
                 path.set('fill', '#252b2c')
             elif fill == '#DBB27E':
                 path.set('fill', coat.coat)
-                marks = []
-                origin = (0,0)
-                if tuxedo:
-                    if name == 'head':
-                        origin = TUXEDO_FACE_ORIGIN.get(number, (0,0))
-                        marks = [(TUXEDO_BLAZE,coat.muzzle)]
-                    else:
-                        marks = [(TUXEDO_BODY[number] if name == 'body' else TUXEDO_PAWS[name],coat.muzzle)]
-                elif name == 'head':
-                    origin = FACE_ORIGIN.get(number, (0,0))
-                    marks = [(CALICO_LEFT,coat.shade),(CALICO_RIGHT,coat.muzzle)] if calico else [(SMOKE_FACE,coat.shade)]
-                elif name == 'body' and calico:
-                    shoulder, rump = CALICO_BODY[number]
-                    marks = [(shoulder,coat.shade), (rump,coat.muzzle)]
-                elif name == 'gripping-paw' and calico:
-                    marks = [(((23,16,32,19),),coat.shade)]
+                marks, origin = markings(number, part, coat)
                 if marks:
                     shape = silhouette(path.get('d'))
                     at = list(part).index(path)+1

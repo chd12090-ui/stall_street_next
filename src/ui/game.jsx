@@ -1,7 +1,7 @@
 import {lazy,Suspense,useCallback,useLayoutEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
-import {HomePage,HomeHud,AssetsPage,MentalBody,SpendingBody,DayReview,DaySlip,SettlementSummary} from './home.jsx';
+import {HomePage,HomeHud,GameClockSheet,AssetsPage,MentalBody,SpendingBody,DayReview,DaySlip,SettlementSummary} from './home.jsx';
 import {MarketPage,MarketSearchSheet,NewsPage,ChartSettings} from './exchange.jsx';
 import {FriendsPage,ElectionPage,FriendRanking,FriendProfileSheet,ShareBody,InviteBody} from './social.jsx';
 import {SettingsPage} from './friend-settings.jsx';
@@ -24,6 +24,8 @@ import {getRoomSession} from '../game/room-session.mjs';
 import {equippedAvatar} from '../game/friend-avatar.mjs';
 
 const RhythmWorkshop=lazy(()=>import('./rhythm/RhythmWorkshop.jsx'));
+const WorkshopPressPage=lazy(()=>import('./rhythm/WorkshopPressPage.jsx').then(m=>({default:m.WorkshopPressPage})));
+const SubcontractPage=lazy(()=>import('./rhythm/SubcontractPage.jsx').then(m=>({default:m.SubcontractPage})));
 const roots=new WeakMap();
 function commit(host,element){
   let root=roots.get(host);
@@ -60,6 +62,8 @@ function GamePage({tab,state,options,workshop,assetsView,articleId,articleView,a
     case 'home':return workshop
       ? <WorkshopHome key={workshop.scope} workshop={workshop} state={state} avatar={equippedAvatar(state)}/>
       : <HomePage state={state} options={options} avatar={equippedAvatar(state)}/>;
+    case 'workshop-press':return <Suspense fallback={null}><WorkshopPressPage state={state}/></Suspense>;
+    case 'workshop-subcontract':return <Suspense fallback={null}><SubcontractPage state={state}/></Suspense>;
     case 'assets':return <AssetsPage state={state} view={assetsView}/>;
     case 'market':return <MarketPage state={state} assetId={assetId} calendar={marketCalendar}/>;
     case 'news':case 'international':case 'ritual':return <NewsPage ritual={tab==='ritual'} state={state} world={tab==='international'} articleId={articleId} articleView={articleView}/>;
@@ -83,6 +87,7 @@ function Dialog(props){
       {modal.profileKey&&<div className="rank-profile-overlay"><FriendProfileSheet state={state} personKey={modal.profileKey}/></div>}
     </>;
     case 'chat-invite':return <Sheet title="친구 초대"><InviteBody/></Sheet>;
+    case 'shareholder-meeting':return <Sheet title="주주총회"><p>준비 중이야.</p></Sheet>;
     case 'desk-spy':return <Sheet title={modal.report?'염탐 보고서':'염탐하기'} theme="counter-sheet desk-service-sheet spy-sheet">{finance}</Sheet>;
     case 'desk-intimidation':return <Sheet title="협박하기" theme="counter-sheet desk-service-sheet">{finance}</Sheet>;
     case 'bank-loan':case 'bank-repay':return <Sheet title={kind==='bank-loan'?'대출하기':'대출 갚기'}
@@ -95,6 +100,7 @@ function Dialog(props){
     case 'rehabilitation':return <RehabilitationSheet state={state} modal={modal}/>;
     case 'market-calendar-day':return <CalendarDaySheet state={state} date={modal.date}/>;
     case 'market-search':return <MarketSearchSheet state={state}/>;
+    case 'game-clock':return <GameClockSheet state={state}/>;
     case 'day-summary':return <DaySlip title="하루 정산" date={dayLabel(state)}><DayReview state={state}/></DaySlip>;
     case 'shop':return <ShopSheet sound={state.sound} state={state} problem={modal.problem}/>;
     case 'ai-forecast':return <Sheet title="AI 안경" theme="ai-forecast-sheet"><ForecastBody state={state} index={modal.index} prediction={modal.prediction}/></Sheet>;

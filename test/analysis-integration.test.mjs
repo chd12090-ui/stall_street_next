@@ -103,7 +103,7 @@ test('instrument information uses metric tiles and period switches, and the char
   }
 });
 
-test('settlement uses a single date picker and a confirmation button',async()=>{
+test('settlement shows the main totals with the breakdown initially collapsed',async()=>{
   const {SettlementSummary,DayReview}=await loadJsx(new URL('../src/ui/home-reports.jsx',import.meta.url));
   const state=initial();
   const html=renderView(SettlementSummary,{state,notices:[]});
@@ -122,8 +122,9 @@ test('settlement uses a single date picker and a confirmation button',async()=>{
   assert.equal((report.match(/<select /g)||[]).length,1);
   assert.match(report,/<option value="4" selected="">Day 3<\/option>/);
   assert.match(report,/<div class="day-spending settlement-report"><div class="spent-total"><span>.*?순자산 합계<\/span><strong>5,098,960원<\/strong>/);
+  assert.match(report,/<dl class="day-expense-lines settlement-highlights">.*급여 입금 합계<\/dt><dd>120,000원.*실시간 소비<\/dt><dd>30,000원.*투자 손익<\/dt><dd>\+11,000원<\/dd>/);
+  assert.match(report,/<details class="settlement-details"><summary[^>]*>자세히 보기<\/summary>.*투자 손익<\/h3>.*<\/details>/);
   assert.doesNotMatch(report,/정산일 소비 합계/);
-  assert.match(report,/투자 손익<\/h3>/);
   assert.match(report,/<footer class="settlement-actions"><button[^>]+class="btn primary full" data-act="dismiss">확인<\/button><\/footer>/);
   assert.doesNotMatch(report,/마감 내역|다음 정산보고서|분석 복기/);
   assert.match(renderView(SettlementSummary,{state:withHistory}),/<option value="7" selected="">Day 6<\/option>/);

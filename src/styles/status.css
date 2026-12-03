@@ -10,6 +10,7 @@
 .status-desk :is(button,summary):focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 .status-desk :is(h1,h2,h3,p,dl,dd){margin:0}
 .st-header{flex-wrap:wrap;margin-block-end:var(--page-gap)}
+.st-header .section-switch{--section-selected-bg:color-mix(in srgb,var(--px-pine) 35%,var(--st-muted))}
 .st-note{color:var(--st-muted)}
 .st-data dd,.st-entry-amount{font-variant-numeric:tabular-nums}
 .status-desk section+section{margin-top:var(--page-gap)}

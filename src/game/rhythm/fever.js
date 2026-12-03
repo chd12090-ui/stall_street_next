@@ -2,7 +2,7 @@ export const feverCombo = 50;
 export const feverSeconds = 10;
 export const feverRechargeHits = 200;
 
-export function savedFeverCharge(shifts, pending = []) {
+export function savedFeverCharge(shifts, pending = [], capacity = feverRechargeHits) {
   let rows = shifts;
   if (pending.length) {
     const saved = new Set(shifts.map(shift => shift.id));
@@ -13,8 +13,8 @@ export function savedFeverCharge(shifts, pending = []) {
   for (let i = rows.length-1; i >= 0; i--) {
     const fever = rows[i].fever;
     if (!fever) continue;
-    charge = Math.min(feverRechargeHits,charge+fever.recharge);
-    if (fever.spent || charge === feverRechargeHits) return charge;
+    charge = Math.min(capacity,charge+fever.recharge);
+    if (fever.spent || charge === capacity) return charge;
   }
-  return feverRechargeHits;
+  return capacity;
 }

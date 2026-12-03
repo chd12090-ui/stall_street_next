@@ -116,7 +116,7 @@ blockquote cite{display:block;margin-top:5px;font-size:var(--body-size);font-sty
   position:absolute;z-index:10;inset:0;display:flex;align-items:center;justify-content:center;
   padding:var(--dialog-edge) var(--page-gutter);background:rgba(17,32,22,.56)
 }
-#overlay:is([data-dialog="fortune"],[data-dialog="day-summary"],[data-dialog="market-calendar-day"],[data-dialog="fx"]){
+#overlay:is([data-dialog="fortune"],[data-dialog="day-summary"],[data-dialog="market-calendar-day"],[data-dialog="fx"],[data-dialog="game-clock"]){
   align-items:flex-end;padding:var(--dialog-edge) 0 0
 }
 .sheet{

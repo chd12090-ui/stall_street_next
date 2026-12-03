@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" width="140" height="212" viewBox="0 0 140 212" fill="none">
   <g id="fixture">
-    <g data-part="floor-shadow" fill="#36493D" opacity=".34">
+    <g id="floor-shadow" data-part="floor-shadow" fill="#36493D" opacity=".34">
       <path data-part="pedestal-cast" transform="translate(0 60)" d="M24 131H31V128H76V126H88V125H98V123H112V122H121V124H124V127H120V130H111V132H102V135H100V140H95V142H89V145H38V144H30V142H26V139H23V136H24Z" />
       <path data-part="cat-cast" transform="translate(0 60)" d="M42 118H54V120H80V118H92V122H96V124H94V126H100V128H104V130H112V128H118V126H124V128H122V130H118V132H106V134H36V132H38V130H40V128H38V126H34V122H40V120H42Z" />
     </g>
-    <g data-part="porcelain" transform="translate(0 60)">
+    <g id="porcelain" data-part="porcelain" transform="translate(0 60)">
       <path fill="#CED2BA" d="M64 0H132V4H136V12H132V48H128V74H60V12H56V4H64Z" />
       <path fill="#E6E2C5" d="M64 12H124V48H120V68H64Z M64 0H132V4H136V8H60V4H64Z" />
       <path fill="#758577" d="M108 12H120V16H116V20H108Z" />
@@ -13,23 +13,28 @@
       <path fill="#E6E2C5" d="M0 72H4V68H96V64H128V68H132V76H124V80H112V84H16V80H8V76H0Z M28 132H92V136H28Z" />
     </g>
     <g data-part="seat-shadow" transform="translate(0 60)" fill="#36493D" opacity=".34">
-      <path d="M22 66H122V68H116V70H108V72H100V76H92V78H20V74H24V70H22Z" />
+      <path id="body-seat-shadow" d="M22 66H122V68H116V70H108V72H100V76H92V78H20V74H24V70H22Z" />
       <path data-part="phone-shadow" d="M1 72H5V70H27V71H33V73H35V75H32V76H15V75H8V74H1Z" />
     </g>
   </g>
   <g id="cat">
-    <g data-part="body" transform="translate(8 48) scale(4)">
+    <g id="torso" data-part="body" transform="translate(8 48) scale(4)">
       <path fill="#ebdac2" d="M4 2H11V3H13V5H14V6H17V7H18V8H19V9H20V10H21V12H22V15H23V18H22V20H20V21H8V20H5V19H3V18H2V16H2V10H3V5H4Z" />
       <path fill="#ad7855" d="M13 5h1v1h-1Z M13 6h4v1h-4Z M13 7h5v1h-5Z M13 8h6v2h-6Z M14 10h7v2h-7Z M16 12h5v1h-5Z" />
       <path fill="#57515d" d="M19 15h4v3h-4Z M19 18h3v1h-3Z" />
-      <path fill="#ebdac2" d="M4 12H7V13H7V18H6V19H6V21H2V21H2V20H3V19H3V15H4Z" />
       <path fill="#ebdac2" d="M8 12H11V13H11V18H10V20H9V21H6V21H6V20H7V19H7V15H8Z" />
-      <path fill="#ad7855" d="M6 17h1v3h-1Z M16 10h3v1h-3Z M18 11h2v1h-2Z" />
+      <path fill="#ad7855" d="M16 10h3v1h-3Z M18 11h2v1h-2Z" />
+    </g>
+    <g id="front-paw" data-part="body" transform="translate(8 48) scale(4)">
+      <path fill="#ebdac2" d="M4 12H7V13H7V18H6V19H6V21H2V21H2V20H3V19H3V15H4Z" />
+      <path fill="#ad7855" d="M6 17h1v3h-1Z" />
+    </g>
+    <g id="tail" data-part="body" transform="translate(8 48) scale(4)">
       <path fill="#ebdac2" d="M19 15H22V15H24V14H25V11H26V10H28V10H28V14H27V16H26V17H24V19H22V20H19V21H16V21H16V19H18V18H19Z" />
       <path fill="#57515d" d="M26 10h2v1h-2Z M25 11h3v3h-3Z M19 15h5v4h-5Z" />
       <path fill="#ad7855" d="M26 10h2v1h-2Z M25 11h2v1h-2Z" />
     </g>
-    <g data-part="head" transform="translate(4 31) scale(4)">
+    <g id="face" data-part="head" transform="translate(4 31) scale(4)">
       <path fill="#ebdac2" d="M1 0H3V1H4V2H5V3H6V4H12V3H13V2H14V1H15V0H17V5H18V7H19V11H18V13H16V14H14V15H12V16H6V15H4V14H2V13H1V11H0V7H1Z" />
       <path fill="#ad7855" d="M1 0h2v1h-2Z M1 11h2v1h-2Z M1 1h3v1h-3Z M1 12h3v1h-3Z M1 2h4v1h-4Z M1 3h5v4h-5Z M0 7h5v2h-5Z M0 9h3v2h-3Z M2 13h2v1h-2Z" />
       <path fill="#57515d" d="M15 0h2v1h-2Z M14 1h3v1h-3Z M13 2h4v1h-4Z M12 3h5v2h-5Z M15 5h3v2h-3Z M15 12h3v1h-3Z M15 7h4v3h-4Z M16 10h3v1h-3Z M16 11h2v1h-2Z M15 13h1v1h-1Z" />
@@ -41,7 +46,88 @@
   </g>
   <g id="phone" transform="translate(0 114) scale(3)">
     <path fill="#3F4D47" d="M0 0H6V1H7V2H8V3H9V4H10V6H4V5H3V4H2V3H1V2H0Z" />
-    <path fill="#697D71" d="M0 0H6V1H7V2H8V3H9V4H10V5H4V4H3V3H2V2H1V1H0Z" />
-    <path fill="#293C34" d="M2 1H3V2H2Z M4 2H5V3H4Z" />
+    <g id="phone-back">
+      <path fill="#697D71" d="M0 0H6V1H7V2H8V3H9V4H10V5H4V4H3V3H2V2H1V1H0Z" />
+      <path fill="#293C34" d="M2 1H3V2H2Z M4 2H5V3H4Z" />
+    </g>
   </g>
+  <defs data-home-idle="">
+    <g id="holding-fixture">
+      <use href="#floor-shadow" />
+      <use href="#porcelain" />
+      <use href="#body-seat-shadow" y="60" fill="#36493D" opacity=".34" />
+    </g>
+    <g id="curled-tail" data-part="body" transform="translate(8 48) scale(4)">
+      <path fill="#ebdac2" d="M17 19h2v-2h3v-2h2v-2h1V9h-2V7h1V6h2v1h1v2h1v5h-1v2h-2v2h-3v2h-5z" />
+      <path fill="#57515d" d="M25 9h3v5h-3Z M22 15h2v2h-2Z M19 17h5v1h-5Z M19 18h3v1h-3Z" />
+      <path fill="#ad7855" d="M24 6h2v1h1v1h-3z" />
+    </g>
+    <g id="sleepy-blink">
+      <use href="#face" />
+      <g data-part="eyelids" transform="translate(4 31) scale(4)">
+        <path fill="#ebdac2" d="M4 8h1v2H4z M12 8h1v2h-1z" />
+        <path fill="#ad7855" d="M4 8h1v1h-1Z" />
+        <path fill="#423633" d="M3 9h3v1H3z M11 9h3v1h-3z" />
+      </g>
+    </g>
+    <g id="cradled-phone" data-part="body" transform="scale(4)">
+      <path fill="#c4ae96" d="M5 21H9V24H8V26H7V28H6V29H4V28H2V26H3V25H4V23H5Z" />
+      <use href="#phone-back" x="2" y="23" />
+      <path fill="#f4e7d3" d="M3 25H4V27H5V28H3V27H2V26H3Z" />
+    </g>
+    <g id="supporting-paw" data-part="body" transform="translate(4 0) scale(4)">
+      <path fill="#c4ae96" d="M12 23H15V26H14V28H12V29H9V28H8V27H9V26H11V25H12Z" />
+      <path fill="#ebdac2" d="M12 23H15V25H14V27H12V28H9V27H8V26H10V25H12Z" />
+      <path fill="#f4e7d3" d="M8 26H10V27H11V28H9V27H8Z" />
+    </g>
+    <g id="scrolling-paw" data-part="body" transform="scale(4)">
+      <path fill="#c4ae96" d="M12 23H15V26H14V27H11V26H9V25H7V23H9V24H12Z" />
+      <path fill="#ebdac2" d="M12 23H15V25H14V26H11V25H9V24H8V23H10V24H12Z" />
+      <path fill="#f4e7d3" d="M7 22H9V23H10V25H9V24H7Z" />
+    </g>
+    <g id="tapping-paw" data-part="body" transform="scale(4)">
+      <path fill="#c4ae96" d="M12 23H15V26H14V27H11V26H9V25H8V24H10V25H12Z" />
+      <path fill="#ebdac2" d="M12 23H15V25H14V26H11V25H9V24H11V25H12Z" />
+      <path fill="#f4e7d3" d="M8 23H10V24H11V25H9V24H8Z" />
+    </g>
+    <g id="home-hold">
+      <use href="#tail" />
+      <use href="#torso" />
+      <use href="#face" />
+      <use href="#cradled-phone" />
+      <use href="#supporting-paw" />
+    </g>
+    <g id="home-blink">
+      <use href="#tail" />
+      <use href="#torso" />
+      <use href="#sleepy-blink" />
+      <use href="#cradled-phone" />
+      <use href="#supporting-paw" />
+    </g>
+    <g id="watching-phone">
+      <use href="#curled-tail" />
+      <use href="#torso" />
+      <use href="#face" y="4" />
+      <g data-part="eyelids" transform="translate(4 35) scale(4)">
+        <path fill="#ebdac2" d="M4 8h1v2H4z M12 8h1v2h-1z" />
+        <path fill="#ad7855" d="M4 8h1v1h-1Z" />
+        <path fill="#423633" d="M3 9h2v1H3z M11 9h2v1h-2z" />
+      </g>
+    </g>
+    <g id="home-watch">
+      <use href="#watching-phone" />
+      <use href="#cradled-phone" y="-4" />
+      <use href="#supporting-paw" y="-4" />
+    </g>
+    <g id="home-reach">
+      <use href="#watching-phone" />
+      <use href="#cradled-phone" y="-4" />
+      <use href="#scrolling-paw" />
+    </g>
+    <g id="home-tap">
+      <use href="#watching-phone" />
+      <use href="#cradled-phone" y="-4" />
+      <use href="#tapping-paw" />
+    </g>
+  </defs>
 </svg>

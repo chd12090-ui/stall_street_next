@@ -1,4 +1,4 @@
-import {assemblyHeight, assemblyPose, FIELD_WIDTH as WIDTH, PRESS, pressCatPose, pressGrade, pressPadY, pressStroke, railProgress, REAR_PREVIEW_SECONDS, releaseBeat, SEAT_FIT, STATION, THROW_LEAD_BEATS} from './motion.js';
+import {assemblyHeight, assemblyPose, CAT_AWAKE_COMBO, FIELD_WIDTH as WIDTH, PRESS, pressCatPose, pressGrade, pressPadY, pressStroke, railProgress, REAR_PREVIEW_SECONDS, releaseBeat, SEAT_FIT, STATION, THROW_LEAD_BEATS} from './motion.js';
 import {ceramic, loadCeramics} from './ceramics.js';
 import {feverRechargeHits, feverSeconds} from './fever.js';
 
@@ -8,6 +8,7 @@ const FRONT_BELT_Y = STATION.beltTop;
 const FIXTURE_TOP = FRONT_BELT_Y+4;
 const FIXTURE_BOTTOM = FIXTURE_TOP+11;
 const PRESS_BEAM_Y = 14;
+const feverLampStep = .18;
 const beamCat = {x:STATION.x-30,y:PRESS_BEAM_Y};
 const workerCat = {x:123,y:60};
 const workerFace = {x:workerCat.x-10,y:workerCat.y-16,width:21,height:18};
@@ -37,18 +38,24 @@ const timerDigits = [
 ];
 const defaultCamera = {width:WIDTH,height:HEIGHT,x:0,y:0};
 const pictures = {};
-let backdrop,artReady;
+let backdrop,artReady,feverCatReady;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi,n));
 const phase = (n,length) => ((n % length) + length) % length;
-export function loadStageArt() {
-  if (artReady) return artReady;
-  const picturesReady = ['workshop',...workerCoats.map(coat=>coat.face),'beam-fever'].map(name => new Promise(resolve => {
+function loadPicture(name,extension) {
+  return new Promise(resolve => {
     const image = new Image();
     pictures[name] = image;
     image.onload = image.onerror = resolve;
-    image.src = '/rhythm/'+name+(name==='beam-fever' ? '.svg' : '.webp');
-  }));
-  artReady = Promise.all([...picturesReady, loadCeramics()]);
+    image.src = '/rhythm/'+name+extension;
+  });
+}
+export function loadFeverCatArt() {
+  return feverCatReady ??= loadPicture('beam-fever','.svg');
+}
+export function loadStageArt() {
+  if (artReady) return artReady;
+  const picturesReady = ['workshop',...workerCoats.map(coat=>coat.face)].map(name => loadPicture(name,'.webp'));
+  artReady = Promise.all([...picturesReady,loadFeverCatArt(),loadCeramics()]);
   return artReady;
 }
 function rect(ctx,x,y,w,h,color) {
@@ -349,8 +356,9 @@ function drawFixture(ctx,grade,fever) {
   rect(ctx,x-11,FIXTURE_TOP,22,FIXTURE_BOTTOM-FIXTURE_TOP,'#496455');
   rect(ctx,x-9,FIXTURE_TOP,18,3,'#78917A');
   rect(ctx,x-13,89,26,4,'#3E584B');
-  rect(ctx,x-13,88,7,3,'#9CAD96');
-  rect(ctx,x+6,88,7,3,'#9CAD96');
+  const contactEdge = fever ? '#D57664' : '#9CAD96';
+  rect(ctx,x-13,88,7,3,contactEdge);
+  rect(ctx,x+6,88,7,3,contactEdge);
   const lamp = fever ? '#EA765E' : grade==='perfect' ? '#83D6FF' : grade==='good' ? '#E0AD75' : '#9F9270';
   rect(ctx,x-5,97,10,3,lamp);
   rect(ctx,x-3,101,6,1,'#607964');
@@ -374,7 +382,7 @@ function drawPressFrame(ctx) {
   rect(ctx,right-4,27,7,4,'#6B8573');
 }
 
-function drawFeverBattery(ctx,time=0,charge=feverRechargeHits) {
+function drawFeverBattery(ctx,time=0,charge=feverRechargeHits,rechargeHits=feverRechargeHits) {
   const x = STATION.x-44, y = PRESS_BEAM_Y+2;
   const active = time > 0;
   rect(ctx,x,y,25,6,active ? '#71352F' : '#486455');
@@ -398,7 +406,7 @@ function drawFeverBattery(ctx,time=0,charge=feverRechargeHits) {
     return;
   }
   const segments = 5;
-  const capacity = Math.floor(charge/feverRechargeHits*segments*3);
+  const capacity = Math.floor(charge/rechargeHits*segments*3);
   for (let i=0;i<segments;i++) {
     const left = x+3+i*4;
     rect(ctx,left,y+2,3,2,'#3E594B');
@@ -417,8 +425,8 @@ function drawPressCat(ctx,combo,impactAge,still,pressure,offsetX,fever) {
   ctx.save();
   ctx.translate(beamCat.x+offsetX,beamCat.y-lift);
   stretchCat(ctx,22,0,pressure);
-  if (fever) {
-    blit(ctx,'beam-fever',0,-32);
+  if (fever && pictures['beam-fever']?.naturalWidth) {
+    blit(ctx,'beam-fever',0,-24);
     ctx.restore();
     return;
   }
@@ -472,15 +480,19 @@ function drawPressCat(ctx,combo,impactAge,still,pressure,offsetX,fever) {
   ctx.restore();
 }
 
-function drawPress(ctx,visible,chart,press,still,fever) {
-  const {reach,age,contact}=press;
+function pressIndicatorGrade(visible,chart,press) {
+  if (press.reach>0) return press.contact?.note.status ?? 'miss';
   let nearest = Infinity;
   for (const {note,pose} of visible) {
     if (!note.defective && note.status==='pending') {
       nearest=Math.min(nearest,Math.abs(pose.age*60/chart.bpm));
     }
   }
-  const grade = reach>0 ? contact?.note.status ?? 'miss' : pressGrade(nearest,chart);
+  return pressGrade(nearest,chart);
+}
+
+function drawPress(ctx,{reach,age,contact},grade,still,feverTime=0) {
+  const fever = feverTime>0;
   drawFixture(ctx,grade,fever);
   const x = STATION.x;
   const half = PRESS.padHalf;
@@ -490,23 +502,55 @@ function drawPress(ctx,visible,chart,press,still,fever) {
 
   const lit = contact && reach>.75;
   const lightColor = fever ? '#FF9A7D' : grade==='perfect' ? '#AAE8FF' : '#FFE4A4';
+  let leftLamp = '#BBCBB0', rightLamp = lit ? lightColor : '#A9956F';
+  if (fever) {
+    const alternate = Math.floor((feverSeconds-feverTime)/feverLampStep)%2===1;
+    leftLamp = still || !alternate ? '#FF7968' : '#893E3A';
+    rightLamp = still || alternate ? '#FF7968' : '#893E3A';
+  }
   rect(ctx,x-4,28,8,bottom-34,'#496758');
   rect(ctx,x-2,29,4,bottom-35,'#92A68E');
   rect(ctx,x-12,16,24,4,'#8A9F89');
   rect(ctx,x-11,20,22,11,'#3F5D4E');
-  rect(ctx,x-8,22,3,2,'#BBCBB0');
-  rect(ctx,x+5,22,3,2,lit ? lightColor : '#A9956F');
+  rect(ctx,x-8,22,3,2,leftLamp);
+  rect(ctx,x+5,22,3,2,rightLamp);
   rect(ctx,x-7,27,14,5,'#6F8B78');
-  rect(ctx,x-half+2,bottom-9,2*half-4,3,'#748F7B');
-  rect(ctx,x-half,bottom-6,2*half,6,'#476656');
-  rect(ctx,x-half+1,bottom-6,2*half-2,2,'#8EA489');
-  rect(ctx,x-half,bottom-2,2*half,2,lit ? lightColor : '#BAC5A5');
+  rect(ctx,x-half+2,bottom-9,2*half-4,3,fever ? '#B05E55' : '#748F7B');
+  rect(ctx,x-half,bottom-6,2*half,6,fever ? '#934940' : '#476656');
+  rect(ctx,x-half+1,bottom-6,2*half-2,2,fever ? '#D77460' : '#8EA489');
+  const restEdge = fever ? '#EC8770' : '#BAC5A5';
+  rect(ctx,x-half,bottom-2,2*half,2,lit ? lightColor : restEdge);
 
   if (!still && lit && age>=PRESS.drop && age<PRESS.drop+.038) {
     rect(ctx,x-half-2,bottom-20,2,9,lightColor);
     rect(ctx,x+half+2,bottom-24,1,11,lightColor);
     if (grade==='perfect') rect(ctx,x-half-5,bottom-16,1,6,fever ? '#F26451' : '#73CFFC');
   }
+}
+
+// The repair bay shows the same machinery as the rhythm stage, in its native pixel grid.
+export function drawWorkshopPressPreview(canvas,part,elapsed,feverTime=0,still=false) {
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.save();
+  ctx.translate(0,19);
+  drawPressFrame(ctx);
+  drawFeverBattery(ctx,feverTime);
+  const inspectingCat=part==='recharge' && !feverTime;
+  drawPressCat(ctx,inspectingCat ? CAT_AWAKE_COMBO : 0,elapsed,still,0,0,feverTime>0);
+
+  const beltLeft=STATION.x-55, beltRight=STATION.x+55;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(beltLeft,FRONT_BELT_Y,beltRight-beltLeft,14);
+  ctx.clip();
+  drawBelt(ctx,beltLeft,beltRight,FRONT_BELT_Y,0,1,frontBelt);
+  ctx.restore();
+
+  // Slow the workshop stroke down so the selected mechanical part is easy to inspect.
+  const age=part==='guard' ? elapsed/3 : Infinity;
+  drawPress(ctx,{reach:pressStroke(age),age},'miss',still,feverTime);
+  ctx.restore();
 }
 
 function drawTrail(ctx,pose) {
@@ -563,7 +607,7 @@ export function drawStage(canvas,frame,still=false,view=defaultCamera,pets={},av
   }
   drawRearBelt(ctx,visibleNotes,beat,lineBeat,chart.bpm,left,right,frame.rearPreviewFrom);
   drawPressFrame(ctx);
-  drawFeverBattery(ctx,frame.feverTime,frame.feverCharge);
+  drawFeverBattery(ctx,frame.feverTime,frame.feverCharge,frame.rechargeHits);
   drawPressCat(ctx,frame.combo ?? 0,frame.catImpactAge ?? Infinity,still,pets.beam,view.beamOffset ?? 0,fever);
   drawWorker(ctx,beat,lineBeat,waiting ? [] : notes,press.reach,pets.worker,view.workerOffset ?? 0,workerCoats[avatar]??workerCoats[0]);
   drawBelt(ctx,left,right,FRONT_BELT_Y,beltTravel,1,frontBelt);
@@ -587,7 +631,8 @@ export function drawStage(canvas,frame,still=false,view=defaultCamera,pets={},av
     drawPart(ctx,pose.part);
   }
 
-  drawPress(ctx,waiting ? [] : visible,chart,press,still,fever);
+  const grade=pressIndicatorGrade(waiting ? [] : visible,chart,press);
+  drawPress(ctx,press,grade,still,frame.feverTime);
   for (const {note,pose,scale,impactAge} of assemblies) {
     if (pose.joined && impactAge>=0 && impactAge<(note.status==='perfect' ? .25 : .18)) drawJoin(ctx,note,pose,impactAge,scale,still,fever);
   }

@@ -13,6 +13,7 @@ import {dailySalary,startingDailySalary,validSalaryRecord} from './salary-negoti
 import {validRehabilitationSave} from './rehabilitation-record.mjs';
 import {validHomePetRecovery} from './home-pet-recovery.mjs';
 import {workshopWages,validWorkshopSave} from './workshop-wages.mjs';
+import {workshopInvestmentOffer,validWorkshopPurchases} from './workshop-investment.mjs';
 import {fortuneSymbols,bingoReduction,canDrawFortune,fortuneGridFor,isFortuneGrid,spinGrid} from './fortune-rules.mjs';
 import {missingMental,spendingInterval,spendingPerTick} from './mental-rules.mjs';
 import {avatarMentalBonus,avatarOffer,avatarUnlocked,equippedAvatar,validAvatarSave} from './friend-avatar.mjs';
@@ -55,7 +56,7 @@ export const todayLiveSpending=s=>s.liveSpending?.day===s.day?s.liveSpending:nul
 let spendingEstimate;
 export function dailySpendingEstimate(s,wealth){
   const {day,resetId,mental}=s;
-  const financingTransactions=(s.credit?.ledger?.length??0)+(s.loanDesk?.ledger?.length??0)+(s.rehabilitationPayments?.length??0)+(s.rehabilitationSettlements?.length??0)+(s.avatarPurchases?.length??0);
+  const financingTransactions=(s.credit?.ledger?.length??0)+(s.loanDesk?.ledger?.length??0)+(s.rehabilitationPayments?.length??0)+(s.rehabilitationSettlements?.length??0)+(s.avatarPurchases?.length??0)+(s.workshopPurchases?.length??0);
   if(!spendingEstimate||day!==spendingEstimate.day||resetId!==spendingEstimate.resetId||
       financingTransactions!==spendingEstimate.financingTransactions||Math.abs(mental-spendingEstimate.mental)>=2){
     const amount=estimateDailySpending(mental,wealth??grossAssets(s),exchangeable(s,'KRW'));
@@ -596,6 +597,20 @@ export function projected(s,orders=s.orders,levels=s.orderPrices,c='KRW',i=null)
   return funds(s,c,orders,levels,i===null||tradingAt(s,i));
 }
 export function exchangeable(s,c){return isExchangeCurrency(c)?Math.max(0,Math.min(balance(s,c),funds(s,c,s.orders,s.orderPrices,false))):0;}
+export function buyWorkshopInvestment(s,kind,expectedLevel){
+  const offer=workshopInvestmentOffer(s,kind);
+  if(!offer||s.phase!=='open'||s.cursor>=288)return '지금은 설비 투자와 직원 고용을 진행할 수 없어.';
+  if(kind==='productivity'&&!s.workshopPurchases?.some(row=>row.kind==='staff'))return '먼저 하청 직원을 고용해 줘.';
+  if(offer.cost===null)return kind==='staff'?'직원을 모두 고용했어.':'최대 단계에 도달했어.';
+  if(offer.level!==expectedLevel)return '단계가 바뀌었어. 새 비용을 확인해 줘.';
+  if(exchangeable(s,'KRW')<offer.cost)return '사용할 수 있는 원화가 부족해.';
+  adjust(s,'KRW',-offer.cost);
+  s.startWealth-=offer.cost;
+  s.workshopPurchases=[...(s.workshopPurchases??[]),{kind,cost:offer.cost,day:s.day,
+    step:s.cursor,second:marketElapsed(s)??0,seq:cashSequence(s)}];
+  reconcileFinancialMood(s);
+  return '';
+}
 export function buyAvatar(s,id){
   const offer=avatarOffer(id);
   if(!offer||s.phase!=='open')return '지금은 이 고양이를 해금할 수 없어.';
@@ -837,7 +852,7 @@ export function loadable(s){
   const live=s?.version===3&&usesKst(s);
   if(!s||![1,2,3].includes(s.version)||!['open','closed'].includes(s.phase)||!Number.isSafeInteger(s.day)||(!live&&(s.day<0||s.day>=(s.version===1?5:7))))return false;
   const modern=s.version===3,n=s.version===1?4:s.version===2?22:s.holdings?.length;
-  if(!validSalaryRecord(s)||!validRehabilitationSave(s)||!validWorkshopSave(s)||!validAvatarSave(s))return false;
+  if(!validSalaryRecord(s)||!validRehabilitationSave(s)||!validWorkshopSave(s)||!validWorkshopPurchases(s)||!validAvatarSave(s))return false;
   if(s.fortuneRerollUsed!==undefined&&(s.fortuneRerollUsed!==true||s.luck!=='bingo'))return false;
   if(s.fortuneRerollReady!==undefined&&(s.fortuneRerollReady!==true||!s.luck||s.fortuneRerollUsed))return false;
   if(modern&&n!==stocks.length&&!previousListingCounts.includes(n))return false;

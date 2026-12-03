@@ -8,7 +8,9 @@ const {HomeCharacter}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url
 const {StallIllustration}=await loadJsx(new URL('../src/ui/home-art.jsx',import.meta.url));
 const {CharacterPreviewDialog}=await loadJsx(new URL('../src/ui/extras.jsx',import.meta.url));
 const {ShopSheet}=await loadJsx(new URL('../src/ui/shop.jsx',import.meta.url));
-import {characterPose,characterPoses,petCharacter,petDuration} from '../src/game/player-character.mjs';
+import {characterPose,characterPoses,homeHandOrigin,petCharacter,petDuration} from '../src/game/player-character.mjs';
+
+const frames=html=>html.match(/<g class="home-cat-frames">(.+?)<\/g>/)?.[1];
 
 test('anger sits between weeping and exhaustion in automatic and manual previews',()=>{
   const samples=[[100,'1'],[80,'1'],[79,'2'],[60,'2'],[59,'3'],[40,'3'],[39,'4'],[20,'4'],
@@ -32,28 +34,50 @@ test('every home pose has an accessible pet target and places the larger hand in
       if(!files.has(url))files.set(url,readFileSync(new URL('../public/'+url,import.meta.url),'utf8'));
       assert.ok(files.get(url).includes('id="'+id+'"'),url+'#'+id);
     }
-    assert.ok(home.includes('pose-'+pose.id+'.svg#fixture'));
-    assert.ok(home.includes('pose-'+pose.id+'.svg#cat'));
-    assert.equal(home.includes('.svg#wipe'),pose.id==='4',pose.label+' tissue layer');
+    assert.ok(home.includes('pose-'+pose.id+'.svg#'+(pose.fixture??'fixture')));
+    if(pose.id==='1'||pose.id==='2')assert.doesNotMatch(home,/\.svg#phone"/);
+    const path='art/player/pose-'+pose.id+'.svg',art=files.get(path);
+    for(const [,id] of art.matchAll(/href="#([^"]+)"/g))assert.ok(art.includes('id="'+id+'"'),path+'#'+id);
+    const preview=renderView(CharacterPreviewDialog,{state:initial(),characterPreview:pose.id});
+    assert.ok(frames(home));
+    assert.equal(frames(preview),frames(home));
+    assert.equal((frames(home).match(/<use /g)??[]).length>=3,true);
+    assert.equal(frames(home).includes('#home-proud'),pose.id==='1');
+    if(pose.id==='2')assert.match(frames(home),/#home-hold.*#home-blink.*#home-watch.*#home-reach.*#home-tap/);
+    if(pose.id==='4'){
+      assert.match(art,/<g id="home-sob">\s*<use href="#cat"\/>\s*<g[^>]*><use href="#cheek-wipe"\/>/);
+      assert.match(art,/<g id="home-dab">[\s\S]*<use href="#cheek-wipe" y="-2"\/>/);
+    }
+    if(pose.id==='5')assert.match(frames(home),/#home-tense.*#home-tremble-left.*#home-tremble-right/);
+    assert.ok(home.includes(`translate(${homeHandOrigin(pose).join(' ')})`));
     assert.match(home,/class="pov-pet-body"[^>]*>.*?class="pov-pet-hand"><use[^>]+petting-hand\.svg#open" width="72" height="47"/);
     assert.match(home,/petting-hand\.svg#contact" width="72" height="47"/);
-    assert.doesNotMatch(renderView(CharacterPreviewDialog,{state:initial(),characterPreview:pose.id}),/pet-cat|petting-hand/);
+    assert.doesNotMatch(preview,/pet-cat|petting-hand/);
   }
 });
 
-test('both alternate coats use their own motion layers, mental poses and returning lobby art',()=>{
-  for(const [avatar,coat] of [[1,'smoke'],[2,'calico']]){
+test('all alternate coats use their own complete animation in the home and mental preview',()=>{
+  for(const [avatar,coat] of [[1,'smoke'],[2,'calico'],[3,'tuxedo']]){
     const dir='/art/player/'+coat+'/';
     const lobby=renderView(StallIllustration,{interactive:true,avatar});
     assert.ok(lobby.includes(dir+'pose-4.svg#wipe')&&lobby.includes(dir+'pose-1.svg#cat'));
     for(const pose of characterPoses){
       const home=renderView(HomeCharacter,{pose,avatar}),path=dir+'pose-'+pose.id+'.svg';
       const file=readFileSync(new URL('../public'+path,import.meta.url),'utf8');
-      for(const [,part] of home.matchAll(/href="[^"]*pose-\d\.svg#([^"]+)"/g)){
-        assert.ok(home.includes(path+'#'+part)&&file.includes('id="'+part+'"'));
+      const preview=renderView(CharacterPreviewDialog,{state:initial(),characterPreview:pose.id,avatar});
+      assert.ok(frames(home) && frames(preview));
+      assert.equal(frames(home),frames(preview));
+      const tabby=renderView(HomeCharacter,{pose});
+      assert.equal(frames(home).replaceAll(dir,'/art/player/'),frames(tabby));
+      for(const [,url,part] of home.matchAll(/href="([^"]*pose-\d\.svg)#([^"]+)"/g)){
+        assert.equal(url,path);
+        assert.ok(file.includes('id="'+part+'"'),path+'#'+part);
       }
-      assert.ok(home.includes(path+'#cat'));
-      assert.ok(renderView(CharacterPreviewDialog,{state:initial(),characterPreview:pose.id,avatar}).includes('href="'+path+'"'));
+      for(const [,part] of file.matchAll(/href="#([^"]+)"/g)){
+        assert.ok(file.includes('id="'+part+'"'),path+'#'+part);
+      }
+      assert.ok(home.includes(path+'#'+(pose.fixture??'fixture')));
+      assert.equal(home.includes(path+'#phone'),Boolean(pose.phoneOnSeat));
     }
   }
 });

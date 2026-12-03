@@ -54,6 +54,7 @@ function ChatList({chat, state}) {
     <header className="view-heading"><h1>친구</h1><div className="friend-chat-actions">
       <FriendAction action="chat-invite" label="초대하기" icon="friend-invite"/>
       <FriendAction action="friend-rank" label="순위보기" icon="trophy"/>
+      <FriendAction action="shareholder-meeting" label="주주총회" icon="shareholder-meeting"/>
       <FriendAction action="friend-settings" label="설정" icon="gear" popup={false}/>
     </div></header>
     <p className="friend-chat-notice" role="status">{chat.notice}</p>

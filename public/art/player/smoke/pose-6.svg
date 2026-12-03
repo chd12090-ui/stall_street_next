@@ -21,14 +21,18 @@
     </g>
   </g>
   <g id="cat" transform="translate(2 2) scale(4)">
-    <g data-part="body">
+    <g id="hindlegs" data-part="body">
       <path fill="#70828d" d="M7 33H8V31H9V24H13V27H12V34H11V35H7Z M20 33H21V24H25V27H24V31H23V33H24V35H20Z" />
+    </g>
+    <g data-part="body">
       <path fill="#8a98a0" d="M0 24H1V22H2V21H1V20H2V18H3V17H4V16H5V15H6V14H7V13H10V16H9V19H8V23H7V27H6V29H5V30H4V31H3V32H2V33H0V28H1V25H0Z" />
       <path fill="#5b6d7d" d="M0 30H4V31H3V32H2V33H0Z M1 23H4V24H5V26H2V25H1Z" />
+    </g>
+    <g id="arched-back" data-part="body">
       <path fill="#8a98a0" d="M7 13H8V10H10V8H11V7H12V6H14V5H15V6H16V5H19V6H20V7H21V8H22V10H23V13H24V14H25V15H26V16H27V17H28V18H29V31H30V34H31V36H30V37H25V35H26V31H25V29H24V26H23V24H22V23H21V22H19V23H17V25H16V34H17V36H16V37H11V35H12V30H11V27H10V25H9V23H8V21H7Z" />
       <path fill="#5b6d7d" d="M8 17H10V18H12V19H13V20H11V19H9V18H8Z M10 21H13V22H10Z M13 7H15V9H16V10H14V9H13Z M18 6H20V8H21V9H19V8H18Z" />
     </g>
-    <g data-part="head" transform="translate(3 0)">
+    <g id="face" data-part="head" transform="translate(3 0)">
       <path fill="#8a98a0" d="M20 13H22V14H23V13H22V11H21V9H22V10H23V11H25V12H26V13H27V14H28V16H32V15H34V14H36V13H37V17H36V18H35V20H36V22H37V24H36V25H35V26H34V27H33V28H28V27H26V26H25V25H24V23H23V22H22V17H21V15H20Z" />
       <path fill="#5b6d7d" d="M21 9h1v1h-1Z M21 10h2v1h-2Z M22 11h2v2h-2Z M20 13h2v1h-2Z M23 13h1v1h-1Z M36 13h1v1h-1Z M36 15h1v2h-1Z M20 14h4v1h-4Z M34 14h3v1h-3Z M35 23h2v1h-2Z M35 24h1v1h-1Z" />
       <path fill="#babcad" d="M28 21H30V22H32V21H34V22H35V23H36V24H35V25H34V26H30V25H29V24H28Z" />
@@ -39,4 +43,24 @@
       <path fill="#f4e7d3" d="M30 24H31V25H30Z" />
     </g>
   </g>
+  <defs data-home-idle="">
+    <g id="tail-swish" data-part="body">
+      <path fill="#8a98a0" d="M7 13h3v5H9v3H7v3H5v2H2v1H0v-4h2v-3h2v-3h1v-2h2z" />
+      <path fill="#5b6d7d" d="M0 24h3v2H2v1H0z M4 19h2v2H4z" />
+    </g>
+    <g id="home-bristle" transform="translate(2 2) scale(4)">
+      <use href="#hindlegs" />
+      <use href="#tail-swish" />
+      <use href="#arched-back" />
+      <use href="#face" x="-1" y="-1" />
+    </g>
+    <g id="home-hiss" data-part="teeth" transform="translate(2 2) scale(4)">
+      <use href="#hindlegs" />
+      <use href="#tail-swish" y="-1" />
+      <use href="#arched-back" />
+      <use href="#face" x="1" y="1" />
+      <path fill="#503D38" d="M33 25h5v2h-1v1h-3v-1h-1z" />
+      <path fill="#f4e7d3" d="M34 25h1v1h-1z M37 25h1v1h-1z" />
+    </g>
+  </defs>
 </svg>

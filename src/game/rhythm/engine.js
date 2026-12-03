@@ -3,7 +3,7 @@ import {makeKit} from './sound-kit.js';
 import {SEAT_CHART, makeScore, nextChart} from './score.js';
 import {cuePitch, endingGroove, endingPitches, makeBacking, makeIntro, pitchRate} from './music.js';
 import {maxAssemblyPay,startingAssemblyPay} from '../salary-negotiation.mjs';
-import {gameAudioContext, recording} from '../game-audio.mjs';
+import {createFeverGain, gameAudioContext, feverSample} from '../game-audio.mjs';
 import {feverCombo, feverRechargeHits, feverSeconds} from './fever.js';
 
 const masterLevel = .9;
@@ -28,7 +28,6 @@ const startupCountdown = remaining => Math.max(0,Math.min(startupSeconds,Math.ce
 const rewardComboLimit = 100;
 const rewardGrowth = .75;
 const fullRewardProgress = Math.log1p((rewardComboLimit-1)*rewardGrowth);
-const feverSample = recording('/rhythm/fever.mp3');
 
 function comboReward(base,cap,combo) {
   // Log growth reaches about halfway by hit 10, then tapers to the cap at hit 100.
@@ -64,6 +63,7 @@ class SoundDesk {
     this.effects = ctx.createGain();
     this.effects.gain.value = .88;
     this.effects.connect(mix);
+    this.feverGain = createFeverGain(ctx,this.effects);
     this.throwBus = ctx.createGain();
     this.throwBus.gain.value = .76;
     if (ctx.createStereoPanner) {
@@ -254,7 +254,7 @@ class SoundDesk {
       if (time <= 0 || offset >= buffer.duration) return;
       const source = cue.source = context.createBufferSource();
       source.buffer = buffer;
-      source.connect(this.effects);
+      source.connect(this.feverGain);
       this.trackSource(source);
       source.start(0,offset);
     }).catch(() => {});
@@ -284,7 +284,7 @@ class SoundDesk {
 
 export class RhythmEngine {
   constructor({loop = false, excludedCharts, getAssemblyPay = () => startingAssemblyPay,
-    getFeverCharge, onChange = () => {}, onJudge = () => {}, onRoundEnd = () => {}} = {}) {
+    getFeverCharge, getPressEffects, onChange = () => {}, onJudge = () => {}, onRoundEnd = () => {}} = {}) {
     this.loop = loop;
     this.excludedCharts = excludedCharts;
     this.onChange = onChange;
@@ -292,7 +292,8 @@ export class RhythmEngine {
     this.onRoundEnd = onRoundEnd;
     this.getAssemblyPay = getAssemblyPay;
     this.getFeverCharge = getFeverCharge;
-    this.feverCharge = getFeverCharge?.() ?? feverRechargeHits;
+    this.getPressEffects = getPressEffects;
+    this.refreshPressEffects();
     this.assemblyPay = startingAssemblyPay;
     this.desk = new SoundDesk();
     this.mode = 'idle';
@@ -319,14 +320,14 @@ export class RhythmEngine {
   }
 
   resetSession() {
-    this.combo = this.maxCombo = this.pay = this.perfect = this.good = this.miss = this.stray = 0;
+    this.combo = this.maxCombo = this.pay = this.perfect = this.good = this.miss = this.stray = this.pass = 0;
     this.endFever();
     this.resetRound();
   }
 
   resetRound() {
-    const {pay,perfect,good,miss,stray} = this;
-    this.roundOpening = {pay,perfect,good,miss,stray};
+    const {pay,perfect,good,miss,stray,pass} = this;
+    this.roundOpening = {pay,perfect,good,miss,stray,pass};
     this.roundFever = {spent:false,recharge:0};
     this.roundMaxCombo = this.combo;
     this.lastPress = -Infinity;
@@ -372,8 +373,8 @@ export class RhythmEngine {
       lineBeat, beltTravel, rearPreviewFrom:this.rearPreviewFrom,
       outgoing:transition ? this.previousRound : null, transitionElapsed:transition ? Math.max(0,bridgeTime) : 0,
       notes:this.notes, section, combo:this.combo, maxCombo:this.maxCombo, perfect:this.perfect,
-      good:this.good, miss:this.miss, stray:this.stray, pay:this.pay, total:this.notes.length,
-      feverTime:this.feverTime(now), feverCharge:this.feverCharge,
+      good:this.good, miss:this.miss, stray:this.stray, pass:this.pass, pay:this.pay, total:this.notes.length,
+      feverTime:this.feverTime(now), feverCharge:this.feverCharge, rechargeHits:this.rechargeHits,
       accuracy:hitAccuracy(this),
       endedEarly:this.endedEarly,
       pressAge:this.running ? now-this.lastPress : Infinity, pressNote:this.pressNote,
@@ -382,9 +383,21 @@ export class RhythmEngine {
     };
   }
 
+  refreshPressEffects(reloadCharge=false) {
+    const effects = this.getPressEffects?.();
+    const rechargeHits = effects?.rechargeHits ?? feverRechargeHits;
+    const passChance = effects?.passChance ?? 0;
+    if (!reloadCharge && rechargeHits === this.rechargeHits && passChance === this.passChance) return false;
+    this.rechargeHits = rechargeHits;
+    this.passChance = passChance;
+    const charge = this.getFeverCharge?.(rechargeHits) ?? this.feverCharge ?? rechargeHits;
+    this.feverCharge = Math.min(rechargeHits,charge);
+    return true;
+  }
+
   async start(chart=SEAT_CHART) {
     this.stop(false);
-    this.feverCharge = this.getFeverCharge?.() ?? this.feverCharge;
+    this.refreshPressEffects(true);
     this.loadChart(chart);
     await this.begin(0,0);
   }
@@ -705,7 +718,6 @@ export class RhythmEngine {
     }
     const grade = pressGrade(error,this.chart);
     if (!nearest || nearest.status !== 'pending' || grade === 'miss') {
-      this.stray++;
       return this.judge(null, 'miss', null, 'stray');
     }
     if (nearest.defective) return this.judge(nearest,'miss',error,'defective');
@@ -736,11 +748,11 @@ export class RhythmEngine {
 
   rewardFever() {
     if (this.feverTime() > 0) return true;
-    if (this.feverCharge < feverRechargeHits) {
+    if (this.feverCharge < this.rechargeHits) {
       this.feverCharge++;
       this.roundFever.recharge++;
     }
-    if (this.feverCharge < feverRechargeHits || this.combo < feverCombo) return false;
+    if (this.feverCharge < this.rechargeHits || this.combo < feverCombo) return false;
     this.feverCharge = 0;
     this.roundFever = {spent:true,recharge:0};
     this.feverRemaining = feverSeconds;
@@ -750,7 +762,12 @@ export class RhythmEngine {
 
   judge(note, kind, offset, reason) {
     let earned = 0, fever = false;
-    if (kind === 'miss') {
+    if (kind === 'miss' && this.passChance > 0 && Math.random() < this.passChance) kind = 'pass';
+    if (kind === 'pass') {
+      this.pass++;
+    } else if (kind === 'miss') {
+      if (note) this.miss++;
+      else this.stray++;
       this.combo = 0;
       this.endFever();
     } else {
@@ -761,20 +778,18 @@ export class RhythmEngine {
       if (fever) kind = 'perfect';
       earned = comboReward(this.assemblyPay[kind],maxAssemblyPay[kind],this.combo) * (fever ? 2 : 1);
       this.pay += earned;
+      this[kind]++;
+      this.pressNote = note;
+      note.pressOffset = offset;
+      note.fever = fever;
     }
     if (note) {
       note.status = kind;
       note.judgedBeat = this.currentBeat();
-      if (kind !== 'miss') {
-        note.pressOffset = offset;
-        note.fever = fever;
-      }
-      this[kind]++;
     }
-    if (kind !== 'miss') this.pressNote = note;
     if (kind === 'perfect' && this.combo >= CAT_AWAKE_COMBO) this.catBounceBeat = note.judgedBeat;
     const accent = kind === 'perfect' && (note.accent || this.combo % 6 === 0);
-    if (this.activeAudio && (kind !== 'miss' || !this.chart.recording)) {
+    if (kind !== 'pass' && this.activeAudio && (kind !== 'miss' || !this.chart.recording)) {
       try { this.desk.strike(kind,reason,accent); }
       catch { this.useScreenClock(this.currentBeat()); }
     }
@@ -841,7 +856,7 @@ export class RhythmEngine {
     // Keep receipts per song so the cumulative result can never pay an earlier song again.
     const opening = this.roundOpening;
     const round = {pay:this.roundPay,perfect:this.perfect-opening.perfect,good:this.good-opening.good,
-      miss:this.miss-opening.miss,stray:this.stray-opening.stray,maxCombo:this.roundMaxCombo};
+      miss:this.miss-opening.miss,stray:this.stray-opening.stray,pass:this.pass-opening.pass,maxCombo:this.roundMaxCombo};
     if (this.roundFever.spent || this.roundFever.recharge) round.fever = this.roundFever;
     this.onRoundEnd({...completed,...round,accuracy:hitAccuracy(round)});
     if (segue) { this.continueRound(segue,completed); return; }

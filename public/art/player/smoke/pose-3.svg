@@ -18,7 +18,7 @@
     </g>
   </g>
   <g id="cat">
-    <g data-part="body" transform="translate(4 54) scale(4)">
+    <g id="torso" data-part="body" transform="translate(4 54) scale(4)">
       <path fill="#8a98a0" d="M5 5H10V4H13V3H20V3H23V4H25V5H27V7H28V9H29V12H29V14H27V16H24V17H7V17H5V16H3V15H2V13H2V9H3V7H5Z" />
       <path fill="#babcad" d="M5 9H10V10H11V12H9V14H7V15H5V14H4V12H5Z" />
       <path fill="#5b6d7d" d="M17 3h2v2h-2Z M21 4h2v2h-2Z" />
@@ -26,7 +26,7 @@
       <path fill="#8a98a0" d="M19 16h5v1h-5Z" />
       <path fill="#8a98a0" d="M4 14H8V15H10V16H10V17H2V17H1V16H1V15H4Z" />
     </g>
-    <g data-part="head" transform="translate(2 51) scale(4)">
+    <g id="face" data-part="head" transform="translate(2 51) scale(4)">
       <path fill="#8a98a0" d="M0 1H2V2H4V3H6V4H12V3H14V2H16V1H18V4H17V6H18V8H19V11H18V13H16V14H14V15H12V16H6V15H4V14H2V13H1V11H0V7H1V5H0Z" />
       <path fill="#5b6d7d" d="M0 1h2v1h-2Z M16 1h2v1h-2Z M16 6h2v1h-2Z M0 2h4v2h-4Z M14 2h4v1h-4Z M13 3h5v1h-5Z M16 4h1v2h-1Z M17 8h2v3h-2Z M17 11h1v1h-1Z M15 12h3v1h-3Z M15 13h1v1h-1Z" />
       <path fill="#babcad" d="M5 10H8V11H10V10H13V12H14V13H12V14H10V15H7V14H5V13H4V11H5Z" />
@@ -41,4 +41,25 @@
     <path fill="#697D71" d="M0 0H6V1H7V2H8V3H9V4H10V5H4V4H3V3H2V2H1V1H0Z" />
     <path fill="#293C34" d="M2 1H3V2H2Z M4 2H5V3H4Z" />
   </g>
+  <defs data-home-idle="">
+    <g id="side-eye">
+      <use href="#face" />
+      <g transform="translate(2 51) scale(4)">
+        <path fill="#F9F8F1" d="M4 8h2v1H4z M12 8h2v1h-2z" />
+        <path fill="#423633" d="M6 8h1v1H6z M14 8h1v1h-1z" />
+      </g>
+    </g>
+    <g id="home-glance">
+      <use href="#torso" />
+      <use href="#side-eye" x="4" />
+    </g>
+    <g id="home-droop">
+      <use href="#torso" />
+      <use href="#face" y="4" />
+      <g data-part="eyelids" transform="translate(2 55) scale(4)">
+        <path fill="#8a98a0" d="M4 8h3v1H4z M12 8h3v1h-3z" />
+        <path fill="#5b6d7d" d="M4 9h3v1H4z M12 9h3v1h-3z" />
+      </g>
+    </g>
+  </defs>
 </svg>

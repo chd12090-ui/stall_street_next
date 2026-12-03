@@ -1,8 +1,8 @@
 import {fortuneSymbols,idleGrid,bingoOdds,bingoReductions,canDrawFortune,canUnlockFortuneReroll,fortuneGridFor,fortuneRerollAdSeconds,lineWins} from '../game/fortune-rules.mjs';
-import {characterPose,characterPoses,playerPoseSrc} from '../game/player-character.mjs';
+import {characterPose,characterPoses} from '../game/player-character.mjs';
 import {recoveryDuration,recoverySpot} from '../game/recovery-ad.mjs';
 import {DataRow,Icon,LabDialog} from './controls.jsx';
-import {PixelArt} from './home-art.jsx';
+import {HomePoseArt,PixelArt} from './home-art.jsx';
 
 const symbolIcons = Object.values(fortuneSymbols);
 const lampCount = 11;
@@ -126,13 +126,13 @@ export function AdBody({state,duration=recoveryDuration}) {
 export function CharacterPreviewDialog({state,characterPreview,avatar=0}) {
   const pose = characterPose(state.mental,characterPreview);
   // Seated sprites leave space above their ears for the home scene's petting hand.
-  const top = pose.phoneOnSeat ? Math.min(pose.petBounds[1],pose.height-140) : 0;
+  const top = pose.seated ? Math.min(pose.petBounds[1],pose.height-140) : 0;
   return <LabDialog title="캐릭터 표정 미리보기">
     <div className="expression-scope">
       <div className="expression-glass">
         <svg viewBox={`0 ${top} ${pose.width} ${pose.height-top}`} role="img" aria-label={pose.alt}
           className="expression-image" data-character-pose={pose.id} focusable="false">
-          <image href={playerPoseSrc(pose.id,avatar)} width={pose.width} height={pose.height}/>
+          <HomePoseArt pose={pose} avatar={avatar}/>
         </svg>
       </div>
       <div className="expression-reading">

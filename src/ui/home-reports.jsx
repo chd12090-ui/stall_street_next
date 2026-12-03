@@ -170,14 +170,14 @@ export function DayReview({state}) {
         <Line data-day-extra="" label={<TermHelp label="기타 지출">
           {otherExpenses.length?<>실시간 소비 외에 오늘 빠져나간 금액이야.
             <span className="day-extra-items">{otherExpenses.map(([name,amount])=><span key={name}>{name}<b>{won(-amount)}</b></span>)}</span>
-          </>:<>오늘 기타 지출은 0원이야. 살굿, 암시장 구매, 보고서 발급, 협박, 환전 비용, 납부한 대출 이자가 여기에 들어가.</>}
+          </>:<>오늘 기타 지출은 0원이야. 설비 강화, 직원 고용, 살굿, 암시장 구매, 보고서 발급, 협박, 환전 비용, 납부한 대출 이자가 여기에 들어가.</>}
         </TermHelp>}>{field('extra')}</Line>
         {rehabilitation>0&&<Line label="받은 회생 지원금">{field('rehabilitation')}</Line>}
         <Line label={<TermHelp label="고정급 입금 예정">
           게임 시각 00:00에 들어오는 일 고정급이야. 급여 협상에서 합의한 금액이 반영돼.
         </TermHelp>}>{field('income')}</Line>
         <Line label={<TermHelp label="성과급 입금 예정">
-          작업장에서 오늘 번 성과급이야. 게임 시각 00:00에 고정급과 따로 입금돼.
+          오늘 직접 조립해 번 성과급과 하청 직원이 번 금액이야. 게임 시각 00:00에 고정급과 따로 입금돼.
         </TermHelp>}>{field('workshopPay')}</Line>
       </dl>
       <dl className="day-cash-flow day-net"><Line label="예상 합계">{field('net')}</Line></dl>
@@ -193,6 +193,15 @@ function ReportSection({title,children}) {
 }
 function ReportTotal({amount}) {
   return <div className="spent-total"><span><Icon name="receipt"/>순자산 합계</span><strong>{won(amount)}</strong></div>;
+}
+
+function SettlementHighlights({row,amounts}) {
+  const salary=amounts.bill?.income;
+  return <dl className="day-expense-lines settlement-highlights">
+    {Number.isFinite(salary)&&<Line label="급여 입금 합계">{won(salary)}</Line>}
+    <Line label="실시간 소비">{won(amounts.live)}</Line>
+    {Number.isFinite(row.gains)&&<Line label="투자 손익">{row.gains>0?'+':''}{won(row.gains)}</Line>}
+  </dl>;
 }
 
 function SettlementDate({state,row}){
@@ -222,6 +231,7 @@ function ClosedReport({row,amounts}) {
       {ritual>0&&<Line label="살굿 제물">{won(ritual)}</Line>}
       {glasses>0&&<Line label="AI 안경 구매">{won(glasses)}</Line>}
       {avatars.map(({avatar,cost})=><Line key={avatar} label={friendAvatars[avatar]+' 해금'}>{won(cost)}</Line>)}
+      {amounts.workshopExpenses.map(([label,cost])=><Line key={label} label={label}>{won(cost)}</Line>)}
       {spy>0&&<Line label="염탐 보고서 발급">{won(spy)}</Line>}
     </ReportSection>
     <ReportSection title="대출"><Line label="이날 붙은 은행 이자">{won(bankInterest)}</Line><Line label="이날 붙은 대부 이자">{won(deskInterest)}</Line>
@@ -251,17 +261,23 @@ export function SettlementSummary({state,day,notices=[]}) {
   return <DaySlip title="정산보고서" leading={leading} tag={row?.legacy?'이전 모의 정산':undefined} centered focusHeading>
     <div className="day-spending settlement-report">
       {amounts&&<ReportTotal amount={amounts.netAssets}/>}
+      {row?<SettlementHighlights row={row} amounts={amounts}/>:
+        <p className="settlement-first">아직 정산한 날이 없어. 첫 보고서는 게임 시각 자정에 나와.</p>}
       {visibleNotices.length>0&&<section className="settlement-alert"><h3>익명의 협박</h3>{visibleNotices.map(notice=>
         <div className="settlement-incident" key={notice.id}><time>{dayLabel(state,notice.day)}</time><b>정신력 −{notice.points}점</b></div>)}</section>}
-      {row?<ClosedReport row={row} amounts={amounts}/>:<>
-        <p className="settlement-first">아직 정산한 날이 없어. 첫 보고서는 게임 시각 자정에 나와.</p>
-        <ReportSection title="오늘 내역">
-          <Line label="고정급 입금 예정">{won(dailySalary(state))}</Line>
-          <Line label="성과급 입금 예정">{won(workshopWages(state))}</Line>
-          <Line label="실시간 소비">{won(todayLiveSpending(state)?.total??0)}</Line>
-        </ReportSection>
-        <ReportSection title="쌓인 대출 이자"><Line label="은행 창구">{won(creditStatus(state).loan?.interest??0)}</Line><Line label="대부 창구">{won(deskLoanBalance(state)?.interest??0)}</Line></ReportSection>
-      </>}
+      <details className="settlement-details">
+        <summary className="ui-disclosure ui-control ui-compact">자세히 보기</summary>
+        <div className="settlement-details-body">
+          {row?<ClosedReport row={row} amounts={amounts}/>:<>
+            <ReportSection title="오늘 내역">
+              <Line label="고정급 입금 예정">{won(dailySalary(state))}</Line>
+              <Line label="성과급 입금 예정">{won(workshopWages(state))}</Line>
+              <Line label="실시간 소비">{won(todayLiveSpending(state)?.total??0)}</Line>
+            </ReportSection>
+            <ReportSection title="쌓인 대출 이자"><Line label="은행 창구">{won(creditStatus(state).loan?.interest??0)}</Line><Line label="대부 창구">{won(deskLoanBalance(state)?.interest??0)}</Line></ReportSection>
+          </>}
+        </div>
+      </details>
       <footer className="settlement-actions">
         <button type="button" className="btn primary full" data-act="dismiss">확인</button>
       </footer>

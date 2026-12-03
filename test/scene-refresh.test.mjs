@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ECON,estimateDailySpending,grossAssets,initial,netWealth,reconcileFinancialMood,takeDeskLoan} from '../src/game/market.mjs';
 import {rollDeskRate} from '../src/game/loan-desk.mjs';
-import {characterPoses,handOrigins,whenHomePoseReady,petDuration} from '../src/game/player-character.mjs';
+import {characterPoses,homeHandOrigin,whenHomePoseReady,petDuration} from '../src/game/player-character.mjs';
 import {setBankDesk} from '../src/game/credit-view.mjs';
 import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 const {BankPage,DeskPage,FinanceBody}=await loadJsx(new URL('../src/ui/finance.jsx',import.meta.url));
-const {HomePage,HomeHud,HomeCharacter,AssetsPage,MentalBody,DayReview}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url));
+const {HomePage,HomeHud,HomeCharacter,GameClockSheet,AssetsPage,MentalBody,DayReview}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url));
 import {fmtMoney} from '../src/game/world.mjs';
 
 test('home updates headlines, day and fortune while keeping the same artwork and pet target',()=>{
@@ -37,7 +37,7 @@ test('home updates headlines, day and fortune while keeping the same artwork and
   assert.doesNotMatch(after,/analysis-archive|분석 메모/);
 });
 
-test('the home widgets follow their column order and the net assets match the statement',()=>{
+test('the bathroom shares a row for the interactive clock and net assets above a separate mental score',()=>{
   const state=initial();
   assert.equal(rollDeskRate(state,()=>0),'');
   assert.equal(takeDeskLoan(state,1_000_000),'');
@@ -51,19 +51,25 @@ test('the home widgets follow their column order and the net assets match the st
   assert.ok(netCard[2].includes('data-pov-net="">'+amount));
   assert.ok(assets.includes('data-status-net="">'+amount));
   assert.match(assets,/<h1>자산<\/h1><nav class="section-switch" aria-label="자산 메뉴"><button[^>]*data-value="overview" aria-current="page"><i[^>]*class="ico i-coin"><\/i>자산<\/button>/);
-  assert.match(home,/class="pov-time".*?class="pov-budget-stack".*?data-tab="assets".*?data-act="spending"/);
-  assert.match(home,/data-act="mental".*?data-tab="election"/);
+  const summary=home.match(/<div class="pov-summary">(.+?)<\/div>/)?.[1];
+  assert.match(summary,/data-act="game-clock" aria-haspopup="dialog".*?data-tab="assets"/);
+  assert.doesNotMatch(summary,/data-act="mental"/);
+  assert.match(home,/class="pov-summary".*?data-act="spending".*?data-pov-investment="".*?data-act="mental" aria-haspopup="dialog" aria-label="정신력.*?data-tab="election"/);
   assert.doesNotMatch(home,/data-act="settings"|pov-settings/);
-  const gauge=home.match(/<svg class="pov-mental-gauge"[^>]*>.*?<\/svg>/)[0];
-  assert.equal(gauge.match(/<rect /g).length,15);
-  assert.equal(gauge.match(/fill="currentColor"/g).length,11);
+  assert.match(home,/<button[^>]*data-act="mental"[^>]*><i class="mental-brain"[^>]*><\/i><strong>75<small>\/100<\/small><\/strong><\/button>/);
   const live={...state,clockMode:'kst',cursor:45,wallMinute:225,wallSecond:43};
   for(const workshop of [false,true]){
     const hud=renderView(HomeHud,{state:live,workshop});
-    assert.match(hud,/aria-label="게임 시각 03:45 · [0-9]+배속"/);
-    assert.match(hud,/<span class="pov-clock-rate" aria-hidden="true"><sub>\d+<\/sub><\/span><strong class="pov-clock-text" data-pov-minutes="">03:45<\/strong>/);
-    assert.doesNotMatch(hud,/pov-seconds|03:45:43|i-clock/);
+    if(workshop)assert.doesNotMatch(hud,/pov-summary|data-pov-net|data-act="mental"|data-act="spending"|data-act="game-clock"/);
+    else assert.match(hud,/aria-label="게임 시간 정보 · Day 1 03:45"/);
+    assert.match(hud,/<time class="pov-clock-text"[^>]*data-pov-minutes="">03:45<\/time>/);
+    assert.doesNotMatch(hud,/pov-clock-rate|배속|pov-seconds|03:45:43|i-clock/);
   }
+  const clock=renderView(GameClockSheet,{state:{...live,day:26,openingDay:25,cursor:284,wallMinute:23*60+40}});
+  assert.match(clock,/role="dialog".*?게임 시간.*?<b>Day 2<\/b><time[^>]*>23:40<\/time>/);
+  assert.match(clock,/<dt>진행 속도<\/dt><dd>2배속<\/dd>.*?<dt>다음 정산<\/dt><dd><time[^>]*>00:00<\/time><small>실제 시간으로 약 10분 남음<\/small>/);
+  const nearMidnight=renderView(GameClockSheet,{state:{...live,day:26,cursor:287,wallMinute:1439}});
+  assert.match(nearMidnight,/실제 시간으로 1분 미만 남음/);
 });
 
 test('pose transitions wait for the drawing and the current stroke and cancel stale loads',async t=>{
@@ -86,7 +92,7 @@ test('pose transitions wait for the drawing and the current stroke and cancel st
   assert.equal(current.id,'5');
   const html=renderView(HomeCharacter,{pose:current});
   assert.ok(html.includes('viewBox="0 0 184 172"'));
-  assert.ok(html.includes(`translate(${handOrigins[next.id].join(' ')})`));
+  assert.ok(html.includes(`translate(${homeHandOrigin(next).join(' ')})`));
   assert.ok(html.includes(`--cat-support:${next.support.join('px ')}px`));
   assert.ok(html.includes('aria-description="'+next.alt+'"'));
   cancel();

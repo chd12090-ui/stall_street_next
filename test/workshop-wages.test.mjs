@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {initial, loadable, nextDay, settle} from '../src/game/market.mjs';
+import {buyWorkshopInvestment, initial, loadable, nextDay, settle} from '../src/game/market.mjs';
 import {startLive, syncLiveClock} from '../src/game/live-clock.mjs';
 import {actualTimestamp, gameDayStart} from '../src/game/clock-calendar.mjs';
 import {assemblyPay, negotiateSalary, startingDailySalary} from '../src/game/salary-negotiation.mjs';
 import {recordWorkshopShift, workshopWages} from '../src/game/workshop-wages.mjs';
+import {workshopInvestment} from '../src/game/workshop-investment.mjs';
 import {RhythmEngine} from '../src/game/rhythm/engine.js';
 import {savedFeverCharge} from '../src/game/rhythm/fever.js';
 
@@ -123,6 +124,80 @@ test('Fever charge survives separate receipts, reopening and a pending write', (
   assert.equal(savedFeverCharge(JSON.parse(JSON.stringify(state)).workshopShifts),58);
   assert.equal(savedFeverCharge(state.workshopShifts,[{...next,id:'full',fever:{spent:false,recharge:151}}]),200);
   assert.equal(recordWorkshopShift(state,{...next,id:'invalid',fever:{spent:false,recharge:-1}}),false);
+});
+
+test('reducing the battery capacity preserves earned charge and triggers at the upgraded threshold', t => {
+  t.mock.method(performance,'now',()=>1_000);
+  globalThis.document = new EventTarget();
+  globalThis.window = new EventTarget();
+  const state = initial();
+  const used = [{id:'old',time:1,fever:{spent:true,recharge:119}}];
+  const pending = [{id:'next',time:2,fever:{spent:false,recharge:20}}];
+  const engine = new RhythmEngine({getPressEffects:()=>workshopInvestment(state),
+    getFeverCharge:capacity=>savedFeverCharge(used,pending,capacity)});
+  try {
+    assert.equal(engine.getState().feverCharge,139);
+    assert.equal(buyWorkshopInvestment(state,'recharge',0),'');
+    assert.equal(engine.refreshPressEffects(),true);
+    assert.equal(engine.refreshPressEffects(),false);
+    assert.equal(engine.getState().rechargeHits,198);
+    assert.equal(engine.getState().feverCharge,139);
+    for (let i=0;i<58;i++) assert.equal(engine.judge({},'good',0,'input').fever,false);
+    assert.equal(engine.judge({},'good',0,'input').fever,true);
+    assert.equal(engine.getState().feverCharge,0);
+    assert.equal(savedFeverCharge(used,pending,100),100);
+    assert.equal(savedFeverCharge([],[],100),100);
+  } finally {
+    engine.destroy();
+    delete globalThis.document;
+    delete globalThis.window;
+  }
+});
+
+test('press protection passes missed notes, defective presses and stray taps without paying or breaking Fever', t => {
+  let now = 10_000, roll = .00199;
+  t.mock.method(performance,'now',()=>now);
+  t.mock.method(Math,'random',()=>roll);
+  globalThis.document = new EventTarget();
+  globalThis.window = new EventTarget();
+  const receipts = [];
+  const state = initial();
+  assert.equal(buyWorkshopInvestment(state,'guard',0),'');
+  const engine = new RhythmEngine({getPressEffects:()=>workshopInvestment(state),
+    onRoundEnd:round=>receipts.push(round)});
+  try {
+    engine.mode = 'playing';
+    engine.origin = now/1000;
+    for (let i=0;i<50;i++) engine.judge({},'good',0,'input');
+    const openingPay = engine.pay;
+    engine.notes = [{beat:-1,status:'pending'}, {beat:0,status:'pending',defective:true}];
+    engine.expire(0);
+    assert.equal(engine.notes[0].status,'pass');
+    assert.equal(engine.hit(now).kind,'pass');
+    assert.equal(engine.notes[1].status,'pass');
+    now += 110;
+    assert.equal(engine.hit(now).kind,'pass');
+    assert.equal(engine.combo,50);
+    assert.equal(engine.pay,openingPay);
+    assert.equal(engine.good+engine.perfect,50);
+    assert.equal(engine.getState().pass,3);
+    assert.equal(engine.getState().feverCharge,0);
+    assert.ok(engine.getState().feverTime>9);
+    roll = .002;
+    now += 110;
+    assert.equal(engine.hit(now).kind,'miss');
+    assert.equal(engine.combo,0);
+    assert.equal(engine.getState().feverTime,0);
+    engine.finish();
+    assert.equal(receipts[0].miss,0);
+    assert.equal(receipts[0].stray,1);
+    assert.equal(receipts[0].pass,3);
+    assert.equal(receipts[0].accuracy,98);
+  } finally {
+    engine.destroy();
+    delete globalThis.document;
+    delete globalThis.window;
+  }
 });
 
 test('a work session keeps its score across songs while each song earns one receipt', async () => {

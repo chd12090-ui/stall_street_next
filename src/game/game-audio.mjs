@@ -1,8 +1,15 @@
 import {ritualDanceMs,ritualFinalHitMs} from './ritual-choreography.mjs';
 import {rehabilitationPaperImpactMs,rehabilitationSlapImpactMs} from './rehabilitation-motion.mjs';
 
-let context, master, grain, resumePending, muted = false;
+let context, master, upgradeFeverGain, grain, resumePending, muted = false;
 let muteVersion = 0;
+
+export function createFeverGain(ctx,output) {
+  const gain=ctx.createGain();
+  gain.gain.value=.85;
+  gain.connect(output);
+  return gain;
+}
 
 export function gameAudioContext() {
   const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -12,6 +19,7 @@ export function gameAudioContext() {
     master = context.createGain();
     master.gain.value = muted ? 0 : .58;
     master.connect(context.destination);
+    upgradeFeverGain = createFeverGain(context,master);
   }
   return context;
 }
@@ -79,8 +87,7 @@ function chime(at, note, duration, level) {
 
 export const jackpotRiseNotes = Object.freeze([392,494,587,784,988,1175,1568]);
 
-// Recordings live in public/audio and are served from the site root. Resolve them
-// against the page URL: bundlers rewrite module URLs to build-time file paths.
+// Resolve public recordings against the page URL because bundlers rewrite module URLs.
 const assetUrl = path => new URL(path, globalThis.document?.baseURI ?? globalThis.location?.href ?? 'http://localhost/');
 
 // Before the first gesture, fetch the recording without opening an audio context.
@@ -98,6 +105,67 @@ export function recording(path) {
       .finally(() => { file = null; });
     return decoded;
   };
+}
+
+export const feverSample = recording('/rhythm/fever.mp3');
+export const workshopMuteKey = 'stall-rhythm:muted';
+let workshopUpgradeVoices;
+
+export function isWorkshopMuted() {
+  try { return globalThis.localStorage?.getItem(workshopMuteKey) === '1'; }
+  catch { return false; }
+}
+
+function pressUpgrade(at) {
+  // Two ratchet teeth, then the platen seats and the steel rings out.
+  const lock = at + .154;
+  return [
+    rattle(at, .028, 1760, .17, {end:910,attack:.0015}),
+    rattle(at + .068, .033, 2080, .19, {end:1210,attack:.0015}),
+    rattle(lock, .046, 1480, .22, {end:650,attack:.001}),
+    tone(lock, 185, .12, 'triangle', .23, 92),
+    tone(lock + .002, 604, .29, 'sine', .15, 595),
+    tone(lock + .002, 1469, .15, 'sine', .061, 1457),
+  ];
+}
+
+export function stopWorkshopUpgradeAudio() {
+  if (!workshopUpgradeVoices) return;
+  for (const source of workshopUpgradeVoices) {
+    source.onended = null;
+    source.stop();
+    source.disconnect();
+  }
+  workshopUpgradeVoices = null;
+}
+
+export async function playWorkshopUpgradeAudio(kind) {
+  stopWorkshopUpgradeAudio();
+  if (muted || isWorkshopMuted() || globalThis.document?.hidden) return;
+  const voices = workshopUpgradeVoices = new Set();
+  try {
+    const ctx = gameAudioContext();
+    if (!ctx) return;
+    const ready = ctx.state === 'running' ? undefined : resumeAudio(ctx);
+    const [sample] = await Promise.all([kind === 'recharge' ? feverSample(ctx) : undefined, ready]);
+    if (workshopUpgradeVoices !== voices || isWorkshopMuted() || globalThis.document?.hidden || ctx.state !== 'running') return;
+    if (kind === 'guard') {
+      for (const source of pressUpgrade(ctx.currentTime + .006)) voices.add(source);
+    } else if (kind === 'recharge') {
+      const source = ctx.createBufferSource();
+      source.buffer = sample;
+      source.connect(upgradeFeverGain);
+      voices.add(source);
+      source.start();
+    }
+    for (const source of voices) {
+      source.onended = () => {
+        source.disconnect();
+        voices.delete(source);
+        if (!voices.size && workshopUpgradeVoices === voices) workshopUpgradeVoices = null;
+      };
+    }
+  } catch { /* A successful purchase stays valid when audio output is unavailable. */ }
 }
 
 const paperSample = recording('/audio/page-turn.mp3');
@@ -472,6 +540,7 @@ export function muteGame(value) {
     if (muted) {
       patRequest++;
       for (const source of patVoices) stopPat(source);
+      stopWorkshopUpgradeAudio();
       stopPaperAudio();
       stopRitualAudio();
       stopFortuneAudio();

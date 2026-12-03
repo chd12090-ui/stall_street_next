@@ -57,11 +57,17 @@ function GameMenu({ negotiationDue }) {
           ))}
         </div>
       </div>
-      <button id="pay-negotiation" type="button" aria-haspopup="dialog"
+      <button id="pay-negotiation" className="workshop-menu-action" type="button" aria-haspopup="dialog"
         data-today-action={negotiationDue?'':undefined} aria-describedby={negotiationDue?'workshop-today-action':undefined}>
         <Icon name="salary-raise" /><span>급여 협상</span>
       </button>
       <span className="sr" id="workshop-today-action">오늘 할 일</span>
+      <button id="press-investment" className="workshop-menu-action" type="button">
+        <Icon name="press" /><span>설비 투자</span>
+      </button>
+      <button id="subcontract" className="workshop-menu-action" type="button">
+        <Icon name="crew" /><span>2차 하청</span>
+      </button>
     </nav>
   );
 }
@@ -93,12 +99,14 @@ function WorkshopField({ options, scope, negotiationDue }) {
     const game = mountRhythmGame(root.current, {
       scope,
       onReady: options.current.onReady,
+      initialFocus: options.current.initialFocus,
       onPayout: options.current.onPayout,
-      onNegotiate: button => options.current.onNegotiate(button),
+      onOpenWorkshopMenu: (kind, button) => options.current.onOpenWorkshopMenu(kind, button),
       onPlayingChange: locked => options.current.onPlayingChange(locked),
       getShifts: () => options.current.shifts,
       getWorkDayLabel: time => options.current.getWorkDayLabel(time),
       getAssemblyPay: () => options.current.getAssemblyPay(),
+      getPressEffects: () => options.current.pressEffects,
       getAvatar: () => options.current.avatar,
     });
     controller.current = game;
@@ -157,12 +165,12 @@ function WorkshopField({ options, scope, negotiationDue }) {
 // The arcade's canvas, keyboard controls and dialogs share the home frame;
 // its original artwork styles are isolated from the other game screens.
 export default function RhythmWorkshop({
-  onReady, onReturn, onPayout, onPlayingChange, onNegotiate, getWorkDayLabel, getAssemblyPay, negotiationDue, scope, avatar=0, shifts = [], children
+  onReady, onReturn, onPayout, onPlayingChange, onOpenWorkshopMenu, getWorkDayLabel, getAssemblyPay, pressEffects, negotiationDue, scope, initialFocus, avatar=0, shifts = [], children
 }) {
   const host = useRef(null);
   const [shadow, setShadow] = useState(null);
   const [stylesReady, setStylesReady] = useState(false);
-  const options = {onReady, onPayout, onPlayingChange, onNegotiate, getWorkDayLabel, getAssemblyPay, avatar, shifts};
+  const options = {onReady, onPayout, onPlayingChange, onOpenWorkshopMenu, getWorkDayLabel, getAssemblyPay, pressEffects, avatar, shifts, initialFocus};
   const latest = useRef(options);
   useLayoutEffect(() => { latest.current = options; });
   useLayoutEffect(() => {
