@@ -19,7 +19,6 @@ import {dayLabel} from '../game/clock-calendar.mjs';
 import {activityNames} from '../game/investment-activity.mjs';
 import {fortuneRerollAdSeconds} from '../game/fortune-rules.mjs';
 import {deskRerollAdSeconds} from '../game/loan-desk.mjs';
-import {currencies} from '../game/world.mjs';
 import {getRoomSession} from '../game/room-session.mjs';
 import {equippedAvatar} from '../game/friend-avatar.mjs';
 
@@ -80,7 +79,7 @@ function Dialog(props){
   const {modal,state,notices}=props,kind=modal.type;
   const finance=<FinanceBody kind={kind} state={state} modal={modal} intimidationView={props.intimidationView}/>;
   switch(kind){
-    case 'fx':return <Sheet title={modal.needed?currencies[modal.to].name+' 부족분을 환전할까?':'통화 환전'} theme="counter-sheet bank-service-sheet fx-sheet"><FxBody state={state} modal={modal}/></Sheet>;
+    case 'fx':return <Sheet title="환전하기" theme="counter-sheet bank-service-sheet fx-sheet"><FxBody state={state} modal={modal}/></Sheet>;
     case 'chat-share':return <Sheet title="친구 채팅에 공유"><ShareBody modal={modal}/></Sheet>;
     case 'friend-rank':return <>
       <div className="rank-layer" inert={modal.profileKey?true:undefined}><FriendRanking state={state}/></div>

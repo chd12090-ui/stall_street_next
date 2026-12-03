@@ -116,7 +116,7 @@ test('both desks keep their stable scene separate from bank navigation and chang
     assert.doesNotMatch(menu,/>자산으로</);
     assert.match(menu,/data-act="bank-loan"[^>]*><i[^>]*class="ico i-loan"><\/i><span>대출하기<\/span>/);
     assert.match(menu,/data-act="rehabilitation" aria-haspopup="dialog"><i[^>]*class="ico i-ddakji"><\/i><span>회생신청<\/span>/);
-    assert.match(menu,/data-act="fx"><i[^>]*class="ico i-exchange"><\/i><span>환전<\/span>/);
+    assert.match(menu,/data-act="fx" aria-haspopup="dialog"><i[^>]*class="ico i-exchange"><\/i><span>환전<\/span>.*data-act="rehabilitation"/);
     assert.doesNotMatch(menu,/계좌 조회|미리보기/);
     setBankDesk('history');
     const history=bank();

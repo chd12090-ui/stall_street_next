@@ -41,6 +41,19 @@
 .trade-fields{border:1px solid var(--color-divider)}
 .trade-card{display:grid;gap:6px;padding:8px 10px 10px}
 .trade-card+.trade-card{border-block-start:1px solid var(--color-divider)}
+.trade-auto-fx{
+  position:relative;display:flex;align-items:center;align-self:flex-start;gap:6px;
+  min-block-size:var(--control-compact);margin-block-start:-4px;
+  font-size:var(--body-size);color:var(--color-text);cursor:pointer
+}
+.trade-auto-fx-mark{
+  display:grid;place-items:center;inline-size:16px;block-size:16px;
+  color:var(--control-on-active);border:1px solid var(--control-border);background:var(--control-paper)
+}
+.trade-auto-fx-mark .ico{--is:12px;visibility:hidden}
+.trade-auto-fx input:checked+.trade-auto-fx-mark{border-color:var(--control-active);background:var(--control-active)}
+.trade-auto-fx input:checked+.trade-auto-fx-mark .ico{visibility:visible}
+.trade-auto-fx input:focus-visible+.trade-auto-fx-mark{outline:2px solid var(--focus-ring);outline-offset:2px}
 .trade-quantity-value{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px;min-width:0}
 #order-max{color:#626262;font-size:var(--type-note);font-weight:400;font-variant-numeric:tabular-nums}
 .trade-cancel{

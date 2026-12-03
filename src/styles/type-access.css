@@ -13,16 +13,13 @@
 #frame :is(button,select,input:not([type=checkbox]):not([type=radio]),textarea) {min-width:0}
 #frame :is(select,input:not([type=checkbox]):not([type=radio]),textarea) {line-height:1.35}
 #frame button:focus-visible,#frame input:focus-visible,#frame select:focus-visible,#frame summary:focus-visible{outline-offset:-2px}
-#frame :is(.data-row,.fx-presets,
+#frame :is(.data-row,
  .analysis-toolbar,.bar-heading,
  .nr-line-meta){flex-wrap:wrap}
 #frame :is(.page,.sheet,.nr-paper,.nr-kiosk,
  .study-item,.nr-controls>*,.sheet-head>*,.nr-header>*,.bar-heading>*){min-inline-size:0}
 #frame .sheet {overflow-x:hidden}
-#frame .sheet .fx-presets{flex-wrap:wrap}
 #frame .fx-balances b {overflow-wrap:anywhere}
-#frame .sheet .fx-box label {flex-wrap:wrap}
-#frame .sheet .fx-box input {flex:1 1 min(170px,100%);width:auto}
 #frame .sheet .odds summary {width:fit-content}
 #frame .related-row>button {flex-wrap:wrap}
 #frame .related-row>button>span {max-width:100%}

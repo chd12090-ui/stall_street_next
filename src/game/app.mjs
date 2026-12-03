@@ -33,7 +33,7 @@ import {answerSound,muteGame,bindSelectionAudio,playGameSound,prepareGameAudio,p
 import {mentalRecoveryDue,startLive,syncLiveClock} from './live-clock.mjs';
 import {dayLabel,gameClockRate,gameTime,gameTimestamp,usesKst} from './clock-calendar.mjs';
 import {amountFromText,applyAmountGrouping,groupAmount} from './number-entry.mjs';
-import {fxDebitFor,isExchangeCurrency} from './fx.mjs';
+import {fxDebitFor,fxQuote,isExchangeCurrency,nativeRound} from './fx.mjs';
 import {recoveryStatus,grantRecovery,watchGameAd} from './recovery-ad.mjs';
 import {assemblyPay,negotiateSalary,negotiationAdSeconds,salaryQuote,todaysNegotiation} from './salary-negotiation.mjs';
 import {applyForRehabilitation,leaveRehabilitationSession,rehabilitationView,startRehabilitationRound,stopRehabilitationRound} from './rehabilitation.mjs';
@@ -829,25 +829,27 @@ function priceDraft(draft=modal){
 function orderMath(draft=modal){
   const {i,qty,side}=draft,stock=stocks[i],price=priceDraft(draft);
   const estimate=price??quoteAt(state,i),valid=Number.isFinite(estimate)&&estimate>0;
-  const max=valid?limit(state,i,side,price):0;
+  const foreignBuy=side==='buy'&&stock.currency==='USD'&&!stock.archiveOnly;
+  const autoFx=foreignBuy&&draft.autoFx;
+  const convertible=autoFx?fxQuote(localRates(state),'KRW','USD',exchangeable(state,'KRW'))?.received??0:0;
   const currentQty=Number.isFinite(qty)?qty:0;
   const signed=currentQty*(side==='sell'?-1:1);
   const next=state.orders.slice(),levels=state.orderPrices.slice();
   next[i]=0;
-  const buyingPower=side==='buy'?Math.max(0,projected(state,next,levels,stock.currency,i)):null;
+  const buyingPower=side==='buy'?Math.max(0,nativeRound(projected(state,next,levels,stock.currency,i)+convertible,stock.currency)):null;
+  const max=valid?limit(state,i,side,price,buyingPower):0;
   next[i]=signed;levels[i]=price;
   const available=valid?projected(state,next,levels,stock.currency,i):NaN;
   const fitsLot=Number.isFinite(qty)&&qty>0&&Math.abs(qty/stock.lot-Math.round(qty/stock.lot))<1e-6;
-  const foreignBuy=side==='buy'&&!stock.archiveOnly&&stock.currency!=='KRW'&&isExchangeCurrency(stock.currency);
+  const manualFunding=foreignBuy&&!autoFx&&fitsLot&&available<0;
+  const over=side==='sell'?qty>max:available<0&&!manualFunding&&-available>convertible;
   const raised=quantityRound(currentQty+stock.lot);
-  // Foreign buys can fund a larger order through the order screen's currency exchange.
-  const increase=valid&&raised>currentQty&&raised<1e13&&(foreignBuy||raised<=max)?raised:null;
+  const increase=valid&&raised>currentQty&&raised<1e13&&(raised<=max||foreignBuy&&!autoFx)?raised:null;
   const decrease=currentQty>0?quantityRound(Math.max(0,currentQty-stock.lot)):null;
   const feeRate=orderFeeRate(state,i,signed,price);
   const amounts=orderAmounts(i,signed,valid?estimate:NaN,feeRate);
-  const funding=foreignBuy&&fitsLot&&available<0?-available:0;
   const priceDown=orderPriceStep(i,price,-1),priceUp=orderPriceStep(i,price,1);
-  return {valid,max,available,buyingPower,fitsLot,funding,feeRate,increase,decrease,priceDown,priceUp,...amounts};
+  return {valid,max,buyingPower,fitsLot,manualFunding,over,feeRate,increase,decrease,priceDown,priceUp,...amounts};
 }
 function defaultOrderQuantity(i,side){
   const queued=state.orders[i];
@@ -861,15 +863,7 @@ function setOrderQuantity(qty,preset){
   modal.qtyPreset=preset;
   updateModal();
 }
-const orderStamp=i=>[state.orders[i],state.orderPrices[i],state.orderTime?.[i]].join('/');
-function openFunding(draft,needed){
-  const from='KRW',to=stocks[draft.i].currency,originalOrder=orderStamp(draft.i);
-  const debit=fxDebitFor(localRates(state),from,to,needed);
-  // Preserve a very large order without truncating its suggested debit to a different amount.
-  const amount=debit<1e13?groupAmount(debit,currencies[from].digits):'';
-  openModal('fx',{returning:draft,needed,from,to,amount,orderStamp:originalOrder});
-  overlay.querySelector('.sheet').scrollTop=0;
-}
+const orderStamp=i=>[state.orders[i],state.orderPrices[i],state.orderTime?.[i],Boolean(state.orderAutoFx?.[i])].join('/');
 function showSettlementReport(onlyForNotice=false){
   if(onlyForNotice&&!intimidationReportNotices(state).length){deferredSettlementNotice=false;return;}
   if(workshopOpen||inWorkshopRoom(tab)||modal?.type==='friend-rank'){
@@ -1888,11 +1882,20 @@ function act(name, el) {
       openModal('fx',{from,to,amount:''});break;
     }
     case 'fx-direction':{
-      if(modal?.type!=='fx'||modal.returning||!isExchangeCurrency(v)||modal.from===v)break;
-      modal.to=modal.from;modal.from=v;modal.amount='';
+      if(modal?.type!=='fx'||!isExchangeCurrency(v)||modal.to===v)break;
+      modal.from=modal.to;modal.to=v;modal.amount='';
       updateModal();break;
     }
-    case 'fx-part':{const digits=currencies[modal.from].digits,scale=10**digits;modal.amount=groupAmount((Math.floor(exchangeable(state,modal.from)*Number(v)*scale+1e-8)/scale).toFixed(digits),digits);updateModal();break;}
+    case 'fx-preset':{
+      if(modal?.type!=='fx')break;
+      const {from,to}=modal,digits=currencies[from].digits;
+      const target=Number(v);
+      const amount=v==='all'?exchangeable(state,from):from==='KRW'?target:fxDebitFor(localRates(state),from,to,target);
+      if(!(amount>0))break;
+      if(amount>=1e13){feedback('한 번에 환전할 금액을 직접 입력해 줘.');break;}
+      modal.amount=groupAmount(amount.toFixed(digits),digits);
+      updateModal();break;
+    }
     case 'chart-mode':
       if((v==='line'||v==='candle')&&el.getAttribute('aria-pressed')!=='true'){
         terminal.setChartDetail(v==='candle');render();
@@ -1911,7 +1914,7 @@ function act(name, el) {
       const ord=state.orders[i],side=el.dataset.side||(ord<0||stocks[i].archiveOnly?'sell':'buy');
       if(stocks[i].archiveOnly&&(side==='buy'||!state.holdings[i]))break;
       const preset=el.dataset.price?Number(el.dataset.price):null;
-      openModal('trade',{i,side,qty:defaultOrderQuantity(i,side),
+      openModal('trade',{i,side,qty:defaultOrderQuantity(i,side),autoFx:ord>0?Boolean(state.orderAutoFx?.[i]):true,
         kind:preset===null&&ord&&state.orderPrices[i]===null?'market':'limit',
         price:preset??state.orderPrices[i]??snapPrice(i,quoteAt(state,i))});break;
     }
@@ -1948,22 +1951,23 @@ function act(name, el) {
     }
     case 'submit-order':case 'cancel-order':{
       if(modal?.type!=='trade')break;
-      const active=modal,{side,qty:requested,i:id}=active;
+      const active=modal,{side,qty:requested,i:id,autoFx}=active;
       const submitting=name==='submit-order',qty=submitting?requested*(side==='buy'?1:-1):0;
       const price=submitting?priceDraft(active):null;
       if(submitting&&(!Number.isFinite(qty)||!qty||Number.isNaN(price)))break;
-      const requestingFx=qty>0&&orderMath(active).funding>0,stamp=orderStamp(id);
+      const stamp=orderStamp(id);
       void writeToday(()=>{
-        if(modal!==active||submitting&&(active.qty!==requested||active.side!==side||priceDraft(active)!==price))return;
+        if(modal!==active||submitting&&(active.qty!==requested||active.side!==side||active.autoFx!==autoFx||priceDraft(active)!==price))return;
         if(stamp!==orderStamp(id)){updateModal();feedback('기존 주문 상태가 바뀌었어. 주문을 다시 확인해 줘.');return;}
-        if(qty>0){
-          const {funding}=orderMath(active);
-          if(funding>0){openFunding(active,funding);return;}
-          if(requestingFx){updateModal();feedback('매수할 외화가 충분해. 주문을 확인해 줘.');return;}
+        if(qty>0&&!autoFx&&orderMath(active).manualFunding){
+          openModal('fx',{from:'KRW',to:'USD',amount:'',returning:active});
+          return;
         }
-        const error=placeOrder(state,id,qty,price);
-        if(error){feedback(error);return;}
-        save();if(qty)beep('order');
+        const next=structuredClone(state);
+        const error=placeOrder(next,id,qty,price,{autoFx});
+        if(error){updateModal();feedback(error);return;}
+        if(!save(next)){feedback('주문을 저장하지 못했어. 다시 눌러 줘.');return;}
+        state=next;if(qty)beep('order');
         dismiss();render();feedback(qty?stocks[id].name+' '+quantity(Math.abs(qty))+quantityUnit(id)+' '+
           (qty>0?'매수':'매도')+' 주문 접수':'주문을 취소했어.');
       });break;
@@ -2007,15 +2011,12 @@ document.addEventListener('submit',e=>{
     const active=modal,{from,to,offered}=active,amount=amountFromText(active.amount,currencies[from].digits);
     void writeToday(()=>{
       if(modal!==active||active.from!==from||active.to!==to||amountFromText(active.amount,currencies[from].digits)!==amount)return;
-      if(active.needed){
-        const draft=active.returning;
-        if(orderStamp(draft.i)!==active.orderStamp||!orderMath(draft).funding){
-          openModal('trade',draft);feedback('주문 조건이 바뀌었어. 최신 주문서를 확인해 줘.');return;
-        }
-      }
-      const error=exchange(state,from,to,amount,offered??null);
+      const next={...state,wallets:{...state.wallets},fxLog:state.fxLog.slice()};
+      const error=exchange(next,from,to,amount,offered??null);
       if(error){updateModal();feedback(error);return;}
-      const back=active.returning;save();beep('money');render();if(back)openModal('trade',back);else{active.amount='';updateModal();}
+      if(!save(next)){feedback('환전을 저장하지 못했어. 다시 눌러 줘.');return;}
+      state=next;
+      const back=active.returning;beep('money');render();if(back)openModal('trade',back);else{active.amount='';updateModal();}
       feedback('환전 완료 · '+fmtMoney(state.fxLog.at(-1).received,state.fxLog.at(-1).to)+' 입금');
     });return;
   }
@@ -2035,6 +2036,9 @@ document.addEventListener('submit',e=>{
 });
 bindSelectionAudio(frame,()=>state.sound&&!frame.dataset.roomGate);
 document.addEventListener('change', e => {
+  if(e.target.id==='order-auto-fx'&&modal?.type==='trade'){
+    modal.autoFx=e.target.checked;modal.qtyPreset=undefined;updateModal();return;
+  }
   if(e.target.id==='settlement-date'){selectSettlementDay(Number(e.target.value));return;}
   if(e.target.id==='spy-target'&&modal?.type==='desk-spy'){modal.target=e.target.value;modal.error='';updateModal();return;}
   if(e.target.id==='intimidation-target'&&modal?.type==='desk-intimidation'){modal.target=e.target.value;updateModal();return;}

@@ -23,6 +23,17 @@ const investmentMetrics=[
   ['roe','ROE','ratio','최근 12개월 순이익 ÷ 평균 자기자본'],
   ['ps','PSR','multiple','시가총액 ÷ 최근 12개월 매출'],
 ];
+const investmentExplanations=investmentMetrics.map(([,label,,description])=>[label,description]);
+const valuationExplanations=[
+  ...valuationMetrics.map(([,label])=>investmentExplanations.find(([name])=>name===label)),
+  ['산업 평균','같은 산업에서 동일한 기간을 공시한 다른 종목의 평균 배수'],
+];
+
+function MetricExplanations({items}){
+  return <span className="bk-metric-explanations" role="list">
+    {items.map(([label,description])=><span key={label} role="listitem"><b>{label}:</b><span>{description}</span></span>)}
+  </span>;
+}
 
 function MetricSwitch({label,items,selected,onSelect,className='bk-segment bk-finance-switch'}){
   return <div className={className} role="group" aria-label={label}>
@@ -44,9 +55,7 @@ export function MetricsSection({headingId,title,rows,help,details=false,children
 function InvestmentMetrics({state,index,bundle,currency}){
   const values=getValuation(bundle,quoteInfo(state,index).price);
   const rows=investmentMetrics.map(([id,label,unit])=>[label,metricValue(values[id],unit,currency,2)]);
-  const help=<span className="bk-metric-explanations" role="list">
-    {investmentMetrics.map(([id,label,,description])=><span key={id} role="listitem"><b>{label}</b> {description}</span>)}
-  </span>;
+  const help=<MetricExplanations items={investmentExplanations}/>;
   return <MetricsSection headingId="bk-investment-heading" title="투자 지표" rows={rows} help={help}/>;
 }
 
@@ -60,7 +69,7 @@ function Valuation({state,index,bundle}){
   ];
   return <section className="bk-finance-section" id="bk-valuation" aria-labelledby="bk-valuation-heading">
     <header className="bk-finance-heading"><h2 id="bk-valuation-heading">가치평가지표</h2>
-      <TermHelp label="가치평가지표" iconOnly>PER과 PBR은 주가를 주당이익과 주당순자산으로 각각 나눈 배수야. PSR은 시가총액을 최근 12개월 매출로 나눠. 산업 평균은 같은 산업에서 동일한 기간을 공시한 다른 종목의 배수로 계산해.</TermHelp></header>
+      <TermHelp label="가치평가지표" iconOnly><MetricExplanations items={valuationExplanations}/></TermHelp></header>
     <MetricSwitch label="가치평가지표 종류" items={valuationMetrics} selected={metric} onSelect={setMetric}/>
     <dl className="bk-valuation-rows">{values.map(([label,amount,fallback],i)=><div key={label} className={i===0?'issuer':''}>
       <dt>{label}</dt>

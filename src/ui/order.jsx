@@ -27,13 +27,11 @@ function Stepper({action,label,down,up}){
 export function OrderScreen({state,modal,math}){
   const {i,qty,side,kind}=modal,asset=stocks[i],currency=asset.currency,q=quoteInfo(state,i);
   const format=value=>fmtMoney(value,currency),sell=side==='sell',market=kind==='market';
-  const {valid,max,available,buyingPower,decrease,increase,priceDown,priceUp,feeRate,fee,total,fitsLot,funding}=math;
+  const {valid,max,over,buyingPower,decrease,increase,priceDown,priceUp,feeRate,fee,total,fitsLot}=math;
   const pending=state.orders[i],limit=state.orderPrices[i],digits=currencies[currency].digits;
   const changed=q.pct>0?'rise':q.pct<0?'fall':'even';
-  const over=sell?qty>max:available<0;
   const message=!valid?'주문 가격을 확인해 줘.':qty>0&&!fitsLot?'수량 단위를 확인해 줘.':
-    over&&!funding?sell?'보유 수량을 초과했어.':'주문 가능 현금이 부족해.':'';
-  const submit=funding?'달러 환전 후 계속':sell?'판매하기':'구매하기';
+    over?sell?'보유 수량을 초과했어.':'주문 가능 현금이 부족해.':'';
   const amount=Number.isFinite(qty)?number(qty,8):'';
   const selectedPercent=modal.qtyPreset?.max===max?modal.qtyPreset?.percent:undefined;
   const average=averagePurchasePrice(state,i);
@@ -81,6 +79,11 @@ export function OrderScreen({state,modal,math}){
           </div>
         </section>
       </div>
+      {!sell&&currency==='USD'&&<label className="trade-auto-fx">
+        <input id="order-auto-fx" className="sr-only" type="checkbox" defaultChecked={modal.autoFx}/>
+        <span className="trade-auto-fx-mark" aria-hidden="true"><Icon name="check"/></span>
+        <span>자동 환전하기</span>
+      </label>}
       {Boolean(pending)&&<div className="trade-pending">
         <span>{pending>0?'매수':'매도'} 대기 {shareCount(Math.abs(pending),i)} · {limit===null?'시장가':format(limit)}</span>
         <button type="button" className="trade-cancel" data-act="cancel-order">주문 취소</button>
@@ -104,7 +107,7 @@ export function OrderScreen({state,modal,math}){
         </div>
       </div>
       <button type="button" className="trade-submit ui-control" data-act="submit-order"
-        disabled={!valid||!fitsLot||over&&!funding}>{submit}</button>
+        disabled={!valid||!fitsLot||over}>{sell?'판매하기':'구매하기'}</button>
     </footer>
   </section>;
 }

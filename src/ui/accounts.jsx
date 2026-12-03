@@ -1,5 +1,5 @@
-import React, {useLayoutEffect, useRef} from 'react';
-import {DataRow, Icon} from './controls.jsx';
+import React, {useLayoutEffect} from 'react';
+import {AmountField, DataRow, Icon} from './controls.jsx';
 import {CompanyMark} from './exchange-controls.jsx';
 import {clockText, dayLabel, firstGameDay, usesKst} from '../game/clock-calendar.mjs';
 import {flagPath} from '../game/country-flags.mjs';
@@ -24,10 +24,10 @@ function Flag({country}) {
 }
 
 const currencyLabel = code => code === 'KRW' ? '원화' : currencies[code].name;
-const fxDirection = code => code === 'KRW' ? '원화 → 달러' : '달러 → 원화';
+const fxPresets = [['100000','10만'],['500000','50만'],['1000000','100만'],['all','전액']];
 
 export function FxBody({state, modal}) {
-  const {from, to, needed, returning, amount: text = ''} = modal;
+  const {from, to, amount: text = ''} = modal;
   const digits = currencies[from].digits;
   const rates = localRates(state);
   const amount = amountFromText(text, digits);
@@ -38,38 +38,34 @@ export function FxBody({state, modal}) {
   const error = state.phase === 'closed' ? '다음 날을 시작하면 환전할 수 있어요.'
     : amount > free ? '사용 가능한 돈보다 큰 금액이에요.'
     : text && (!offered || offered.received <= 0) ? '통화의 최소 단위와 받을 금액을 확인해 주세요.' : '';
-  const input = useRef(null);
   useLayoutEffect(() => {
-    // Commit the displayed terms before a funding conversion can be submitted.
+    // Commit the displayed quote before a conversion can be submitted.
     modal.offered = offered;
-    if (input.current.value !== text) input.current.value = text;
   });
   return <form id="exchange-form">
-    {Boolean(needed) && <div className="data-box">
-      <DataRow label={stocks[returning.i].name + ' 매수 부족액'}>{fmtMoney(needed, to)}</DataRow>
-    </div>}
     <div className="fx-balances">{exchangeCurrencies.map(c => <div key={c}><span>{currencyLabel(c)} 잔액</span><b>{fmtMoney(balance(state, c), c)}</b></div>)}</div>
-    {returning ? <p className="fx-direction-label">{fxDirection(from)}</p> :
-      <div className="fx-directions" role="group" aria-label="환전 방향">
-        {exchangeCurrencies.map(code => <button type="button" className="ui-control" key={code} data-act="fx-direction" data-value={code}
-          aria-pressed={from === code}>{fxDirection(code)}</button>)}
-      </div>}
+    <div className="fx-directions" role="group" aria-label="환전 방향">
+      {['USD','KRW'].map(code => <button type="button" className="ui-control" key={code} data-act="fx-direction" data-value={code}
+        aria-pressed={to === code}>{currencyLabel(code)}로 환전</button>)}
+    </div>
     <div className="fx-box">
-      <label>보낼 {currencyLabel(from)}<input required id="fx-amount" type="text" autoComplete="off" inputMode={digits ? 'decimal' : 'numeric'}
-        placeholder="0" defaultValue={text} ref={input}/></label>
-      <div className="fx-presets"><small id="fx-free">환전 가능 {fmtMoney(free, from)}</small>
-        <button type="button" className="ui-control ui-compact" data-act="fx-part" data-value=".5">절반</button>
-        <button type="button" className="ui-control ui-compact" data-act="fx-part" data-value="1">전액</button></div>
-      <div className="fx-receive"><span>받을 {currencyLabel(to)}</span><b id="fx-receive">{fmtMoney(offered?.received ?? 0, to)}</b></div>
+      <AmountField required id="fx-amount" aria-label={'환전할 금액 ('+currencyLabel(from)+')'}
+        inputMode={digits ? 'decimal' : 'numeric'} placeholder="환전할 금액" text={text}/>
+      <div className="fx-presets" role="group" aria-label="환전 금액 선택">
+        {fxPresets.map(([value,label]) => <button type="button" className="ui-control ui-compact" key={value}
+          data-act="fx-preset" data-value={value} disabled={value==='all'&&!free}>{label}</button>)}
+      </div>
+      <div className="fx-receive">
+        <span aria-hidden="true">≈</span><b id="fx-receive"><span className="sr-only">예상 환전액 </span>{fmtMoney(offered?.received ?? 0, to)}</b>
+      </div>
     </div>
     {dollarRate && <div className="fx-info" id="fx-rate">{'적용 환율 1달러 = ' +
       dollarRate.toLocaleString('ko-KR', {maximumFractionDigits: 2}) + '원' +
       (offered ? ' · 환전 비용 약 ' + won(offered.cost) : '')}</div>}
     <p id="fx-error" className="trade-error" role="status">{error}</p>
     <button className="btn primary full" type="submit" id="fx-submit" disabled={Boolean(error) || !offered || offered.received <= 0}>
-      {returning ? '환전하고 주문으로' : '환전 확정'}
+      환전 확정
     </button>
-    {returning && <button className="btn light full" type="button" data-act="dismiss">주문으로 돌아가기</button>}
   </form>;
 }
 

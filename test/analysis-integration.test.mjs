@@ -68,10 +68,13 @@ test('instrument information uses metric tiles and period switches, and the char
   assert.doesNotMatch(tiles,/term-help/);
   const investmentHeading=info.match(/<header class="bk-finance-heading"><h2 id="bk-investment-heading">.*?<\/header>/)[0];
   assert.match(investmentHeading,/aria-label="투자 지표 설명" aria-expanded="false"/);
-  assert.match(investmentHeading,/role="tooltip"[^>]*>.*시가총액.*배당수익률.*PBR.*PER.*ROE.*PSR/);
+  assert.deepEqual([...investmentHeading.matchAll(/role="listitem"><b>([^<]+):<\/b><span>/g)].map(([,label])=>label),
+    ['시가총액','배당수익률','PBR','PER','ROE','PSR']);
   const valuationHeading=info.match(/<header class="bk-finance-heading"><h2 id="bk-valuation-heading">.*?<\/header>/)[0];
   assert.match(valuationHeading,/aria-label="가치평가지표 설명" aria-expanded="false"/);
-  assert.match(valuationHeading,/role="tooltip"[^>]*>.*산업 평균은 같은 산업에서 동일한 기간/);
+  assert.match(valuationHeading,/산업 평균:<\/b><span>같은 산업에서 동일한 기간/);
+  assert.deepEqual([...valuationHeading.matchAll(/role="listitem"><b>([^<]+):<\/b><span>/g)].map(([,label])=>label),
+    ['PER','PBR','PSR','산업 평균']);
   assert.ok(!valuationHeading.includes(publicCompanyHistory(index,state).profile.group));
   assert.match(info,/>주당순이익<.*>매출</);
   assert.match(info,/>부채비율<.*>유동비율</);

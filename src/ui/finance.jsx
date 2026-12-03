@@ -49,8 +49,8 @@ function BankMenu({status}){
     {action:'bank-loan',label:amount?'금리 제안 확인':'대출하기'};
   return <nav className="bank-menu" aria-label="창구 업무 선택">
     <button className="bank-choice bank-primary ui-control ui-primary" data-act={loan.action} data-tab={loan.action==='tab'?'credit/history':undefined} aria-haspopup={loan.action==='bank-repay'?'dialog':undefined}><Icon name="loan"/><span>{loan.label}</span></button>
+    <button className="bank-choice ui-control" data-act="fx" aria-haspopup="dialog"><Icon name="exchange"/><span>환전</span></button>
     <button className="bank-choice ui-control" data-act="rehabilitation" aria-haspopup="dialog"><Icon name="ddakji"/><span>회생신청</span></button>
-    <button className="bank-choice ui-control" data-act="fx"><Icon name="exchange"/><span>환전</span></button>
   </nav>;
 }
 

@@ -31,12 +31,11 @@
 .counter-sheet .sheet-tag{color:var(--loan-accent)}
 .btn[data-act="fx"]{--control-active:var(--loan-accent);--control-on-active:var(--scene-text)}
 .counter-sheet .fx-balances{color:var(--loan-edge);background:var(--loan-tint);border-color:var(--loan-line)}
-.counter-sheet .fx-direction-label{color:var(--loan-edge)}
 .counter-sheet .fx-box{
   color:var(--loan-edge);background:var(--loan-surface);border-color:var(--loan-line)
 }
 .counter-sheet .fx-box input{color:var(--loan-edge);border-color:var(--loan-line)}
-.counter-sheet :is(.fx-balances span,.fx-presets small,.fx-receive b,.fx-info){color:var(--loan-accent)}
+.counter-sheet :is(.fx-balances span,.fx-receive b,.fx-info){color:var(--loan-accent)}
 .credit-page *{box-sizing:border-box;min-width:0}
 .credit-page :is(h1,h2,h3,p,ul){margin:0}
 .credit-page :is(small,summary,label,input,button){font-size:var(--body-size)}

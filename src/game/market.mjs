@@ -1,6 +1,6 @@
 import {stocks,days,currencies,markets,runsOn,quantityUnit,quantityRound,snapPrice,priceTick,fmtMoney,symbolIndex} from './world.mjs';
 import {quoteAt,barAt,schedule,barsPerDay,historyClosePrices,instrumentPressure} from './tape.mjs';
-import {fxRates,fxQuote,nativeRound,isExchangeCurrency} from './fx.mjs';
+import {fxDebitFor,fxRates,fxQuote,nativeRound,isExchangeCurrency} from './fx.mjs';
 import {emptyCredit,reviewCredit,drawOffers,acceptOffer,rejectOffers,payCredit,outstandingCredit,clearBankLoan,closeCreditDay,loadableCredit,upgradeCreditBanks} from './credit.mjs';
 import {borrowAtDesk,clearDeskLoan,closeLoanDeskDay,deskLoanBalance,loadableLoanDesk,repayAtDesk} from './loan-desk.mjs';
 import {accountTick,civilDate,continuousTradingDay,gameClockRate,gameDayStart,gameTimestamp,marketClock,marketElapsed,realTime,usesKst,weekdayIndex} from './clock-calendar.mjs';
@@ -22,7 +22,7 @@ export {spendingBase,spendingInterval,spendingPerPoint,spendingPerTick,spendingW
 export const ECON={initial:5000000,salary:startingDailySalary,coupon:30000,meal:80000};
 export const buyFeeRates=Object.freeze({stock:.0015,etf:.0035});
 const zeroes=()=>stocks.map(()=>0),blanks=()=>stocks.map(()=>null),flags=()=>stocks.map(()=>false);
-const indexedDefaults={holdings:0,costs:0,costsKRW:0,basisEstimated:false,orders:0,ordered:false,orderPrices:null,orderFees:0,orderTime:null};
+const indexedDefaults={holdings:0,costs:0,costsKRW:0,basisEstimated:false,orders:0,ordered:false,orderPrices:null,orderFees:0,orderAutoFx:false,orderTime:null};
 const freshWallets=()=>Object.fromEntries(Object.keys(currencies).filter(c=>c!=='KRW').map(c=>[c,0]));
 const retiredCurrencies=Object.keys(currencies).filter(c=>!isExchangeCurrency(c));
 const cashSequence=s=>(s.cashSequence=(s.cashSequence||0)+1);
@@ -457,7 +457,7 @@ const blockedBuy=(i,qty)=>qty>0&&stocks[i].archiveOnly;
 function migrateMarketSupport(s,changingBitcoin,retiredWallets){
   const restricted=s.orders.flatMap((qty,i)=>blockedBuy(i,qty)||changingBitcoin&&i===bitcoin&&qty?[i]:[]);
   if(restricted.length){
-    for(const key of ['orders','orderPrices','orderFees','ordered','orderTime','expired'])if(s[key])s[key]=s[key].slice();
+    for(const key of ['orders','orderPrices','orderFees','orderAutoFx','ordered','orderTime','expired'])if(s[key])s[key]=s[key].slice();
     for(const i of restricted){
       if(changingBitcoin&&i===bitcoin)expire(s,i,s.cursor,'달러 거래 전환으로 예약 취소','KRW');
       else expire(s,i,s.cursor,'매수 지원 종료');
@@ -673,11 +673,18 @@ export function exchange(s,from,to,amount,offered){
   if(amount>exchangeable(s,from))return '주문에 예약된 금액을 제외하면 잔액이 부족해.';
   adjust(s,from,-amount);adjust(s,to,q.received);s.fxLog.push({...q,day:s.day,step:s.cursor,seq:cashSequence(s)});return '';
 }
-export function limit(s,i,side,price=null){
+function fundDollarOrder(s,shortfall){
+  const debit=fxDebitFor(localRates(s),'KRW','USD',shortfall);
+  return exchange(s,'KRW','USD',debit);
+}
+export function limit(s,i,side,price=null,free=null){
   if(side==='sell')return s.holdings[i];
-  const stock=stocks[i],c=stock.currency,others=s.orders.slice();others[i]=0;
+  const stock=stocks[i],c=stock.currency;
   if(stock.archiveOnly)return 0;
-  const free=projected(s,others,s.orderPrices,c,i);
+  if(free===null){
+    const others=s.orders.slice();others[i]=0;
+    free=projected(s,others,s.orderPrices,c,i);
+  }
   if(free<=0)return 0;
   const px=price??quoteAt(s,i),halfUnit=.5*10**-currencies[c].digits;
   if(!(px>0))return 0;
@@ -690,7 +697,7 @@ export function limit(s,i,side,price=null){
   }
   return quantityRound(low*stock.lot);
 }
-export function placeOrder(s,i,qty,price=null){
+export function placeOrder(s,i,qty,price=null,{autoFx=false}={}){
   const stock=stocks[i];
   if(!stock||s.phase!=='open'||!Number.isFinite(qty)||Math.abs(qty/stock.lot-Math.round(qty/stock.lot))>1e-6)return '주문 수량을 확인해 줘.';
   if(stock.archiveOnly&&qty>0)return '보유분 매도만 가능해.';
@@ -698,13 +705,23 @@ export function placeOrder(s,i,qty,price=null){
   if(!qty)price=null;
   if(price!==null&&(!Number.isFinite(price)||price<=0||price>1e13||Math.abs(price-snapPrice(i,price))>1e-7))return '호가 단위 '+fmtMoney(priceTick(i,price),stock.currency)+'에 맞춰 줘.';
   if(qty&&!(quoteAt(s,i)>0))return '시세가 시작되면 주문할 수 있어.';
-  if(qty===s.orders[i]&&price===s.orderPrices[i])return '';
+  const canExchange=autoFx===true&&qty>0&&stock.currency==='USD';
+  if(qty===s.orders[i]&&price===s.orderPrices[i]){
+    if(Boolean(s.orderAutoFx?.[i])!==canExchange)(s.orderAutoFx??=flags())[i]=canExchange;
+    return '';
+  }
   if(quantityRound(s.holdings[i]+qty)<0)return '매도할 보유 수량이 부족해.';
   const orders=s.orders.slice(),levels=s.orderPrices.slice();orders[i]=quantityRound(qty);levels[i]=price;
   const feeRate=orderFeeRate(s,i,orders[i],price);
-  if(qty>0&&projected(s,orders,levels,stock.currency,i)<0)return '사용 가능한 돈이 부족해. '+currencies[stock.currency].name+' 잔액을 확인해 줘.';
+  const shortfall=qty>0?-projected(s,orders,levels,stock.currency,i):0;
+  if(shortfall>0){
+    if(!canExchange)return '사용 가능한 돈이 부족해. '+currencies[stock.currency].name+' 잔액을 확인해 줘.';
+    const error=fundDollarOrder(s,shortfall);
+    if(error)return error;
+  }
   if(s.orders[i])(s.cancelled??=[]).push({...row(s,i),step:s.cursor,reason:qty?'주문 변경':'직접 취소'});
   (s.orderFees??=zeroes())[i]=feeRate;
+  if(canExchange||s.orderAutoFx)(s.orderAutoFx??=flags())[i]=canExchange;
   s.orders=orders;s.orderPrices=levels;s.ordered[i]=!!qty;
   if(usesKst(s))(s.orderTime??=blanks())[i]=qty?accountTick(s.day,s.cursor,marketElapsed(s)??0):null;
   return '';
@@ -713,6 +730,7 @@ function row(s,i,currency=stocks[i].currency){return {qty:s.orders[i],i,name:sto
 function clear(s,i){
   s.orders[i]=0;s.orderPrices[i]=null;s.ordered[i]=false;
   if(s.orderFees)s.orderFees[i]=0;
+  if(s.orderAutoFx)s.orderAutoFx[i]=false;
   if(s.orderTime)s.orderTime[i]=null;
 }
 export function clearRehabilitationFinances(s){
@@ -760,7 +778,10 @@ function matchStep(s,step,cutoff,finish,pending){
     }
     const c=stocks[i].currency,{total,fee}=orderAmounts(i,qty,px,s.orderFees?.[i]??0);
     const cashDelta=-Math.sign(qty)*total;
-    if(qty>0&&total>balance(s,c)){expire(s,i,step,'잔액 부족');continue;}
+    const shortfall=qty>0?nativeRound(total-balance(s,c),c):0;
+    if(shortfall>0&&(c!=='USD'||!s.orderAutoFx?.[i]||fundDollarOrder(s,shortfall))){
+      expire(s,i,step,'잔액 부족');continue;
+    }
     adjust(s,c,cashDelta);
     const rate=fxRates(session.day,session.cursor)[c],sale=updatePosition(s,i,qty,total,rate);
     s.fills.push({...row(s,i),...sale,price:px,step,...(match?{second:match.at}:{}),cashDelta,...(fee&&{fee}),seq:cashSequence(s),kind:lim===null?'market':'limit'});
@@ -882,6 +903,7 @@ export function loadable(s){
   if(!names.every(c=>finite(s.wallets?.[c])&&s.wallets[c]>=0)||!Number.isInteger(s.cursor)||s.cursor<0||s.cursor>288||!arr(s.orderPrices,v=>v===null||finite(v))||
     !Array.isArray(s.fills)||!Array.isArray(s.expired)||!Array.isArray(s.fxLog)||!finite(s.startWealth))return false;
   if(modern&&s.orderFees!==undefined&&!arr(s.orderFees,v=>v===0||v===buyFeeRates.stock||v===buyFeeRates.etf))return false;
+  if(modern&&s.orderAutoFx!==undefined&&!arr(s.orderAutoFx,v=>typeof v==='boolean'))return false;
   const recovery=s.adRecovery;
   const spending=s.liveSpending;
   const activity=s.mentalActivity;

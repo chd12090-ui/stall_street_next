@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {accountTick,actualTimestamp,gameDayStart} from '../src/game/clock-calendar.mjs';
+import {fxDebitFor,nativeRound} from '../src/game/fx.mjs';
 import {startLive,syncLiveClock} from '../src/game/live-clock.mjs';
 import {ECON,advanceMarket,balance,exchange,exchangeable,initial,limit,loadable,localRates,nextDay,orderAmounts,orderPriceStep,placeOrder,settle,upgrade} from '../src/game/market.mjs';
 import {dailyActivity} from '../src/game/investment-activity.mjs';
@@ -60,6 +61,42 @@ test('a saved buy reservation from before commissions keeps its original terms',
   assert.equal(fill.cashDelta,-price);
   assert.equal(fill.fee,undefined);
   assert.equal(state.cash,0);
+});
+
+test('auto FX converts only the USD shortfall of a valid order including its fee',()=>{
+  const i=symbolIndex.ARC,state=startLive(null,at(17,12));
+  state.wallets.USD=12.34;
+  const price=quoteAt(state,i),total=orderAmounts(i,1,price).total;
+  const shortfall=nativeRound(total-state.wallets.USD,'USD');
+  const debit=fxDebitFor(localRates(state),'KRW','USD',shortfall);
+  const before=structuredClone(state);
+  assert.match(placeOrder(state,i,1,price),/잔액/);
+  assert.match(placeOrder(state,i,.5,price,{autoFx:true}),/수량/);
+  assert.deepEqual(state,before);
+  const insolvent={...structuredClone(state),cash:debit-1},intact=structuredClone(insolvent);
+  assert.match(placeOrder(insolvent,i,1,price,{autoFx:true}),/잔액/);
+  assert.deepEqual(insolvent,intact);
+  assert.equal(placeOrder(state,i,1,price,{autoFx:true}),'');
+  assert.equal(state.cash,before.cash-debit);
+  assert.equal(state.wallets.USD,total);
+  assert.equal(exchangeable(state,'USD'),0);
+  assert.equal(state.fxLog.at(-1).received,shortfall);
+  assert.equal(state.orders[i],1);
+});
+
+test('a saved automatic market buy can fund an increase at the next print',()=>{
+  const i=symbolIndex.ARC,state=startLive(null,at(17,12,0,20));
+  assert.equal(placeOrder(state,i,1,null,{autoFx:true}),'');
+  const reserved=state.wallets.USD,saved=JSON.parse(JSON.stringify(state));
+  assert.ok(loadable(saved));
+  const filled=startLive(saved,at(17,12,0,21));
+  assert.equal(filled.holdings[i],1);
+  assert.ok(orderAmounts(i,1,filled.fills[0].price).total>reserved);
+  assert.equal(filled.fxLog.length,2);
+  assert.equal(filled.wallets.USD,0);
+  assert.equal(filled.orderAutoFx[i],false);
+  assert.equal(syncLiveClock(filled,at(17,12,0,22)).filled,0);
+  assert.equal(filled.fxLog.length,2);
 });
 
 test('closing a local venue reserves a market buy across reload and midnight until the next opening print',()=>{

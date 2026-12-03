@@ -440,6 +440,8 @@
 .bk-investment-metrics dd{font-size:var(--info-text);font-weight:750;line-height:1.3;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .bk-finance-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:var(--control-compact);margin-bottom:8px}
 .bk-metric-explanations{display:grid;gap:4px}
+.bk-metric-explanations>[role=listitem]{display:flex;align-items:baseline;gap:5px}
+.bk-metric-explanations b{flex:none;white-space:nowrap}
 .bk-finance-period{flex:none;min-inline-size:98px;min-block-size:var(--control-compact)}
 .broker .bk-segment.bk-finance-switch{display:grid;grid-auto-columns:minmax(0,1fr);gap:4px;padding:0;border:0;background:transparent}
 .broker .bk-finance-switch button{background:var(--control-subtle)}

@@ -71,12 +71,17 @@ test('the exchange starts with twelve active listings and keeps all listings sea
   }
   assert.match(detail(state,symbolIndex.FLFX),/<h1 class="bk-symbol-name">플레어폭스<\/h1>/);
   const foreign=renderView(FxBody,{state,modal:{from:'USD',to:'KRW',amount:'20'}});
-  assert.match(foreign,/data-value="USD" aria-pressed="true">달러 → 원화/);
-  assert.match(foreign,/보낼 달러.*inputMode="decimal".*받을 원화/);
-  assert.doesNotMatch(foreign,/<select|JPY|CNY|환전 내역/);
-  const funding=renderView(FxBody,{state,modal:{from:'KRW',to:'USD',returning:{i:symbolIndex.ARC},needed:10}});
-  assert.doesNotMatch(funding,/data-act="fx-direction"/);
-  assert.match(funding,/원화 → 달러.*환전하고 주문으로/);
+  assert.match(foreign,/data-value="KRW" aria-pressed="true">원화로 환전/);
+  assert.match(foreign,/aria-label="환전할 금액 \(달러\)" inputMode="decimal" placeholder="환전할 금액"/);
+  assert.match(foreign,/class="fx-receive"><span aria-hidden="true">≈<\/span>/);
+  assert.deepEqual([...foreign.matchAll(/data-act="fx-preset"[^>]*>([^<]+)<\/button>/g)].map(([,label])=>label),
+    ['10만','50만','100만','전액']);
+  assert.doesNotMatch(foreign,/<select|JPY|CNY|보낼 달러|받을 원화|환전 가능|환전 내역/);
+  const exchangeDraft={from:'KRW',to:'USD',amount:''};
+  const regular=renderView(FxBody,{state,modal:{...exchangeDraft}});
+  const fromOrder=renderView(FxBody,{state,modal:{...exchangeDraft,returning:{i:symbolIndex.ARC}}});
+  assert.equal(fromOrder,regular);
+  assert.match(fromOrder,/data-value="USD" aria-pressed="true">달러로 환전/);
 });
 
 test('holdings use the quote rows and show the share of total holdings by market, independent of purchase cost',()=>{
