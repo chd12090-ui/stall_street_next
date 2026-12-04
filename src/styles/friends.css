@@ -19,7 +19,6 @@
   background:var(--office-paper);color:var(--office-ink)
 }
 .friend-lobby .view-heading{margin-bottom:8px}
-.friend-lobby .friend-chat-actions{gap:6px}
 .friend-chat-actions .ico{--is:16px}
 .friend-chat img.community-avatar,.friend-card .member-avatar img{image-rendering:pixelated}
 .friend-card .member-avatar img{display:block;width:100%;height:100%;object-fit:contain}
@@ -53,6 +52,22 @@
 .friend-avatar-option:is([aria-pressed=true],[data-locked])::before{content:"";position:absolute;right:0;bottom:0;width:15px;height:15px;background:var(--control-active)}
 #frame .friend-avatar-option[data-locked]{opacity:1;background:var(--px-soft)}
 .friend-avatar-option[data-locked] img{filter:saturate(.55);opacity:.42}
+.friend-avatar-purchase .friend-avatar-stage{border:1px solid var(--px-line);--portrait-pixel:4px}
+.avatar-purchase-benefit{
+  display:flex;align-items:baseline;justify-content:center;gap:5px;
+  padding:8px;background:var(--px-soft);color:var(--px-ink);font-size:var(--body-size);text-align:center
+}
+.avatar-purchase-benefit b{white-space:nowrap}
+.avatar-purchase-prices{margin-block-start:10px;font-size:var(--body-size);font-variant-numeric:tabular-nums}
+.avatar-purchase-prices>div{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;
+  gap:8px;padding:6px 0;border-bottom:1px solid var(--px-rule)
+}
+.avatar-purchase-prices dt{color:var(--px-muted)}
+.avatar-purchase-prices dd{font-weight:700;text-align:end}
+.avatar-purchase-note{margin-block-start:8px;font-size:var(--body-size)}
+.avatar-purchase-actions{display:flex;justify-content:flex-end;gap:8px;margin-block-start:14px}
+.avatar-purchase-actions button:last-child{flex:1}
 .friend-settings-name{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:5px}
 .friend-settings-name small{color:var(--px-muted);font-size:var(--body-size)}
 .friend-settings-name input{

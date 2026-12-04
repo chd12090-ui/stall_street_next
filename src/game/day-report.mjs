@@ -1,5 +1,5 @@
-import {dailySpendingEstimate,financialMood,grossAssets,netWealth,todayLiveSpending} from './market.mjs';
-import {workshopWages} from './workshop-wages.mjs';
+import {estimatedDepositInterest,financialMood,grossAssets,netWealth} from './market.mjs';
+import {workshopPayroll} from './workshop-wages.mjs';
 import {workshopExpenses} from './workshop-investment.mjs';
 import {dailySalary} from './salary-negotiation.mjs';
 import {recordedBillPaid,recordedPurchase} from './living.mjs';
@@ -28,12 +28,14 @@ export function closingNetAssets(state,record,ledger){
   const later=(ledger??householdLedger(state)).filter(row=>row.day>record.day);
   if(later.some(row=>row.type==='trade'&&!row.legs.length))return null;
   const {byCurrency}=householdLedgerTotals(later);
-  const open=state.phase==='open',spending=open?todayLiveSpending(state)?.total??0:0;
-  const cash=state.cash-(byCurrency.KRW??0)+spending;
+  const open=state.phase==='open',days=state.history.filter(row=>row.day>record.day);
+  // Debits from older versions remain part of the historical closing balance.
+  const legacyDebit=days.reduce((sum,row)=>sum+(row.legacyCashDebit??row.liveSpending?.total??0),0)
+    +(open&&state.liveSpending?.day===state.day?state.liveSpending.total:0);
+  const cash=state.cash-(byCurrency.KRW??0)+legacyDebit;
   const wallets=Object.fromEntries(Object.entries(state.wallets).map(([currency,amount])=>
     [currency,nativeRound(amount-(byCurrency[currency]??0),currency)]));
   const holdings=state.holdings.slice();
-  const days=state.history.filter(row=>row.day>record.day);
   const trades=days.flatMap(row=>[...(row.trades??[]),...(row.bill?.sales??[]).map(sale=>({i:sale.i,qty:-Math.abs(sale.qty)}))]);
   if(open)trades.push(...state.fills);
   for(const {i,qty} of trades){
@@ -49,7 +51,6 @@ export function closedAmounts(state, record) {
   const bill = record.bill;
   const paid = recordedBillPaid(bill);
   const purchase = recordedPurchase(record);
-  const live = record.liveSpending?.total??0;
   const intimidation=sumOnDay(state.intimidationCharges,record.day,'cost');
   const spy=sumOnDay(state.spyCharges,record.day,'cost');
   const ritual=ritualSpend(state,record.day);
@@ -66,7 +67,7 @@ export function closedAmounts(state, record) {
   const exchangeCost=sumOnDay(state.fxLog,record.day,'cost');
   const sales=collectActivity(state,record.day,false);
   const avatars=(state.avatarPurchases??[]).filter(row=>row.day===record.day);
-  return {bill,paid,purchase,live,refund,intimidation,spy,ritual,glasses:glassesSpend(state,record.day),avatars,
+  return {bill,paid,purchase,refund,intimidation,spy,ritual,glasses:glassesSpend(state,record.day),avatars,
     workshopExpenses:workshopExpenses(state,record.day),dividends,rehabilitation,
     repayment,bankInterest,deskInterest,exchangeCost,paidInterest:interestPaidOnDay(state,record.day),
     sales,netAssets:closingNetAssets(state,record,ledger)};
@@ -76,8 +77,8 @@ const flow=amount=>(amount>0?'+':'')+won(amount);
 export function reviewValues(state){
   const {day,mental}=state;
   const profit=financialMood(state)?.profit??0;
-  const estimate=dailySpendingEstimate(state);
-  const salary=dailySalary(state),workshopPay=workshopWages(state);
+  const interest=estimatedDepositInterest(state);
+  const salary=dailySalary(state),{total:workshopPay,deposited}=workshopPayroll(state);
   const rehabilitation=rehabilitationIncomeOnDay(state,day);
   const otherExpenses=[
     ['살굿 제물',ritualSpend(state,day)],
@@ -90,14 +91,15 @@ export function reviewValues(state){
     ['납부한 대출 이자',interestPaidOnDay(state,day)],
   ].filter(([,amount])=>amount>0);
   const extras=otherExpenses.reduce((sum,[,amount])=>sum+amount,0);
-  return {extras,otherExpenses,rehabilitation,values:{
+  return {extras,otherExpenses,rehabilitation,workshopDeposited:deposited,values:{
     mental:String(mental),
     profit:flow(profit),
     extra:flow(-extras),
-    estimate:flow(-estimate),
+    interest:flow(interest),
     income:flow(salary),
-    workshopPay:flow(workshopPay),
+    workshopPay:flow(workshopPay-deposited),
+    workshopDeposited:flow(deposited),
     rehabilitation:flow(rehabilitation),
-    net:flow(salary+workshopPay+rehabilitation-estimate-extras)
+    net:flow(salary+workshopPay+interest+rehabilitation-extras)
   }};
 }

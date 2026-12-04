@@ -1,6 +1,6 @@
 import {fortuneSymbols,idleGrid,bingoOdds,bingoReductions,canDrawFortune,canUnlockFortuneReroll,fortuneGridFor,fortuneRerollAdSeconds,lineWins} from '../game/fortune-rules.mjs';
 import {characterPose,characterPoses} from '../game/player-character.mjs';
-import {recoveryDuration,recoverySpot} from '../game/recovery-ad.mjs';
+import {recoverySpot} from '../game/recovery-ad.mjs';
 import {DataRow,Icon,LabDialog} from './controls.jsx';
 import {HomePoseArt,PixelArt} from './home-art.jsx';
 
@@ -109,7 +109,7 @@ export function FortuneBody({state,modal}) {
   </div>;
 }
 
-export function AdBody({state,duration=recoveryDuration}) {
+export function AdBody({state,duration}) {
   const spot = recoverySpot(state);
   return <>
     <div className={'rest-ad rest-ad-'+spot.theme}>

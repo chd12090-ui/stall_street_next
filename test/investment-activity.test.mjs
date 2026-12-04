@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {accountCalendar,accountTick,actualTimestamp,civilDate,gameDayStart} from '../src/game/clock-calendar.mjs';
 import {dailyActivity} from '../src/game/investment-activity.mjs';
 import {balance,drawCredit,exchange,loadable,localRates,placeOrder,settle,takeCredit,upgrade} from '../src/game/market.mjs';
-import {fxQuote} from '../src/game/fx.mjs';
+import {exchangeSpread,fxDebitFor,fxQuote} from '../src/game/fx.mjs';
 import {householdLedger,householdLedgerTotals} from '../src/game/status.mjs';
 import {startLive,syncLiveClock} from '../src/game/live-clock.mjs';
 import {fmtMoney,symbolIndex} from '../src/game/world.mjs';
@@ -31,9 +31,10 @@ test('a recorded exchange keeps its original slot time as the live clock advance
 test('confirming a stale FX quote leaves both wallets and the account history intact',()=>{
   const s=startLive(null,at(9,9));
   const amount=100_000,from='KRW',to='USD';
-  const oldQuote=fxQuote(localRates(s),from,to,amount);
+  const fee=exchangeSpread(s.mental);
+  const oldQuote=fxQuote(localRates(s),from,to,amount,fee);
   syncLiveClock(s,at(9,10));
-  const quote=fxQuote(localRates(s),from,to,amount),cash=s.cash;
+  const quote=fxQuote(localRates(s),from,to,amount,exchangeSpread(s.mental)),cash=s.cash;
   assert.notEqual(quote.received,oldQuote.received);
   assert.match(exchange(s,from,to,amount,oldQuote),/환율이 바뀌었어/);
   assert.equal(s.cash,cash);
@@ -42,6 +43,25 @@ test('confirming a stale FX quote leaves both wallets and the account history in
   assert.equal(exchange(s,from,to,amount,quote),'');
   assert.equal(s.wallets.USD,quote.received);
   assert.equal(s.cash,cash-amount);
+});
+
+test('the 1.5 percent FX fee is included in the debit in both directions and honors the mental discount',()=>{
+  const s=startLive(null,at(9,9));
+  s.mental=0;
+  const rate=localRates(s).USD;
+  const cash=s.cash;
+  const buy=fxDebitFor(localRates(s),'KRW','USD',100,exchangeSpread(s.mental));
+  assert.equal(buy,Math.ceil(100*rate*1.015));
+  assert.equal(exchange(s,'KRW','USD',buy),'');
+  assert.equal(s.cash,cash-buy);
+  assert.equal(s.wallets.USD,100);
+
+  s.mental=100;
+  const received=Math.floor(100*rate*(1-.015*.8));
+  assert.equal(exchange(s,'USD','KRW',100),'');
+  assert.equal(s.wallets.USD,0);
+  assert.equal(s.cash,cash-buy+received);
+  assert.equal(s.fxLog.at(-1).received,received);
 });
 
 test('the report uses each day’s new bank interest even across an older no-loan week',()=>{
@@ -148,8 +168,7 @@ test('the settlement report shows the selected day’s investment and realized s
   const html=draw();
   assert.match(html,/<section class="day-living"><h3>투자 손익<\/h3>.*<dt>매도 손익<\/dt><dd>\+1,450원<\/dd>/);
   assert.match(html,/<dt>이날 투자 손익<\/dt><dd>−10,519원<\/dd>/);
-  assert.match(html,/<dt>실시간 소비<\/dt><dd>66,887원<\/dd>/);
-  assert.doesNotMatch(html,/마감표|매수|21,000원|4,567원|1335회/);
+  assert.doesNotMatch(html,/실시간 소비|66,887원|마감표|매수|21,000원|4,567원|1335회/);
   receipt.trades[1].realizedKRW=null;
   assert.match(draw(),/매도 손익<\/dt><dd>기록 일부 없음/);
 });

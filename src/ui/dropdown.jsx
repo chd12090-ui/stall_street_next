@@ -50,7 +50,7 @@ export function Select({value,defaultValue,children,className='',id,name,disable
           left:x-bounds.left,width,maxHeight:Math.max(0,Math.min(300,up?above:below)),
           ...(up?{bottom:bounds.bottom-anchor.top+4}:{top:anchor.bottom-bounds.top+4}),
           '--dropdown-surface':style.backgroundColor,'--dropdown-text':style.color,'--dropdown-border':style.borderTopColor,
-          ...Object.fromEntries(['--dropdown-selected','--dropdown-on-selected','--dropdown-hover'].map(key=>[key,style.getPropertyValue(key).trim()])),
+          ...Object.fromEntries(['--dropdown-selected','--dropdown-on-selected','--dropdown-hover','--dropdown-scrollbar'].map(key=>[key,style.getPropertyValue(key).trim()])),
         },
       });
     };

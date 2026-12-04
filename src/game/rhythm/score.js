@@ -114,15 +114,15 @@ export const SEAT_CHART = seatChart('signal','교차 신호',signalSections);
 export const CHAIN_CHART = seatChart('chain','연쇄 점화',chainSections);
 export const PULSE_CHART = {
   ...seatChart('pulse','주파수',pulseSections,'사티 · 그노시엔느 1번'),
-  guide:{voice:'snap',beats:4,label:'세 번 누르고 한 박 쉬기'}
+  guide:{voice:'snap'}
 };
 export const THRESHOLD_CHART = {
   ...seatChart('threshold','임계점',thresholdSections,'그리그 · 산왕의 궁전에서'),
-  guide:{voice:'iron',beats:8,label:'상승음 네 번, 다음 마디 첫 박 한 번'}
+  guide:{voice:'iron'}
 };
 export const FACTORY_CHART = {
   ...seatChart('factory','공장 박동',recordedSections(factoryImpactSteps,factoryGridOffset,10)),
-  recording:'/rhythm/factory-melody-edited.mp3',belt:144,pickupBass:31
+  recording:'/rhythm/factory-melody-edited.mp3',belt:144,pickupBass:31,pickupPhase:factoryGridOffset
 };
 export const DRILL_CHART = {
   ...seatChart('drill','드릴 비트',recordedSections(drillImpactSteps,.55,6)),

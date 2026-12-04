@@ -10,15 +10,15 @@ import {calculate,defaultStudies} from '../src/game/studies.mjs';
 import {chartBars,fundHistoryReady,investorActivity,loadFundHistory,quoteInfo,quoteTrend,sessionBars} from '../src/game/tape.mjs';
 import {packHistory,unpackHistory,historySignature} from '../src/game/chart-archive-codec.mjs';
 import {fundHistoryLoaders} from '../src/game/fund-history/index.mjs';
-import {initial,localRates,placeOrder,position} from '../src/game/market.mjs';
-import {fxDebitFor,fxQuote} from '../src/game/fx.mjs';
+import {dollarQuote,initial,leveragedPurchaseLock,localRates,placeOrder,position} from '../src/game/market.mjs';
+import {exchangeSpread,fxDebitFor,fxQuote,fxRates} from '../src/game/fx.mjs';
 import {publicCompanyHistory} from '../src/game/company-filings.mjs';
 import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 const {MarketPage,MarketSearchSheet}=await loadJsx(new URL('../src/ui/exchange.jsx',import.meta.url));
 const detail=(state,assetId)=>renderView(MarketPage,{state,assetId});
 const {ActivityBody,FxBody}=await loadJsx(new URL('../src/ui/accounts.jsx', import.meta.url));
 const activityBody=(state,kind)=>renderView(ActivityBody,{state,modal:{kind}});
-import {actualTimestamp,continuousTradingDay,gameDayStart} from '../src/game/clock-calendar.mjs';
+import {actualTimestamp,continuousTradingDay,gameDayStart,marketClock} from '../src/game/clock-calendar.mjs';
 import {startLive,syncLiveClock} from '../src/game/live-clock.mjs';
 import {fmtMoney,stocks,markets,symbolIndex,previousSession} from '../src/game/world.mjs';
 import {instrumentIndustryIds,isSpot} from '../src/game/securities-data.mjs';
@@ -28,9 +28,10 @@ test('the exchange starts with twelve active listings and keeps all listings sea
   const state=initial(),market=detail(state,null);
   const active=stocks.filter(asset=>!asset.archiveOnly);
   const listed=stocks.filter(asset=>!asset.archiveOnly&&asset.kind==='주식');
+  const quoted=findRows(state).slice(0,12).filter(({i})=>!leveragedPurchaseLock(state,i)).length;
   assert.equal(listed.length,16);
   assert.equal(market.match(/data-live-symbol="\d+"/g).length,12);
-  assert.equal(market.match(/class="bk-spark"/g).length,12);
+  assert.equal(market.match(/class="bk-spark"/g).length,quoted);
   assert.match(market,/class="bk-show-more" aria-controls="bk-explore-list" aria-expanded="false">펼치기<\/button>/);
   assert.equal(findRows(state).length,active.length);
   for(const fund of active.filter(asset=>asset.reference)){
@@ -38,7 +39,7 @@ test('the exchange starts with twelve active listings and keeps all listings sea
     assert.ok(existsSync(new URL('../public/'+path,import.meta.url)),path);
   }
   assert.match(market,/data-tab="market\/calendar" aria-label="캘린더"/);
-  assert.match(market,/aria-label="시장 지수".*한국지수.*data-act="market-search" aria-haspopup="dialog".*i-search.*aria-label="캘린더"/);
+  assert.match(market,/aria-label="시장 지수 및 원·달러 환율".*한국지수.*data-act="market-search" aria-haspopup="dialog".*i-search.*aria-label="캘린더"/);
   assert.match(market,/<header class="bk-toolbar view-heading"><div class="bk-index-ticker"/);
   assert.match(market,/aria-label="캘린더".*?<\/button><button[^>]*data-act="shop" aria-haspopup="dialog" aria-label="암시장"[^>]*>.*?i-black-market/);
   assert.doesNotMatch(market,/<h1>거래소<\/h1>/);
@@ -53,7 +54,7 @@ test('the exchange starts with twelve active listings and keeps all listings sea
   assert.doesNotMatch(calendar,/이전 달|다음 달|\d+년 \d+월|bk-search|bk-results|data-act="chat-share"/);
   const firstRow=market.slice(market.indexOf('class="bk-listrow"'));
   const changes=[...firstRow.matchAll(/<small data-live-change=""><span class="bk-quote-move (bk-\w+)">([^]*?)<\/small>/g)];
-  assert.equal(changes.length,12);
+  assert.equal(changes.length,quoted);
   for(const [,tone,content] of changes){
     assert.doesNotMatch(content,/[+-]\d/);
     if(tone==='bk-flat')assert.doesNotMatch(content,/bk-quote-triangle/);
@@ -78,7 +79,7 @@ test('the exchange starts with twelve active listings and keeps all listings sea
   assert.match(foreign,/data-value="KRW" aria-pressed="true"><img[^>]+src="\/art\/flags\/mora.png"[^>]*>원화로 환전/);
   assert.match(foreign,/aria-label="환전할 금액 \(원화\)" inputMode="numeric" placeholder="환전할 금액"[^>]*value="50,000"[^>]*><span aria-hidden="true">원<\/span>/);
   assert.match(foreign,/class="fx-estimate"><span aria-hidden="true">≈<\/span>/);
-  assert.ok(foreign.includes('예상 차감액 </span>'+fmtMoney(fxDebitFor(localRates(state),'USD','KRW',50_000),'USD')));
+  assert.ok(foreign.includes('예상 차감액 </span>'+fmtMoney(fxDebitFor(localRates(state),'USD','KRW',50_000,exchangeSpread(state.mental)),'USD')));
   assert.deepEqual([...foreign.matchAll(/data-act="fx-preset"[^>]*>([^<]+)<\/button>/g)].map(([,label])=>label),
     ['10만','50만','100만','전액']);
   assert.doesNotMatch(foreign,/<select|JPY|CNY|보낼 달러|받을 원화|환전 가능|환전 내역/);
@@ -87,14 +88,30 @@ test('the exchange starts with twelve active listings and keeps all listings sea
   const fromOrder=renderView(FxBody,{state,modal:{...exchangeDraft,amount:'123.45',returning:{i:symbolIndex.ARC}}});
   assert.match(fromOrder,/data-value="USD" aria-pressed="true"><img[^>]+src="\/art\/flags\/arden.png"[^>]*>달러로 환전/);
   assert.match(fromOrder,/<label class="fx-input"><span aria-hidden="true">\$<\/span><input[^>]+aria-label="환전할 금액 \(달러\)" inputMode="decimal"[^>]*value="123.45"/);
-  const rate=html=>html.match(/id="fx-rate">([^<]+)<\/div>/)?.[1];
+  const rate=html=>html.match(/id="fx-rate">([^<]+)<\/span>/)?.[1];
   assert.match(rate(regular),/^1달러 = [\d,.]+원$/);
   assert.equal(rate(fromOrder),rate(regular));
+  assert.equal(rate(foreign),rate(regular));
+  assert.match(regular,/<div class="fx-info"><span id="fx-rate">[^<]+<\/span><span class="fx-fee">수수료 1\.3%<\/span>/);
+  assert.match(foreign,/<span class="fx-fee">수수료 1\.3%<\/span>/);
+  const undiscounted=renderView(FxBody,{state:{...state,mental:0},modal:{...exchangeDraft}});
+  assert.match(undiscounted,/<span class="fx-fee">수수료 1\.5%<\/span>/);
   assert.doesNotMatch(fromOrder,/적용 환율|환전 비용|매수 부족액|환전하고 주문으로/);
   const preset=renderView(FxBody,{state,modal:{...exchangeDraft,sourceAmount:100_000}});
-  const converted=fxQuote(localRates(state),'KRW','USD',100_000);
+  const converted=fxQuote(localRates(state),'KRW','USD',100_000,exchangeSpread(state.mental));
   assert.ok(preset.includes('value="'+converted.received.toFixed(2)+'"'));
   assert.ok(preset.includes('예상 차감액 </span>100,000원'));
+});
+
+test('the USD reading reflects the exchange midpoint and change since the preceding game day',()=>{
+  const state=startLive(null,actualTimestamp(gameDayStart(32)+10*3_600_000));
+  const previous=marketClock(state,-1),comparison=fxRates(previous.day,previous.cursor).USD;
+  const quote=dollarQuote(state);
+  assert.equal(quote.price,localRates(state).USD);
+  assert.equal(quote.pct,100*(quote.price/comparison-1));
+  syncLiveClock(state,actualTimestamp(gameDayStart(32)+16*3_600_000));
+  assert.notEqual(dollarQuote(state).price,quote.price);
+  assert.equal(dollarQuote(state).pct,100*(localRates(state).USD/comparison-1));
 });
 
 test('holdings use the quote rows and show the share of total holdings by market, independent of purchase cost',()=>{
@@ -180,6 +197,22 @@ test('the exchange uses the five icon categories and separates stock venues and 
       handleBroker('bk-fund',{dataset:{value:type}});
       assert.deepEqual(matchingInstruments().map(({a})=>a.code),codes);
     }
+    handleBroker('bk-fund',{dataset:{value:'leverage'}});
+    const selected=detail(state,null);
+    const rows=[...selected.matchAll(/<button type="button" class="bk-instrument"[^>]*data-id="(\d+)"[^>]*>.*?<\/button>/g)];
+    for(const [fund,company] of [['BMEML2','백산칩'],['ARCL3','노스스타'],['HZMAL2','대시 EV']]){
+      const row=rows.find(([,id])=>Number(id)===symbolIndex[fund])?.[0];
+      assert.match(row,/data-locked="".*?class="ico i-lock bk-symbol-lock"/);
+      assert.ok(row.includes(company+' 천만 원 이상 구매시 해금</span>'));
+      assert.doesNotMatch(row,/bk-spark|data-live-price|data-live-change/);
+    }
+    for(const name of ['MOR2','USL2']){
+      const row=rows.find(([,id])=>Number(id)===symbolIndex[name])?.[0];
+      assert.match(row,/bk-spark.*data-live-price.*data-live-change/);
+    }
+    const lockedDetail=detail(state,symbolIndex.BMEML2);
+    assert.match(lockedDetail,/class="bk-locked-order".*백산칩 천만 원 이상 구매시 해금/);
+    assert.doesNotMatch(lockedDetail,/data-act="trade" data-side="buy"/);
     handleBroker('bk-group',{dataset:{value:'coin'}});
     assert.deepEqual(matchingInstruments().map(({a})=>a.code),['BIT']);
     assert.match(detail(state,null),/냥이코인 종목 상세[^>]*>.*?class="bk-badge-art bk-pixel-mark" src="\/art\/companies\/nyan\.webp"/);
@@ -329,7 +362,7 @@ test('the fear and greed index accounts for this instrument’s volatility and l
   assert.match(screen,/<canvas class="bk-sentiment-dial" [^>]*aria-hidden="true"><\/canvas>/);
   const scale=screen.match(/class="bk-sentiment-ticks">(.*?)<\/div>/)[1];
   assert.deepEqual([...scale.matchAll(/>(\d+)<\/span>/g)].map(([,value])=>Number(value)),[0,25,50,75,100]);
-  assert.match(screen,/<h2>공포·탐욕 지수<\/h2><span class="term-label"><button[^>]*aria-label="공포·탐욕 지수 설명"/);
+  assert.match(screen,/<h2>공포·탐욕 지수<\/h2><span class="term-label" data-icon-only="true"><button[^>]*aria-label="공포·탐욕 지수 설명"/);
   assert.match(screen,/class="bk-sentiment-history" aria-label="최근 거래일 마감 지수"/);
   assert.equal(screen.match(/class="bk-sentiment-history-score"/g).length,5);
   assert.doesNotMatch(screen,/bk-sentiment-card|bk-sentiment-steps/);

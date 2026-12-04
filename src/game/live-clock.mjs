@@ -24,8 +24,16 @@ function retainLegacyActivity(state,wall){
   state.history=state.history.map(convert);
   if(state.salaryNegotiation)state.salaryNegotiation={...state.salaryNegotiation,day:state.salaryNegotiation.day+offset};
   if(state.salaryHistory)state.salaryHistory=state.salaryHistory.map(row=>({...row,day:row.day+offset}));
-  if(state.workshopShifts)state.workshopShifts=state.workshopShifts.map(row=>({...row,
-    day:state.phase==='open'&&row.day===state.day?wall.day:row.day+offset}));
+  if(state.mentalFocus)state.mentalFocus={...state.mentalFocus,
+    day:state.phase==='open'&&state.mentalFocus.day===state.day?wall.day:state.mentalFocus.day+offset};
+  if(state.workshopShifts)state.workshopShifts=state.workshopShifts.map(row=>{
+    const today=state.phase==='open'&&row.day===state.day;
+    const day=today?wall.day:row.day+offset;
+    if(row.seq===undefined)return {...row,day};
+    if(!today)return {...row,day,step:legacyStep(row.step)};
+    const minute=Math.max(0,wall.minute-Math.max(0,state.cursor-row.step)*5);
+    return {...row,day,step:Math.floor(minute/5),minute};
+  });
   if(state.rehabilitationSession)state.rehabilitationSession={...state.rehabilitationSession,day:state.rehabilitationSession.day+offset};
   for(const key of ['rehabilitationPayments','rehabilitationSettlements']){
     if(state[key])state[key]=state[key].map(row=>({...row,day:row.day+offset,step:legacyStep(row.step)}));

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {glassesPrice,buyGlasses,forecastWithGlasses,hasGlasses} from '../src/game/ai-glasses.mjs';
+import {glassesPrice,buyGlasses,forecastWithGlasses,glassesCount,hasGlasses} from '../src/game/ai-glasses.mjs';
+import {claimHomeGift,giftInterval,giftLifetime,homeGiftTiming} from '../src/game/home-gift.mjs';
 import {closedAmounts,reviewValues} from '../src/game/day-report.mjs';
 import {householdLedger} from '../src/game/status.mjs';
-import {grossAssets,initial,placeOrder} from '../src/game/market.mjs';
+import {grossAssets,initial,loadable,placeOrder} from '../src/game/market.mjs';
 import {accountTick} from '../src/game/clock-calendar.mjs';
 import {quoteInfo} from '../src/game/tape.mjs';
 import {symbolIndex} from '../src/game/world.mjs';
@@ -76,4 +77,33 @@ test('one prediction consumes the glasses across symbols and reloads, with one u
   buy(flat);
   assert.equal(forecastWithGlasses(flat,symbolIndex.MOON,fail).up,null);
   assert.ok(hasGlasses(flat));
+});
+
+test('each timed home gift grants one free use that persists and can be spent independently',()=>{
+  const now=Date.UTC(2026,11,4),original={...at(17,723),homeGift:{startedAt:now,glasses:0}};
+  assert.equal(homeGiftTiming(now,undefined,now).remaining,giftLifetime);
+  assert.equal(claimHomeGift(original,now,now-1),null);
+  assert.equal(claimHomeGift(original,now,now+giftLifetime),null);
+  const first=claimHomeGift(original,now,now+giftLifetime-1);
+  assert.equal(glassesCount(original),0);
+  assert.equal(first.cash,original.cash);
+  assert.equal(first.cashSequence,original.cashSequence);
+  assert.equal(glassesCount(first),1);
+  assert.equal(householdLedger(first).some(row=>row.type==='shop'),false);
+  assert.equal(reviewValues(first).extras,0);
+  const reload=JSON.parse(JSON.stringify(first));
+  assert.equal(loadable(reload),true);
+  assert.equal(claimHomeGift(reload,now,now+giftLifetime-1),null);
+  assert.equal(claimHomeGift(reload,now,now+giftInterval),null);
+  const second=claimHomeGift(reload,now+giftInterval,now+giftInterval);
+  assert.equal(glassesCount(second),2);
+  assert.equal(hasGlasses(second),true);
+  const index=symbolIndex.BMEM;
+  assert.notEqual(forecastWithGlasses(second,index,()=>0)?.up,null);
+  assert.equal(glassesCount(second),1);
+  assert.notEqual(forecastWithGlasses(second,index,()=>0)?.up,null);
+  assert.equal(hasGlasses(second),false);
+  assert.equal(forecastWithGlasses(second,index),null);
+  assert.ok(loadable(second));
+  assert.equal(loadable({...reload,homeGift:{...reload.homeGift,claimedAt:now+1}}),false);
 });

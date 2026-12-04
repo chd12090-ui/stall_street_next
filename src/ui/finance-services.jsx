@@ -12,16 +12,20 @@ const quantity=n=>Math.abs(n).toLocaleString('ko-KR',{maximumFractionDigits:8});
 function ServiceForm({offer}){
   const {id,description,targets,selected,cost,available,terms,status,success,action,disabled,quoted}=offer;
   const targetId=id+'-target';
+  const isIntimidation=id==='intimidation';
+  const balanceLine=<div><dt>사용 가능한 돈</dt><dd>{fmtMoney(available)}</dd></div>;
   return <form id={id+'-form'} className="desk-service-form">
     <p className="desk-service-description">{description}</p>
-    <div className="desk-service-target"><label htmlFor={targetId+'-trigger'}>대상 친구</label>
-      <Select aria-label="대상 친구" id={targetId} name="target" value={selected}>{targets.map(({value,label})=><option key={value} value={value}>{label}</option>)}</Select>
+    <div className="desk-service-quote">
+      <div className="desk-service-target"><label htmlFor={targetId+'-trigger'}>대상 친구</label>
+        <Select aria-label="대상 친구" id={targetId} name="target" value={selected}>{targets.map(({value,label})=><option key={value} value={value}>{label}</option>)}</Select>
+      </div>
+      <dl className="desk-service-cost">
+        <div><dt>이용 비용</dt><dd>{fmtMoney(cost)}</dd></div>
+        {!isIntimidation&&balanceLine}
+      </dl>
     </div>
-    <dl className="desk-service-cost">
-      <div><dt>이용 비용</dt><dd>{fmtMoney(cost)}</dd></div>
-      <div><dt>사용 가능한 돈</dt><dd>{fmtMoney(available)}</dd></div>
-    </dl>
-    <p className="desk-service-terms">{terms}</p>
+    {isIntimidation?<dl className="desk-service-available">{balanceLine}</dl>:<p className="desk-service-terms">{terms}</p>}
     {status&&<p className="desk-service-status" role="status">{status}</p>}
     {success&&<p className="desk-service-description" role="status">{success}</p>}
     <button type="submit" className="btn primary full" data-cost={quoted?cost:undefined} disabled={disabled}>{action}</button>

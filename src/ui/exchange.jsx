@@ -4,18 +4,18 @@ import * as terminal from '../game/terminal.mjs';
 import {marketQuotes,chartReadouts} from '../game/exchange-events.mjs';
 import {quoteInfo,quoteTrend} from '../game/tape.mjs';
 import {stocks,symbolIndex} from '../game/world.mjs';
-import {localRates} from '../game/market.mjs';
+import {dollarQuote,leveragedPurchaseLock,localRates} from '../game/market.mjs';
 import {hasGlasses} from '../game/ai-glasses.mjs';
 import {cash,cls,number} from '../game/broker-data.mjs';
 import {ActivityLinks} from './accounts.jsx';
 import {countries} from '../game/atlas-data.mjs';
 import {watch} from '../game/discovery.mjs';
 import {Flag} from './news-marks.jsx';
-import {InstrumentListRow,QuoteChange} from './exchange-list.jsx';
+import {InstrumentArt,InstrumentListRow,QuoteChange} from './exchange-list.jsx';
 import {TradeActivityPanel,SentimentPanel,InstrumentInfo,InstrumentNews} from './exchange-panels.jsx';
 import {FriendActivity} from './exchange-friend-activity.jsx';
 import {BrokerAccount} from './exchange-account.jsx';
-import {Select,useFundHistory,useViewUpdate,ShareButton,CompanyMark} from './exchange-controls.jsx';
+import {Select,useFundHistory,useViewUpdate,ShareButton} from './exchange-controls.jsx';
 import {Icon,Sheet} from './controls.jsx';
 import {ExchangeCalendar} from './exchange-calendar.jsx';
 export {NewsPage} from './newspaper.jsx';
@@ -25,7 +25,10 @@ const view=broker.brokerView;
 const marketIndices=[symbolIndex.HRIDX,symbolIndex.AMIDX];
 const indexRefreshMs=900,readingsPerIndex=5;
 const collapsedResultCount=12;
-const readIndexQuotes=state=>marketIndices.map(index=>quoteInfo(state,index));
+const readIndexQuotes=state=>[
+  ...marketIndices.map(index=>({label:stocks[index].name,...quoteInfo(state,index)})),
+  {label:'원·달러 환율',unit:'원',...dollarQuote(state)},
+];
 function Favorite({index}){
   const asset=stocks[index],saved=watch.has(asset.code);
   return <button type="button" className="bk-fave" data-act="favorite" data-value={asset.code} aria-label={asset.name+' 관심 '+(saved?'해제':'추가')}
@@ -47,9 +50,11 @@ function Results({initial,scope}){
   ranking.current={scope,visible};
   return <div id="bk-results" ref={root}>
     <div className="bk-listcap"><span>종목 <b>{total}</b></span></div>
-    <div id="bk-explore-list">{(expanded?visible:visible.slice(0,collapsedResultCount)).map(({a,i,q,rate:quoteRate},rank)=>
-      <InstrumentListRow key={i} asset={a} index={i} rank={rank+1}
-        trend={quoteTrend(state,i,q)} price={cash(q.price*quoteRate/rate,view.money)} pct={q.pct}/>)}</div>
+    <div id="bk-explore-list">{(expanded?visible:visible.slice(0,collapsedResultCount)).map(({a,i,q,rate:quoteRate},rank)=>{
+      const lock=leveragedPurchaseLock(state,i);
+      return <InstrumentListRow key={i} asset={a} index={i} rank={rank+1} lock={lock}
+        trend={lock?undefined:quoteTrend(state,i,q)} price={lock?undefined:cash(q.price*quoteRate/rate,view.money)} pct={q.pct}/>;
+    })}</div>
     {total>collapsedResultCount&&<button type="button" className="bk-show-more" aria-controls="bk-explore-list"
       aria-expanded={expanded} onClick={()=>setExpanded(open=>!open)}>{expanded?'접기':'펼치기'}</button>}
     {!total&&<p className="bk-empty">조건에 맞는 종목이 없어.</p>}</div>;
@@ -58,10 +63,10 @@ function Account({initial}){
   const state=useViewUpdate(initial,marketQuotes);
   return <BrokerAccount state={state}/>;
 }
-function IndexReading({index,quote,outgoing=false}){
-  return <span className="bk-index-line" data-outgoing={outgoing?'':undefined} aria-hidden={outgoing||undefined}>
-    <b>{stocks[index].name}</b><span>{number(quote.price,2)}</span>
-    <QuoteChange className="bk-index-change" value={quote.pct}/>
+function IndexReading({quote:{label,price,pct,unit},outgoing=false}){
+  return <span className="bk-index-line" data-currency={unit?'':undefined} data-outgoing={outgoing?'':undefined} aria-hidden={outgoing||undefined}>
+    <b>{label}</b><span>{number(price,2)}{unit}</span>
+    <QuoteChange className="bk-index-change" value={pct}/>
   </span>;
 }
 function IndexTicker({initial}){
@@ -78,12 +83,13 @@ function IndexTicker({initial}){
     },indexRefreshMs);
     return ()=>clearInterval(timer);
   },[]);
-  const step=Math.floor(frame.reading/readingsPerIndex),current=step%marketIndices.length;
-  const previous=(current+marketIndices.length-1)%marketIndices.length;
-  return <div className="bk-index-ticker" role="group" aria-label="시장 지수">
+  const {quotes}=frame;
+  const step=Math.floor(frame.reading/readingsPerIndex),current=step%quotes.length;
+  const previous=(current+quotes.length-1)%quotes.length;
+  return <div className="bk-index-ticker" role="group" aria-label="시장 지수 및 원·달러 환율">
     <div className="bk-index-window" key={current} data-moving={step>0?'':undefined}>
-      {step>0&&<IndexReading index={marketIndices[previous]} quote={frame.quotes[previous]} outgoing/>}
-      <IndexReading index={marketIndices[current]} quote={frame.quotes[current]}/>
+      {step>0&&<IndexReading quote={quotes[previous]} outgoing/>}
+      <IndexReading quote={quotes[current]}/>
     </div>
   </div>;
 }
@@ -99,11 +105,14 @@ export function MarketSearchSheet({state:initial}){
     </label>
     {query.trim()&&<p className="bk-search-count" role="status">{results.length?'검색 결과 '+results.length+'개':'검색 결과가 없어요'}</p>}
     {results.length>0&&<ul className="bk-search-results" aria-label="종목 검색 결과">
-      {results.map(({a,i})=><li key={a.code}><button type="button" data-act="symbol" data-id={i}>
-        <span className="bk-mark" aria-hidden="true"><CompanyMark asset={a}/></span>
-        <span className="bk-search-name"><b>{a.name}</b>{!a.indexTracker&&<small>{a.ticker}</small>}</span>
-        <strong>{cash(quoteInfo(state,i).price,a.currency)}</strong>
-      </button></li>)}
+      {results.map(({a,i})=>{
+        const lock=leveragedPurchaseLock(state,i);
+        return <li key={a.code}><button type="button" data-act="symbol" data-id={i} data-locked={lock?'':undefined}>
+          <InstrumentArt asset={a} locked={Boolean(lock)}/>
+          <span className="bk-search-name"><b>{a.name}</b>{!a.indexTracker&&<small>{a.ticker}</small>}</span>
+          {lock?<span className="bk-lock-requirement">{lock}</span>:<strong>{cash(quoteInfo(state,i).price,a.currency)}</strong>}
+        </button></li>;
+      })}
     </ul>}
   </Sheet>;
 }
@@ -136,11 +145,11 @@ function Overview({initial:state}){
   const scope=broker.matchingInstruments();
   return <div className="broker bk-overview" role="region" aria-label="거래소"><header className="bk-toolbar view-heading">
     <IndexTicker initial={state}/>
-    <div className="bk-toolbar-actions">
-      <button className="bk-toolbar-button" type="button" data-act="market-search"
+    <div className="view-toolbar-actions">
+      <button className="view-toolbar-button" type="button" data-act="market-search"
         aria-haspopup="dialog" aria-label="종목 검색 열기" title="종목 검색"><Icon name="search"/></button>
-      <button className="bk-toolbar-button" type="button" data-act="tab" data-tab="market/calendar" aria-label="캘린더" title="캘린더"><Icon name="calendar"/></button>
-      <button className="bk-toolbar-button" type="button" data-act="shop" aria-haspopup="dialog" aria-label="암시장" title="암시장"><Icon name="black-market"/></button>
+      <button className="view-toolbar-button" type="button" data-act="tab" data-tab="market/calendar" aria-label="캘린더" title="캘린더"><Icon name="calendar"/></button>
+      <button className="view-toolbar-button" type="button" data-act="shop" aria-haspopup="dialog" aria-label="암시장" title="암시장"><Icon name="black-market"/></button>
     </div></header>
     <svg className="bk-spark-ink" width="0" height="0" aria-hidden="true" focusable="false"><defs>
       <linearGradient id="bk-trend-fill" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="3" y2="30">
@@ -235,10 +244,17 @@ function Quote({initial,index}){
 }
 function OrderActions({initial,index}){
   const state=useViewUpdate(initial,marketQuotes),a=stocks[index],quantity=state.holdings[index],order=state.orders[index];
+  const lock=leveragedPurchaseLock(state,index);
   if(a.archiveOnly&&!quantity&&!order)return <div className="bk-order-actions"><div className="bk-closed"><b>이전 상장 종목</b><span>시세 조회</span></div></div>;
   return <div className="bk-order-actions">
-    <div className="bk-order-buttons"><button type="button" className="sell ui-control ui-compact" data-act="trade" data-side="sell" data-id={index} disabled={a.archiveOnly&&!quantity}>판매하기</button>
-      <button type="button" className="buy ui-control ui-compact" data-act="trade" data-side="buy" data-id={index} disabled={a.archiveOnly}>{a.archiveOnly?'구매 종료':'구매하기'}</button></div></div>;
+    {lock&&<div className="bk-locked-order"><Icon name="lock"/>{lock}</div>}
+    {(!lock||quantity>0)&&<div className="bk-order-buttons">
+      <button type="button" className="sell ui-control ui-compact" data-act="trade" data-side="sell" data-id={index} disabled={a.archiveOnly&&!quantity}>판매하기</button>
+      <button type="button" className="buy ui-control ui-compact" data-act="trade" data-side="buy" data-id={index} disabled={a.archiveOnly||Boolean(lock)}>
+        {a.archiveOnly?'구매 종료':lock?'구매 잠김':'구매하기'}
+      </button>
+    </div>}
+  </div>;
 }
 function MarketBack({label}){
   return <button className="detail-back bk-back" type="button" data-act="tab" data-tab="market" aria-label={label}>

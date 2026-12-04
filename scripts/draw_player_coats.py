@@ -51,7 +51,6 @@ TUXEDO_HOME_PAWS = {
     'lounging-body': ((3,25,8,29),(18,21,22,24)),
     'lounging-phone': ((3,26,7,28),),
     'lounging-far-arm': ((24,20,27,22),),
-    'cradled-phone': ((2,25,5,28),),
     'supporting-paw': ((8,26,11,28),),
     'scrolling-paw': ((7,22,10,25),),
     'tapping-paw': ((8,23,11,25),),

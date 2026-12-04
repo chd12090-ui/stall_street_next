@@ -5,6 +5,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageEnhance
 
+from draw_pixel_animals import GUIDE_CATS
 from draw_pixel_scenes import SIZE, box, slab, stroke
 
 ART = Path(__file__).resolve().parent / 'artwork'
@@ -37,7 +38,7 @@ def chairman_frame(image, draw):
     image.paste(chairman_canvas(), (16, 65))
 
 
-def lender(draw, pose):
+def lender(draw, pose, pupil_offset=2):
     slab(draw, [(34, 124), (34, 114), (39, 114), (39, 109), (45, 109),
                 (45, 106), (65, 106), (65, 109), (71, 109), (71, 114),
                 (74, 114), (74, 124)], '#62625b')
@@ -69,11 +70,71 @@ def lender(draw, pose):
             box(draw, (x, y + 1, x + 3, y + 1), '#353433')
         else:
             box(draw, (x, y, x + 3, y + 1), '#d3a478')
-            box(draw, (x + 2, y, x + 2, y + 1), '#393634')
+            pupil = x + pupil_offset
+            box(draw, (pupil, y, pupil, y + 1), '#393634')
     box(draw, (53, 98, 56, 100), '#866664')
     box(draw, (54, 101, 55, 103), '#393633')
     box(draw, (54, 103, 59, 103), '#393633')
     box(draw, (59, 102, 60, 102), '#393633')
+
+
+def paint_intimidation():
+    image = Image.new('RGBA', (88, 49))
+    draw = ImageDraw.Draw(image)
+    tuxedo = GUIDE_CATS['avatar-3']
+    jacket, seam = '#62625b', '#545552'
+
+    # The sleeve crosses the tuxedo cat's back and the paw hangs over the far shoulder.
+    slab(draw, [(9, 36), (9, 33), (13, 33), (13, 30), (29, 30), (29, 32), (45, 32),
+                (45, 29), (59, 29), (59, 39), (44, 39), (44, 37), (15, 37), (15, 39), (9, 39)], jacket)
+    box(draw, (20, 35, 48, 37), seam)
+    box(draw, (13, 30, 23, 31), '#777367')
+
+    boss = Image.new('RGBA', SIZE)
+    face = ImageDraw.Draw(boss)
+    lender(face, 0, pupil_offset=1)
+    box(face, (59, 101, 61, 102), '#393633')
+    box(face, (55, 103, 59, 104), '#393633')
+    box(face, (57, 103, 59, 103), '#d8c6a7')
+    box(face, (40, 80, 41, 80), '#847368')
+    box(face, (38, 87, 39, 88), '#70615d')
+    image.alpha_composite(boss.crop((33, 78, 75, 125)), (43, 1))
+
+    # The tuxedo cat ducks its head and lifts a paw in surprise.
+    slab(draw, [(12, 49), (12, 43), (15, 43), (15, 37), (19, 37), (19, 33), (32, 33),
+                (32, 35), (37, 35), (37, 39), (40, 39), (40, 48), (28, 48), (28, 49)], tuxedo.coat)
+    box(draw, (13, 43, 17, 48), tuxedo.shade)
+    slab(draw, [(22, 33), (34, 33), (34, 39), (32, 39), (32, 44), (27, 44), (27, 41), (24, 41)], tuxedo.muzzle)
+    slab(draw, [(11, 19), (11, 12), (14, 12), (14, 14), (17, 14), (17, 17), (28, 17),
+                (28, 14), (31, 14), (31, 12), (34, 12), (34, 10), (37, 10), (37, 18),
+                (39, 18), (39, 22), (41, 22), (41, 29), (38, 29), (38, 32), (35, 32),
+                (35, 35), (20, 35), (20, 33), (16, 33), (16, 30), (12, 30), (12, 26), (10, 26), (10, 19)], tuxedo.coat)
+    box(draw, (12, 14, 13, 18), '#6b747a')
+    box(draw, (34, 13, 35, 17), '#69585c')
+    box(draw, (34, 19, 38, 24), tuxedo.shade)
+    slab(draw, [(26, 20), (28, 20), (28, 24), (31, 24), (31, 26), (37, 26), (37, 30),
+                (34, 30), (34, 34), (23, 34), (23, 32), (19, 32), (19, 28), (23, 28), (23, 26), (26, 26)], tuxedo.muzzle)
+    stroke(draw, [(16, 22), (19, 23), (20, 24), (17, 25)], '#302c31')
+    stroke(draw, [(30, 21), (32, 22), (33, 23), (30, 24)], '#302c31')
+    box(draw, (27, 26, 29, 27), '#967266')
+    box(draw, (27, 28, 31, 32), '#382e31')
+    box(draw, (28, 31, 30, 32), '#bf8c7d')
+    box(draw, (28, 28, 30, 28), '#fff2d7')
+
+    slab(draw, [(8, 33), (13, 33), (13, 34), (16, 34), (16, 38), (14, 38), (14, 40),
+                (10, 40), (10, 39), (8, 39)], '#4a4845')
+    box(draw, (8, 33, 12, 34), '#746960')
+    box(draw, (11, 37, 12, 39), '#3e3e3d')
+    slab(draw, [(35, 44), (35, 40), (38, 40), (38, 36), (39, 36), (39, 33), (43, 33),
+                (43, 38), (42, 38), (42, 42), (40, 42), (40, 44)], tuxedo.muzzle)
+    box(draw, (40, 34, 40, 37), '#c8bca7')
+    box(draw, (37, 41, 40, 43), '#c8bca7')
+
+    box(draw, (8, 4, 9, 5), '#d8ba8b')
+    box(draw, (10, 6, 11, 7), '#d8ba8b')
+    box(draw, (4, 10, 6, 11), '#d8ba8b')
+    box(draw, (7, 11, 8, 12), '#d8ba8b')
+    return image
 
 
 def paint_office(pose=0):

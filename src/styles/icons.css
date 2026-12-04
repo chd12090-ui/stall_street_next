@@ -21,7 +21,6 @@
 .i-pin{--pic:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAATklEQVR42sWSwQoAIAhDnfT/v1z30PIh0Y46h86ZNaGkPqt8B8Nhz8FwyNGhqYu4shMQ/gsM4nhlA9H8PPFAJL0OIy7yBVVE2x4Yzf6OBQJFCR9fcjt+AAAAAElFTkSuQmCC")}
 .i-plus{--pic:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAJUlEQVR42mNgGPbgPxTjBEyU2jDwBjBi8TNJ+phGY4H2YTAEAADypgUMluKMqgAAAABJRU5ErkJggg==")}
 .i-receipt{--pic:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAN0lEQVR42mNgoBAwovH/k6qPiVIXUGwAC5Few+lFmrng/6AMg/90dQH9wmDgDcDl//94+NR1AQAw2wkengEWLgAAAABJRU5ErkJggg==")}
-.i-spending{--pic:url('/art/glyphs/spending.svg')}
 .i-black-market{--pic:url('/art/glyphs/black-market.svg')}
 .i-reload{--pic:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAVElEQVR42q2SwQ3AMAwCD6v7r+x+K7eJHFO+ziEUgLkSIBwY4NodOwoHrgmesLrJwoHrg5x84rQFuQa4BlmHJDdBHuwgvwzUrOxVt4ZLXLagE/gX3fq9ExTLocxwAAAAAElFTkSuQmCC")}
 .i-shield{--pic:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAT0lEQVR42rWSWxIAMAQDE9P7X1kvUJr04ZOxEQD7yK4YYnMJoapU9QcuwwVQBVDMYThqLyykCshfS2wBNMfnagL1sfjlleGqu755uuj2pBN3wg0agbhoIQAAAABJRU5ErkJggg==")}
@@ -66,4 +65,3 @@
 .i-friend-invite{--pic:url('/art/glyphs/friend-invite.svg')}
 .i-gear{--pic:url('/art/glyphs/gear.svg')}
 .i-trophy{--pic:url('/art/glyphs/trophy.svg')}
-.i-shareholder-meeting{--pic:url('/art/glyphs/shareholder-meeting.png')}

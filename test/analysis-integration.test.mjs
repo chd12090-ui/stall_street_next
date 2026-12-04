@@ -62,14 +62,14 @@ test('instrument information uses metric tiles and period switches, and the char
     assert.match(info,new RegExp('>'+label+'</h2>'));
   }
   assert.match(info,/>PER<.*>PBR<.*>PSR</);
-  assert.match(info,/^<div class="bk-financials"><section[^>]*aria-labelledby="bk-investment-heading".*투자 지표<\/h2>.*시가총액.*배당수익률.*PBR.*PER.*ROE.*PSR.*가치평가지표<\/h2>/);
+  assert.match(info,/^<div class="bk-financials"><section[^>]*aria-labelledby="bk-investment-heading".*투자 지표<\/h2>.*가치평가지표<\/h2>/);
   const tiles=info.match(/<dl class="bk-investment-metrics">(.*?)<\/dl>/)[1];
-  assert.equal(tiles.match(/<div>/g).length,6);
+  assert.deepEqual([...tiles.matchAll(/<dt>([^<]+)<\/dt>/g)].map(([,label])=>label),['시가총액','배당수익률','ROE']);
   assert.doesNotMatch(tiles,/term-help/);
   const investmentHeading=info.match(/<header class="bk-finance-heading"><h2 id="bk-investment-heading">.*?<\/header>/)[0];
   assert.match(investmentHeading,/aria-label="투자 지표 설명" aria-expanded="false"/);
   assert.deepEqual([...investmentHeading.matchAll(/role="listitem"><b>([^<]+):<\/b><span>/g)].map(([,label])=>label),
-    ['시가총액','배당수익률','PBR','PER','ROE','PSR']);
+    ['시가총액','배당수익률','ROE']);
   const valuationHeading=info.match(/<header class="bk-finance-heading"><h2 id="bk-valuation-heading">.*?<\/header>/)[0];
   assert.match(valuationHeading,/aria-label="가치평가지표 설명" aria-expanded="false"/);
   assert.match(valuationHeading,/산업 평균:<\/b><span>같은 산업에서 동일한 기간/);
@@ -135,17 +135,17 @@ test('settlement opens a dedicated breakdown from the button beside confirmation
   assert.equal((report.match(/<select /g)||[]).length,1);
   assert.match(report,/<option value="4" selected="">Day 3<\/option>/);
   assert.match(report,/<div class="day-spending settlement-report"><div class="spent-total"><span>.*?순자산 합계<\/span><strong>5,098,960원<\/strong>/);
-  assert.match(report,/<dl class="day-expense-lines settlement-highlights">.*소득<\/dt><dd>120,000원.*소비<\/dt><dd>46,800원.*투자 손익<\/dt><dd>\+11,000원<\/dd>/);
+  assert.match(report,/<dl class="day-expense-lines settlement-highlights">.*소득<\/dt><dd>120,000원.*소비<\/dt><dd>16,800원.*투자 손익<\/dt><dd>\+11,000원<\/dd>/);
   assert.doesNotMatch(report,/<details|<summary|<h3>투자 손익|실시간 소비|급여 입금 합계/);
   assert.match(report,/<footer class="settlement-actions"><button[^>]+data-act="settlement-view" data-value="details">자세히 보기<\/button><button[^>]+data-act="dismiss">확인<\/button>/);
   const detail=renderView(SettlementSummary,{state:withHistory,day:4,detailed:true});
   assert.match(detail,/<h2 id="dialog-title"[^>]*>정산 상세<\/h2>/);
   assert.match(detail,/<option value="4" selected="">Day 3<\/option>/);
-  assert.match(detail,/<h3>소득<\/h3>.*?고정급 입금<\/dt><dd>100,000원.*?성과급 입금<\/dt><dd>20,000원.*?<h3>기타 입금<\/h3>.*?받은 배당금/);
+  assert.match(detail,/<h3>소득 및 저축<\/h3>.*?고정급 입금<\/dt><dd>100,000원.*?성과급 입금<\/dt><dd>20,000원.*?<h3>기타 입금<\/h3>.*?받은 배당금/);
   const spending=detail.match(/<h3>소비<\/h3>(.*?)<\/section>/)?.[1];
   assert.ok(spending);
   assert.deepEqual([...spending.matchAll(/<dt>([^<]+)<\/dt><dd>([^<]+)<\/dd>/g)].map(match=>match.slice(1)),[
-    ['실시간 소비','30,000원'],['이전 소비 기록','3,000원'],['협박 비용','600원'],['살굿 제물','1,000원'],
+    ['이전 소비 기록','3,000원'],['협박 비용','600원'],['살굿 제물','1,000원'],
     ['AI 안경 구매','2,000원'],['삼색냥 해금','4,000원'],['2차 하청 직원 고용','5,000원'],
     ['염탐 보고서 발급','700원'],['일반 환전 비용','250원'],['자동 환전 비용','20원'],['납부한 대출 이자','230원'],
   ]);

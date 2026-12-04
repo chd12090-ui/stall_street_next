@@ -21,6 +21,8 @@
     <g id="torso" data-part="body" transform="translate(8 48) scale(4)">
       <path fill="#8a98a0" d="M4 2H11V3H13V5H14V6H17V7H18V8H19V9H20V10H21V12H22V15H23V18H22V20H20V21H8V20H5V19H3V18H2V16H2V10H3V5H4Z" />
       <path fill="#8a98a0" d="M8 12H11V13H11V18H10V20H9V21H6V21H6V20H7V19H7V15H8Z" />
+      <path fill="#8a98a0" d="M6 9H8V11H7V12H6V14H5V16H4V17H2V16H0V14H1V13H2V11H4V10H6Z" />
+      <path fill="#70828d" d="M5 14H6V15H5V16H4V17H2V16H3V15H5Z" />
       <path fill="#5b6d7d" d="M16 10h3v1h-3Z M18 11h2v1h-2Z" />
     </g>
     <g id="front-paw" data-part="body" transform="translate(8 48) scale(4)">
@@ -66,7 +68,6 @@
       <path fill="#423633" d="M3 9h3v1H3z M11 9h3v1h-3z" />
     </g>
     <g id="cradled-phone" data-part="body" transform="scale(4)">
-      <path fill="#70828d" d="M5 21H9V24H8V26H7V28H6V29H4V28H2V26H3V25H4V23H5Z" />
       <use href="#phone-back" x="2" y="23" />
       <path fill="#babcad" d="M3 25H4V27H5V28H3V27H2V26H3Z" />
     </g>

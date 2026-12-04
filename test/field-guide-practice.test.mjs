@@ -119,24 +119,24 @@ for(const {qty,cost,cashLeft,value,gain} of orders){
   });
 }
 
-test('mental practice demonstrates spending changes and requires recovery before the closing scene',()=>{
+test('mental practice demonstrates a change in fee discounts and requires recovery before the closing scene',()=>{
   const traded={...ready,qty:1,filled:true,conclusion:'valuation'};
   assert.match(render('stakes',traded),/투자만 알면 된다고\?/);
   assert.match(render('mental',traded),/손실 상태로 시간 보내기/);
-  assert.match(render('mental',traded),/정신력이 낮아질수록 과소비가 심해진다/);
+  assert.match(render('mental',traded),/정신력이 높을수록 혜택이 커진다/);
   assert.match(render('mental',traded),/class="guide-loss-icon"/);
   assert.doesNotMatch(render('mental',traded),/순자산 100만 원 예시/);
   assert.doesNotMatch(render('mental',traded),/data-guide-sound=/);
   const drained={...traded,mental:'drained'};
   const cost=render('mental',drained);
-  assert.match(cost,/216원.*294원.*분당 78원 증가/);
+  assert.match(cost,/주식 매매 수수료 할인.*15%.*13%/);
   assert.match(cost,/data-guide-sound="petRecovery">자정 00:00으로 넘기기/);
   assert.match(cost,/빙고.*00:00.*정신력 50점/);
   assert.match(proceed(render('retire',drained)),/disabled/);
   const recovered={...traded,mental:'recovered'};
   const result=render('mental',recovered);
   assert.match(result,/<strong>100<small>/);
-  assert.match(result,/294원.*30원.*분당 264원 감소/);
+  assert.match(result,/회복 전.*13%.*회복 후.*20%/);
   assert.doesNotMatch(result,/data-guide-sound=/);
   assert.doesNotMatch(proceed(result),/disabled/);
   assert.match(render('retire',recovered),/멋지게 은퇴해 보자!/);

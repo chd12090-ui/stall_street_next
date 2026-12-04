@@ -243,7 +243,7 @@ function SubcontractControl({kind,quote,cash,open,locked=false}){
         <span className="sr-only">{hire?'고용 후':'강화 후'} </span><strong>{fmtMoney(quote.nextValue)}</strong></>}</dd>
     </dl>
     <button type="button" className="ui-control ui-primary workshop-upgrade-buy" data-act="workshop-buy"
-      data-kind={kind} data-level={quote.level} disabled={full||locked||shortfall>0||!open}
+      data-kind={kind} data-level={quote.level} data-cost={quote.cost} disabled={full||locked||shortfall>0||!open}
       aria-describedby={status?statusId:undefined}>
       <span>{full?option.complete:option.action}</span>
       {!full&&<strong><Icon name="coin"/>{fmtMoney(quote.cost)}</strong>}

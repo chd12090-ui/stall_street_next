@@ -76,7 +76,6 @@ function GameField() {
   return (
     <section className="field" id="field" aria-label="리듬 조립 게임">
       <div id="count-cue" className="count-cue cue-panel" role="status" hidden>
-        <small id="count-guide" className="cue-label" hidden />
         <span id="count-number" className="cue-number" />
       </div>
       <section className="next-track" id="next-track" aria-label="다음 곡" hidden>
@@ -104,7 +103,6 @@ function WorkshopField({ options, scope, negotiationDue }) {
       onOpenWorkshopMenu: (kind, button) => options.current.onOpenWorkshopMenu(kind, button),
       onPlayingChange: locked => options.current.onPlayingChange(locked),
       getShifts: () => options.current.shifts,
-      getWorkDayLabel: time => options.current.getWorkDayLabel(time),
       getAssemblyPay: () => options.current.getAssemblyPay(),
       getPressEffects: () => options.current.pressEffects,
       getAvatar: () => options.current.avatar,
@@ -153,7 +151,7 @@ function WorkshopField({ options, scope, negotiationDue }) {
           </div>
           <div id="dialog-body" />
           <p id="payout-status" role="status" hidden />
-          <button id="retry-payout" type="button" hidden>성과급 기록 다시 시도</button>
+          <button id="retry-payout" type="button" hidden>성과급 입금 다시 시도</button>
           <div id="dialog-actions" />
         </dialog>
       </div>
@@ -165,12 +163,12 @@ function WorkshopField({ options, scope, negotiationDue }) {
 // The arcade's canvas, keyboard controls and dialogs share the home frame;
 // its original artwork styles are isolated from the other game screens.
 export default function RhythmWorkshop({
-  onReady, onReturn, onPayout, onPlayingChange, onOpenWorkshopMenu, getWorkDayLabel, getAssemblyPay, pressEffects, negotiationDue, scope, initialFocus, avatar=0, shifts = [], children
+  onReady, onReturn, onPayout, onPlayingChange, onOpenWorkshopMenu, getAssemblyPay, pressEffects, negotiationDue, scope, initialFocus, avatar=0, shifts = [], children
 }) {
   const host = useRef(null);
   const [shadow, setShadow] = useState(null);
   const [stylesReady, setStylesReady] = useState(false);
-  const options = {onReady, onPayout, onPlayingChange, onOpenWorkshopMenu, getWorkDayLabel, getAssemblyPay, pressEffects, avatar, shifts, initialFocus};
+  const options = {onReady, onPayout, onPlayingChange, onOpenWorkshopMenu, getAssemblyPay, pressEffects, avatar, shifts, initialFocus};
   const latest = useRef(options);
   useLayoutEffect(() => { latest.current = options; });
   useLayoutEffect(() => {

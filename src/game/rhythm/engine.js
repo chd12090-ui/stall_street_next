@@ -21,18 +21,25 @@ const nowSeconds = () => performance.now() / 1000;
 const audioStartLimit = 1200;
 const lookahead = .14;
 const startupSeconds = 3;
-const startupHold = 1;
-const startupDuration = startupSeconds + startupHold;
 const transitionSeconds = 3;
-const startupCountdown = remaining => Math.max(0,Math.min(startupSeconds,Math.ceil(remaining-startupHold)));
+const startupCountdown = remaining => Math.max(0,Math.min(startupSeconds,Math.ceil(remaining)));
+const bridgeGroove = [
+  [['piston',.54,1]],[],[['hat',.23,1]],[],
+  [['softPulse',.46,1],['rim',.17,1]],[],[['hat',.22,1]],[]
+];
 const rewardComboLimit = 100;
-const rewardGrowth = .75;
-const fullRewardProgress = Math.log1p((rewardComboLimit-1)*rewardGrowth);
+const rewardMilestone = 20;
+const milestoneProgress = (1_000-startingAssemblyPay.perfect)/(maxAssemblyPay.perfect-startingAssemblyPay.perfect);
 
 function comboReward(base,cap,combo) {
-  // Log growth reaches about halfway by hit 10, then tapers to the cap at hit 100.
-  const progress = Math.log1p((Math.min(combo,rewardComboLimit)-1)*rewardGrowth)/fullRewardProgress;
-  return Math.round(base+(cap-base)*progress);
+  const milestonePay = base+(cap-base)*milestoneProgress;
+  // Arrive at the milestone gradually, then taper the remaining increase to the cap.
+  if (combo <= rewardMilestone) {
+    const progress = (combo-1)/(rewardMilestone-1);
+    return Math.round(base+(milestonePay-base)*progress*(1+.2*(1-progress)));
+  }
+  const progress = (Math.min(combo,rewardComboLimit)-rewardMilestone)/(rewardComboLimit-rewardMilestone);
+  return Math.round(milestonePay+(cap-milestonePay)*progress*(1+.75*(1-progress)));
 }
 
 function hitAccuracy({perfect,good,miss,stray}) {
@@ -407,8 +414,8 @@ export class RhythmEngine {
     this.assemblyPay = this.getAssemblyPay();
     this.notes = makeScore(chart);
     this.intro = makeIntro(chart);
-    // Recorded pickups land on the clip's drum grid, which can start off beat zero.
-    this.introPhase = chart.recording ? (this.notes[0]?.beat ?? 0)%1 : 0;
+    // Match the backing track's beat, even when the first playable hit is an offbeat.
+    this.introPhase = chart.pickupPhase ?? 0;
     if (chart.recording) {
       this.backing = null;
       this.releaseSteps = null;
@@ -441,8 +448,8 @@ export class RhythmEngine {
     this.recording = buffer;
     this.desk.context?.addEventListener('statechange',this._interrupted);
     const starting = countLength === 0;
-    const pickupSeconds = starting ? startupHold+this.spb/2 : 0;
-    this.armClock(readyBeat,countLength,this.clock+(starting ? startupDuration+.025 : .055),pickupSeconds);
+    const pickupSeconds = starting ? Math.min(1,this.spb*2) : 0;
+    this.armClock(readyBeat,countLength,this.clock+(starting ? startupSeconds+.025 : .055),pickupSeconds);
     this.mode = starting ? 'starting' : 'countdown';
     this.startupStep = 0;
     if (starting) this.rearPreviewFrom = this.countStartBeat;
@@ -450,7 +457,7 @@ export class RhythmEngine {
     this.runClock();
   }
 
-  armClock(readyBeat,countLength,at,pickupSeconds) {
+  armClock(readyBeat,countLength,at,pickupSeconds,extendPickup=false) {
     this.readyBeat = readyBeat;
     this.recordingScheduled = false;
     this.opening = countLength === 0;
@@ -459,7 +466,8 @@ export class RhythmEngine {
     const firstToss = this.notes.length && !this.chart.recording ? releaseBeat(this.notes[0]) : 0;
     this.countStartBeat = this.opening ? Math.min(0,firstToss) : Math.ceil(readyBeat) - countLength;
     this.origin = at - this.countStartBeat * this.spb;
-    this.introStart = Math.max(this.introPhase-this.intro.length/4,this.countStartBeat-pickupSeconds/this.spb);
+    const pickupFrom = this.countStartBeat-pickupSeconds/this.spb;
+    this.introStart = extendPickup ? pickupFrom : Math.max(this.introPhase-this.intro.length/4,pickupFrom);
     this.step = this.audioStepAt();
     this.uiBeat = -Infinity;
   }
@@ -492,22 +500,24 @@ export class RhythmEngine {
 
   makeSegue(at=this.origin+this.chart.duration) {
     const following = this.following;
-    return {
-      at, spb:this.spb, step:0, following, phase:this.introPhase*this.spb,
-      outgoing:endingGroove(this.backing) ?? this.intro
-    };
+    const next = following.chart;
+    const blend = this.backing && !this.chart.guide && !next.recording && !next.guide && next.bpm === this.chart.bpm;
+    // The two full arrangements can overlap. Guide beats and recordings use
+    // the incoming grid throughout the segue to give the new beat a clear lead-in.
+    return {at,spb:this.spb,step:0,following,outgoing:blend ? endingGroove(this.backing) : null};
   }
 
   scheduleSegue() {
-    const segue = this.segue;
+    const {segue} = this;
+    if (!segue.outgoing) return;
     const time = this.clock;
-    const {at,spb,phase} = segue;
+    const {at,spb} = segue;
     const interval = spb/4;
     const fade = transitionSeconds/2;
-    const steps = Math.min(segue.outgoing.length,Math.ceil((fade-phase)/interval));
+    const steps = Math.min(segue.outgoing.length,Math.ceil(fade/interval));
     while (segue.step<steps) {
       const index = segue.step;
-      const offset = phase+index*interval;
+      const offset = index*interval;
       if (at+offset>time+lookahead) break;
       segue.step++;
       if (at+offset<time-.025) continue;
@@ -517,21 +527,14 @@ export class RhythmEngine {
   }
 
   scheduleStartup() {
-    const guide = this.chart.guide;
-    const interval = guide ? this.spb/4 : 1;
-    const start = this.origin+this.countStartBeat*this.spb-startupDuration;
+    const start = this.origin+this.countStartBeat*this.spb-startupSeconds;
     const now = this.clock;
-    while (this.startupStep*interval<startupSeconds) {
+    while (this.startupStep<startupSeconds) {
       const step = this.startupStep;
-      const at = start+step*interval;
+      const at = start+step;
       if (at>now+lookahead) break;
       this.startupStep++;
-      if (at<now-.025) continue;
-      if (!guide) this.desk.count(Math.max(at,now),startupSeconds-step);
-      else if (step<guide.beats*4) {
-        const voices = this.backing[step].filter(([voice])=>voice===guide.voice);
-        this.desk.tick(Math.max(at,now),voices,this.spb,.88);
-      }
+      if (at>=now-.025) this.desk.count(Math.max(at,now),startupSeconds-step);
     }
   }
 
@@ -541,7 +544,7 @@ export class RhythmEngine {
     this.loadChart(segue.following.chart);
     this.resetRound();
     this.recording = segue.following.buffer;
-    this.armClock(0,0,segue.at+transitionSeconds,transitionSeconds);
+    this.armClock(0,0,segue.at+transitionSeconds,transitionSeconds,!segue.outgoing);
     this.rearPreviewFrom = this.countStartBeat;
     const speed = completed.chart.belt*completed.chart.bpm/60;
     const startBeat = this.countStartBeat-transitionSeconds/this.spb;
@@ -584,7 +587,7 @@ export class RhythmEngine {
       this.desk.playFeverCue(() => this.feverTime());
     if (this.mode === 'transition') {
       this.segue.at = this.origin+this.countStartBeat*this.spb-transitionSeconds;
-      this.segue.step = Math.max(0,Math.ceil((this.clock-this.segue.at-this.segue.phase)*4/this.segue.spb));
+      this.segue.step = Math.max(0,Math.ceil((this.clock-this.segue.at)*4/this.segue.spb));
       if (this.chart.recording) this.segue.following.buffer = buffer;
     } else this.prepareFollowing();
     this.update();
@@ -644,7 +647,8 @@ export class RhythmEngine {
     if (this.recording && !this.recordingScheduled) {
       const at = Math.max(time,this.origin+this.readyBeat*this.spb);
       const offset = Math.max(0,at-this.origin);
-      if (offset < this.recording.duration) this.desk.playRecording(this.recording,at,offset);
+      const length = Math.min(this.recording.duration,this.chart.duration)-offset;
+      if (length > 0) this.desk.playRecording(this.recording,at,offset,length);
       this.recordingScheduled = true;
     }
     // Intro, song, throw sounds and the on-screen part share the same clock.
@@ -658,8 +662,10 @@ export class RhythmEngine {
         const scheduled = Math.max(time,at);
         if (pickup) {
           if (stepBeat<0) {
+            const voices = this.intro[this.step+this.intro.length] ??
+              bridgeGroove[(this.step%bridgeGroove.length+bridgeGroove.length)%bridgeGroove.length];
             const level = 1-.40*stepBeat/this.introStart;
-            this.desk.tick(scheduled,this.intro[this.step+this.intro.length],this.spb,level);
+            if (voices.length) this.desk.tick(scheduled,voices,this.spb,level);
           }
         } else if (stepBeat >= this.readyBeat) this.desk.tick(scheduled,this.backing[this.step],this.spb);
         else if (this.step%4===0) this.desk.count(scheduled,Math.ceil(this.readyBeat-stepBeat));
@@ -776,7 +782,8 @@ export class RhythmEngine {
       this.roundMaxCombo = Math.max(this.roundMaxCombo,this.combo);
       fever = this.rewardFever();
       if (fever) kind = 'perfect';
-      earned = comboReward(this.assemblyPay[kind],maxAssemblyPay[kind],this.combo) * (fever ? 2 : 1);
+      const unitPay = comboReward(this.assemblyPay[kind],maxAssemblyPay[kind],this.combo);
+      earned = Math.round(unitPay * (1 + (this.assemblyPay.mentalBonus ?? 0))) * (fever ? 2 : 1);
       this.pay += earned;
       this[kind]++;
       this.pressNote = note;

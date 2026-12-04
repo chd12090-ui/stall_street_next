@@ -5,7 +5,8 @@ import {TopicBadge} from './news-marks.jsx';
 import {QuoteSparkline} from './quote-sparkline.jsx';
 import {canBuy,canContinue,firstAvailablePage,guideSteps,inputLimit,lastGuidePage,practiceAmounts,practiceMental,practiceQuote,practiceStocks,practiceTicker,restorePractice} from '../game/field-guide-model.mjs';
 import {clockText} from '../game/clock-calendar.mjs';
-import {dailyMentalRecoveryMinute,dailyMentalRecoveryPoints,recoverDailyMental,spendingPerTick} from '../game/mental-rules.mjs';
+import {dailyMentalRecoveryMinute,dailyMentalRecoveryPoints,mentalBenefits,recoverDailyMental} from '../game/mental-rules.mjs';
+import {benefitPercent} from '../game/mental-sheet.mjs';
 import {answerSound,playGameSound,prepareGameAudio} from '../game/game-audio.mjs';
 
 const won=amount=>amount.toLocaleString('ko-KR')+'원';
@@ -187,31 +188,27 @@ function AccountPractice({practice,update}){
   </>;
 }
 const recoveryTime=clockText(0,true,dailyMentalRecoveryMinute);
-const practiceWealth=1_000_000;
-
 function MentalPractice({practice,update}){
   const {mental}=practice,{initial,afterLoss}=practiceMental;
   const recovered=mental==='recovered';
   const score=recovered?recoverDailyMental(afterLoss):mental==='drained'?afterLoss:initial;
-  const before=spendingPerTick(recovered?afterLoss:initial,practiceWealth);
-  const spending=spendingPerTick(score,practiceWealth),change=spending-before;
+  const before=mentalBenefits(recovered?afterLoss:initial).tradeDiscount;
+  const discount=mentalBenefits(score).tradeDiscount;
+  const display=value=>benefitPercent.format(value);
   return <>
-    <section className="guide-mental-panel" aria-label="연습 정신력과 소비">
+    <section className="guide-mental-panel" aria-label="연습 정신력과 수수료 할인">
       <div className="guide-mental-reading">
         <div className="guide-mental-value"><span>정신력</span><strong>{score}<small> / 100</small></strong></div>
         <div className="guide-mental-display" aria-hidden="true"><MentalBrain value={score}/><MentalGauge value={score} className="guide-mental-gauge"/></div>
       </div>
-      <div className="guide-mental-spending" role="status">
-        <b>실시간 소비</b>
-        <div className="guide-spending-values">
-          <div><small>{recovered?'회복 전':'오전'}</small><strong>{won(before)}<small>/분</small></strong></div>
+      <div className="guide-mental-benefit" role="status">
+        <b>주식 매매 수수료 할인</b>
+        <div className="guide-benefit-values">
+          <div><small>{recovered?'회복 전':'오전'}</small><strong>{display(before)}</strong></div>
           {mental&&<><span aria-hidden="true">→</span>
-            <div data-change={recovered?'down':'up'}><small>{recovered?'회복 후':'시간 경과 후'}</small><strong>{won(spending)}<small>/분</small></strong></div>
+            <div data-change={recovered?'up':'down'}><small>{recovered?'회복 후':'시간 경과 후'}</small><strong>{display(discount)}</strong></div>
           </>}
         </div>
-        {mental&&<p className="guide-spending-change" data-change={recovered?'down':'up'}>
-          분당 {won(Math.abs(change))} {recovered?'감소':'증가'}
-        </p>}
       </div>
     </section>
     {!recovered&&<button type="button" className="ui-control guide-recover"
@@ -236,7 +233,7 @@ const exercises={
   market:{title:'거래소에서 종목 찾기',prompt:'기사에는 복귀편 운임을 받는 회사가 나온다. 거래소에서 그 종목을 찾아보자.',View:MarketPractice},
   order:{title:'수량을 정해 매수하기',prompt:'주문 뒤에도 현금 5만 원은 남겨야 한다. 달밤물류를 1주 이상 사 보자.',View:OrderPractice},
   account:{title:'주가가 내리면 뭐가 달라질까?',prompt:'매수 뒤 주가가 떨어졌다. 연습 계좌에서 무엇이 달라졌는지 짚어 보자.',View:AccountPractice},
-  mental:{title:'정신력이 낮으면 소비가 는다',prompt:'투자 손실이 있으면 시간당 정신력 소모가 늘어난다. 정신력이 낮아질수록 과소비가 심해진다. 손실이 난 채로 시간이 흐른 뒤와 자정에 회복한 뒤의 분당 소비를 비교해 보자.',View:MentalPractice},
+  mental:{title:'정신력이 높을수록 혜택이 커진다',prompt:'투자 손실이 있으면 시간당 정신력 소모가 늘어난다. 손실이 난 채로 시간이 흐른 뒤와 자정에 회복한 뒤의 수수료 할인을 비교해 보자.',View:MentalPractice},
 };
 
 export function FieldGuide({nickname,initialPage=0,initialPractice,onPage,onPractice,onExit,onStart=onExit,replay=false,sound=true}){

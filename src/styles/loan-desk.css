@@ -1,6 +1,8 @@
 :where(.desk-loan-popup,.desk-service-sheet,.loan-desk-page,.st-private){
   --loan-accent:#7e3f40;--loan-edge:#572f33;
   --loan-tint:#eedbd2;--loan-surface:#f5e8da;--loan-line:#c09d8a;--loan-shadow:#c8ab9d;
+  --dropdown-hover:var(--loan-tint);--dropdown-selected:var(--loan-accent);
+  --dropdown-scrollbar:var(--loan-line) var(--control-paper);
 }
 #frame[data-section="loan-desk"]{background:#403632}
 .loan-desk-page{
@@ -22,7 +24,7 @@
 .loan-desk-controls{
   --control-fill:var(--loan-accent);--control-text:var(--scene-text);--control-edge:var(--loan-line)
 }
-.desk-service-form{display:grid;gap:11px}
+.desk-service-form,.desk-service-quote{display:grid;gap:11px}
 .desk-service-target{display:grid;gap:5px}
 .desk-service-target label,.desk-service-cost dd{font-weight:750}
 .desk-service-target .dropdown{width:100%}
@@ -33,11 +35,27 @@
   display:grid;gap:5px;margin:0;padding:9px 11px;color:var(--loan-edge);
   background:var(--loan-surface);border:1px solid var(--loan-line)
 }
-.desk-service-cost>div{display:grid;grid-template-columns:minmax(0,1fr) fit-content(58%);align-items:baseline;gap:8px}
+:is(.desk-service-cost,.desk-service-available)>div{display:grid;grid-template-columns:minmax(0,1fr) fit-content(58%);align-items:baseline;gap:8px}
 .desk-service-cost>div+div{padding-top:5px;border-top:1px solid var(--loan-line)}
-.desk-service-cost dd{margin:0;text-align:end;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+:is(.desk-service-cost,.desk-service-available) dd{margin:0;text-align:end;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .desk-service-cost>div:first-child dd{font-size:var(--section-title)}
 .desk-service-cost>div+div dt{color:var(--px-muted)}
+.desk-service-available{margin:0;color:#646464;font:400 var(--body-size)/1.5 var(--ui)}
+#overlay[data-dialog="desk-intimidation"]{
+  flex-direction:column;
+  padding-block:max(10px,var(--safe-top)) calc(max(10px,var(--safe-bottom)) + clamp(0px,calc(20dvh - 104px),52px));
+}
+.desk-intimidation-art{
+  display:block;flex:none;width:100%;height:clamp(72px,18dvh,147px);margin-block-end:-4px;
+  object-fit:contain;object-position:center bottom;image-rendering:pixelated;pointer-events:none
+}
+.intimidation-sheet{min-height:0}
+.intimidation-sheet .desk-service-description{text-wrap:balance}
+.intimidation-sheet .desk-service-description:first-child{margin-block-end:7px}
+.intimidation-sheet .desk-service-quote{gap:0}
+.intimidation-sheet .desk-service-cost{border-block-start:0}
+.intimidation-sheet button[type="submit"]{margin-block-start:7px}
+#frame:has(#overlay[data-dialog="desk-intimidation"]) .loan-desk-scene .desk-employee{visibility:hidden}
 .loan-desk-primary{grid-column:1/-1;--control-active:#efd5a9;--control-on-active:#3a2b28}
 
 .spy-sheet{color:var(--px-ink)}

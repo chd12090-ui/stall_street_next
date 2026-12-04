@@ -70,9 +70,8 @@
 .ritual-terms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;margin:0}
 .ritual-terms>div{min-width:0;padding:7px 0 6px;border-top:1px solid var(--ritual-rule)}
 .ritual-terms dt{position:relative;display:flex;align-items:center;gap:3px;color:var(--ritual-muted);font-size:var(--body-size);line-height:1.45}
-.ritual-help{display:grid;align-items:center;justify-items:end;min-height:var(--control-compact);width:var(--control-compact);margin:-4px 0 -4px auto;padding:0;border:0;background:transparent;color:var(--ritual-muted);cursor:pointer}
-.ritual-help span{display:grid;place-items:center;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;font:700 11px/1 var(--ui)}
-.ritual-help[aria-expanded=true] span{color:var(--ritual-shadow);background:var(--ritual-brass);border-color:var(--ritual-brass)}
+.ritual-help{display:grid;align-items:center;justify-items:start;flex:none;min-height:var(--control-compact);width:24px;margin:-4px 0;padding:0;border:0;background:transparent;color:var(--ritual-muted);cursor:pointer}
+.ritual-help[aria-expanded=true]{color:var(--ritual-brass)}
 .ritual-hint{
   position:absolute;z-index:2;top:calc(100% + 4px);right:0;width:min(198px,100%);
   padding:8px 10px;border:1px solid var(--ritual-rule);box-shadow:2px 3px var(--ritual-shadow);

@@ -1,24 +1,23 @@
 import {stocks,days,currencies,markets,runsOn,quantityUnit,quantityRound,snapPrice,priceTick,fmtMoney,symbolIndex} from './world.mjs';
 import {quoteAt,barAt,schedule,barsPerDay,historyClosePrices,instrumentPressure} from './tape.mjs';
-import {fxDebitFor,fxRates,fxQuote,nativeRound,isExchangeCurrency} from './fx.mjs';
+import {exchangeSpread,fxDebitFor,fxRates,fxQuote,nativeRound,isExchangeCurrency} from './fx.mjs';
 import {emptyCredit,reviewCredit,drawOffers,acceptOffer,rejectOffers,payCredit,outstandingCredit,clearBankLoan,closeCreditDay,loadableCredit,upgradeCreditBanks} from './credit.mjs';
 import {borrowAtDesk,clearDeskLoan,closeLoanDeskDay,deskLoanBalance,loadableLoanDesk,repayAtDesk} from './loan-desk.mjs';
-import {accountTick,civilDate,continuousTradingDay,gameClockRate,gameDayStart,gameTimestamp,marketClock,marketElapsed,realTime,usesKst,weekdayIndex} from './clock-calendar.mjs';
+import {accountTick,civilDate,continuousTradingDay,gameDayStart,gameTimestamp,marketClock,marketElapsed,tradeKey,usesKst,weekdayIndex} from './clock-calendar.mjs';
 import {marketPrints} from './market-ticks.mjs';
 import {previousListingCounts,tapePrice,nyangUnitsPerLegacyCoin} from './securities-data.mjs';
 import {testFriends} from './test-friends.mjs';
 import {botDayProfit} from './spy-snapshot.mjs';
-import {recoveryLimit} from './recovery-ad.mjs';
 import {dailySalary,startingDailySalary,validSalaryRecord} from './salary-negotiation.mjs';
 import {validRehabilitationSave} from './rehabilitation-record.mjs';
 import {validHomePetRecovery} from './home-pet-recovery.mjs';
-import {workshopWages,validWorkshopSave} from './workshop-wages.mjs';
+import {validHomeGift} from './home-gift.mjs';
+import {workshopPayroll,validWorkshopSave} from './workshop-wages.mjs';
 import {migrateSubcontractRates,workshopInvestmentOffer,validWorkshopPurchases} from './workshop-investment.mjs';
 import {fortuneSymbols,bingoReduction,canDrawFortune,fortuneGridFor,isFortuneGrid,spinGrid} from './fortune-rules.mjs';
-import {missingMental,spendingInterval,spendingPerTick} from './mental-rules.mjs';
+import {dailyDepositRate,mentalBenefits,validMentalFocus} from './mental-rules.mjs';
 import {avatarMentalBonus,avatarOffer,avatarUnlocked,equippedAvatar,validAvatarSave} from './friend-avatar.mjs';
 export {stocks,days,historyClosePrices as prices};
-export {spendingBase,spendingInterval,spendingPerPoint,spendingPerTick,spendingWealthCharge,spendingWealthMaxRate,spendingWealthRate} from './mental-rules.mjs';
 export const ECON={initial:20_000_000,salary:startingDailySalary,coupon:30000,meal:80000};
 const previousStartingCapital=5_000_000;
 export const openingCapital=state=>state.startingCapital??previousStartingCapital;
@@ -39,35 +38,7 @@ export const initial=()=>({
 });
 export const mood=n=>n<25?'지침':n>=60&&n<80?'평온':'안정';
 
-// Older receipts have no interval and may use the former 0.04% ten-second cap.
-function validSpendingAmount(row){
-  const {amount,mental,wealth,intervalMs}=row;
-  if(intervalMs===undefined){
-    if(wealth===undefined)return amount<=105;
-    return Number.isSafeInteger(wealth)&&wealth>=0&&amount<=5+missingMental(mental)+Math.round(wealth*(.0004*missingMental(mental)/100));
-  }
-  return intervalMs===spendingInterval&&Number.isSafeInteger(wealth)&&wealth>=0&&amount<=spendingPerTick(mental,wealth);
-}
-const spendingTicksPerDay=Math.floor(86_400_000/(gameClockRate*spendingInterval));
-export function estimateDailySpending(mental,wealth,availableWon){
-  let total=0;
-  for(let tick=0;tick<spendingTicksPerDay&&total<availableWon;tick++){
-    total+=Math.min(spendingPerTick(mental,wealth-total),availableWon-total);
-  }
-  return total;
-}
-export const todayLiveSpending=s=>s.liveSpending?.day===s.day?s.liveSpending:null;
-let spendingEstimate;
-export function dailySpendingEstimate(s,wealth){
-  const {day,resetId,mental}=s;
-  const financingTransactions=(s.credit?.ledger?.length??0)+(s.loanDesk?.ledger?.length??0)+(s.rehabilitationPayments?.length??0)+(s.rehabilitationSettlements?.length??0)+(s.avatarPurchases?.length??0)+(s.workshopPurchases?.length??0);
-  if(!spendingEstimate||day!==spendingEstimate.day||resetId!==spendingEstimate.resetId||
-      financingTransactions!==spendingEstimate.financingTransactions||Math.abs(mental-spendingEstimate.mental)>=2){
-    const amount=estimateDailySpending(mental,wealth??grossAssets(s),exchangeable(s,'KRW'));
-    spendingEstimate={day,resetId,mental,financingTransactions,amount};
-  }
-  return Math.max(spendingEstimate.amount,todayLiveSpending(s)?.total??0);
-}
+export const estimatedDepositInterest=s=>Math.round(s.cash*dailyDepositRate(s.mental));
 const gameHour=3_600_000;
 export const mentalDecayInterval=40*60_000;
 const legacyConnectionReduction=.75;
@@ -195,24 +166,6 @@ export function advanceMentalClock(s,gameAt,connectedSince=null){
   return decayTo(s,gameAt)||changed;
 }
 
-export function chargeLiveSpending(s,now=Date.now()){
-  if(!usesKst(s)||s.phase!=='open'||now-(s.liveSpending?.at??-Infinity)<spendingInterval)return 0;
-  const gameAt=gameTimestamp(now),wall=realTime(gameAt);
-  if(wall.day!==s.day)return 0;
-  const cash=exchangeable(s,'KRW');
-  if(!cash)return 0;
-  const wealth=grossAssets(s),amount=Math.min(spendingPerTick(s.mental,wealth),cash);
-  if(!amount)return 0;
-  const current=todayLiveSpending(s);
-  const recent=[...(current?.recent??[]),{at:now,gameAt,amount,mental:s.mental,wealth,intervalMs:spendingInterval}].slice(-12);
-  s.liveSpending={day:s.day,at:now,step:wall.cursor,seq:cashSequence(s),
-    total:(current?.total??0)+amount,count:(current?.count??0)+1,recent};
-  adjust(s,'KRW',-amount);
-  // Deduct cash from the investment baseline too, so consumption never counts as market losses.
-  s.startWealth-=amount;
-  reconcileFinancialMood(s,gameAt);
-  return amount;
-}
 const investmentMark=(s,value=stockValue(s))=>value+(s.realizedKRW??0)-s.costsKRW.reduce((sum,won)=>sum+won,0);
 const totalBorrowed=s=>outstandingCredit(s)+(deskLoanBalance(s)?.total??0);
 // Reconstruct the opening mark for saves made before the daily ledger existed.
@@ -311,6 +264,12 @@ export const localRates=s=>{
   const {day,cursor}=marketClock(s);
   return fxRates(day,cursor);
 };
+export function dollarQuote(s){
+  const price=localRates(s).USD;
+  const opening=marketClock(s,0);
+  const previous=opening.cursor===0?fxRates(opening.day-1,barsPerDay-1).USD:fxRates(opening.day,opening.cursor-1).USD;
+  return {price,pct:100*(price/previous-1)};
+}
 export const averagePurchasePrice=(s,i)=>s.holdings[i]>0?s.costs[i]/s.holdings[i]:null;
 export function position(s,i){
   const a=stocks[i],qty=s.holdings[i],cost=s.costs[i],costKRW=s.costsKRW[i],rate=localRates(s)[a.currency];
@@ -575,14 +534,46 @@ function tradingAt(s,i){
   const {day,cursor,phase}=marketClock(s);
   return phase==='open'&&runsOn(stocks[i].market,day)&&schedule(i,day).index[cursor]>=0;
 }
-function purchaseFeeRate(i){
+const leveragedMinimum=10_000_000;
+const leveragedRequirement=' 천만 원 이상 구매시 해금';
+export function leveragedPurchaseLock(state,index){
+  const asset=stocks[index];
+  if(!(asset?.factor>1)||asset.reference?.length!==1)return null;
+  const underlying=symbolIndex[asset.reference[0]],stock=stocks[underlying];
+  if(stock?.kind!=='주식')return null;
+  let purchased=0;
+  function reached(trades,day){
+    for(const trade of trades??[]){
+      if(trade.i!==underlying||!(trade.qty>0))continue;
+      const currency=Object.hasOwn(currencies,trade.currency)?trade.currency:stock.currency;
+      const amount=Number.isFinite(trade.price)
+        ?nativeRound(trade.qty*trade.price,currency)
+        :-trade.cashDelta-(trade.fee??0);
+      if(!(amount>0))continue;
+      if(currency==='KRW')purchased+=amount;
+      else{
+        const slot=Number.isInteger(trade.tapeKey)?trade.tapeKey:tradeKey(state,day,trade.step??0);
+        const session=Math.floor(slot/barsPerDay);
+        purchased+=Math.round(amount*fxRates(session,slot-session*barsPerDay)[currency]);
+      }
+      if(purchased>=leveragedMinimum)return true;
+    }
+    return false;
+  }
+  // The last settled day's fills are already in history, so count the open day only.
+  if(state.phase==='open'&&reached(state.fills,state.day))return null;
+  for(const day of state.history)if(reached(day.trades,day.day))return null;
+  return stock.name+leveragedRequirement;
+}
+function purchaseFeeRate(i,mental){
   const stock=stocks[i];
-  return stock.reference?buyFeeRates.etf:stock.kind==='주식'?buyFeeRates.stock:0;
+  const base=stock.reference?buyFeeRates.etf:stock.kind==='주식'?buyFeeRates.stock:0;
+  return base*(1-mentalBenefits(mental).tradeDiscount);
 }
 export function orderFeeRate(s,i,qty,price){
   if(!(qty>0))return 0;
   // A reservation retains its disclosed terms after an upgrade or reload.
-  return qty===s.orders[i]&&price===s.orderPrices[i]?s.orderFees?.[i]??0:purchaseFeeRate(i);
+  return qty===s.orders[i]&&price===s.orderPrices[i]?s.orderFees?.[i]??0:purchaseFeeRate(i,s.mental);
 }
 export function orderAmounts(i,qty,price,feeRate=qty>0?purchaseFeeRate(i):0){
   const currency=stocks[i].currency,notional=nativeRound(Math.abs(qty)*price,currency);
@@ -616,12 +607,13 @@ export function projected(s,orders=s.orders,levels=s.orderPrices,c='KRW',i=null)
   return funds(s,c,orders,levels,i===null||tradingAt(s,i));
 }
 export function exchangeable(s,c){return isExchangeCurrency(c)?Math.max(0,Math.min(balance(s,c),funds(s,c,s.orders,s.orderPrices,false))):0;}
-export function buyWorkshopInvestment(s,kind,expectedLevel){
+export function buyWorkshopInvestment(s,kind,expectedLevel,expectedCost){
   const offer=workshopInvestmentOffer(s,kind);
   if(!offer||s.phase!=='open'||s.cursor>=288)return '지금은 설비 투자와 직원 고용을 진행할 수 없어.';
   if(kind==='productivity'&&!s.workshopPurchases?.some(row=>row.kind==='staff'))return '먼저 하청 직원을 고용해 줘.';
   if(offer.cost===null)return kind==='staff'?'직원을 모두 고용했어.':'최대 단계에 도달했어.';
   if(offer.level!==expectedLevel)return '단계가 바뀌었어. 새 비용을 확인해 줘.';
+  if(expectedCost!==undefined&&offer.cost!==expectedCost)return '비용이 바뀌었어. 새 금액을 확인해 줘.';
   if(exchangeable(s,'KRW')<offer.cost)return '사용할 수 있는 원화가 부족해.';
   if(s.subcontractRateStartTick===undefined){
     s.subcontractRateStartTick=migrateSubcontractRates(s).subcontractRateStartTick??null;
@@ -672,7 +664,7 @@ export function repayDeskLoan(s,amount){
 export function exchange(s,from,to,amount,offered){
   if(s.phase!=='open')return '다음 날을 시작하면 환전할 수 있어.';
   if(!isExchangeCurrency(from)||!isExchangeCurrency(to))return '원화와 달러만 환전할 수 있어.';
-  const q=fxQuote(localRates(s),from,to,amount);
+  const q=fxQuote(localRates(s),from,to,amount,exchangeSpread(s.mental));
   if(!q||q.received<=0)return '통화 단위와 받을 금액을 확인해 줘.';
   if(offered!==undefined&&(!offered||offered.from!==from||offered.to!==to||offered.amount!==amount||
     offered.received!==q.received||offered.cost!==q.cost))return '환율이 바뀌었어. 받을 금액을 확인해 줘.';
@@ -680,25 +672,25 @@ export function exchange(s,from,to,amount,offered){
   adjust(s,from,-amount);adjust(s,to,q.received);s.fxLog.push({...q,day:s.day,step:s.cursor,seq:cashSequence(s)});return '';
 }
 function fundDollarOrder(s,shortfall){
-  const debit=fxDebitFor(localRates(s),'KRW','USD',shortfall);
+  const debit=fxDebitFor(localRates(s),'KRW','USD',shortfall,exchangeSpread(s.mental));
   return exchange(s,'KRW','USD',debit);
 }
 export function limit(s,i,side,price=null,free=null){
   if(side==='sell')return s.holdings[i];
   const stock=stocks[i],c=stock.currency;
-  if(stock.archiveOnly)return 0;
+  if(stock.archiveOnly||leveragedPurchaseLock(s,i))return 0;
   if(free===null){
     const others=s.orders.slice();others[i]=0;
     free=projected(s,others,s.orderPrices,c,i);
   }
   if(free<=0)return 0;
-  const px=price??quoteAt(s,i),halfUnit=.5*10**-currencies[c].digits;
+  const px=price??quoteAt(s,i),halfUnit=.5*10**-currencies[c].digits,fee=purchaseFeeRate(i,s.mental);
   if(!(px>0))return 0;
   // Search in lots so commission and currency rounding also fit at the last lot.
   let low=0,high=Math.min(Number.MAX_SAFE_INTEGER,Math.floor((free+halfUnit)/(px*stock.lot)));
   while(low<high){
     const lots=low+Math.ceil((high-low)/2);
-    if(orderAmounts(i,quantityRound(lots*stock.lot),px).total<=free)low=lots;
+    if(orderAmounts(i,quantityRound(lots*stock.lot),px,fee).total<=free)low=lots;
     else high=lots-1;
   }
   return quantityRound(low*stock.lot);
@@ -716,6 +708,8 @@ export function placeOrder(s,i,qty,price=null,{autoFx=false}={}){
     if(Boolean(s.orderAutoFx?.[i])!==canExchange)(s.orderAutoFx??=flags())[i]=canExchange;
     return '';
   }
+  const locked=qty>0&&leveragedPurchaseLock(s,i);
+  if(locked)return locked;
   if(quantityRound(s.holdings[i]+qty)<0)return '매도할 보유 수량이 부족해.';
   const orders=s.orders.slice(),levels=s.orderPrices.slice();orders[i]=quantityRound(qty);levels[i]=price;
   const feeRate=orderFeeRate(s,i,orders[i],price);
@@ -814,13 +808,19 @@ export function matchLiveOrders(s){
   matchStep(s,s.cursor,offset,false,pending);
   return s.fills.length-before;
 }
-function payDailyWage(s){
-  const fixedPay=dailySalary(s),workshopPay=workshopWages(s);
+function payDailyIncome(s,depositInterest){
+  const fixedPay=dailySalary(s),{total:workshopPay,deposited}=workshopPayroll(s);
   adjust(s,'KRW',fixedPay);
-  const bill={income:fixedPay+workshopPay,fixedPay,workshopPay,incomePeriod:'day',incomeSeq:cashSequence(s),due:0,debt:0};
-  if(workshopPay>0){
-    adjust(s,'KRW',workshopPay);
+  const bill={income:fixedPay+workshopPay,fixedPay,workshopPay,depositInterest,incomePeriod:'day',incomeSeq:cashSequence(s),due:0,debt:0};
+  if(deposited>0)bill.workshopPaidEarly=deposited;
+  const remainingPay=workshopPay-deposited;
+  if(remainingPay>0){
+    adjust(s,'KRW',remainingPay);
     bill.workshopPaySeq=cashSequence(s);
+  }
+  if(depositInterest>0){
+    adjust(s,'KRW',depositInterest);
+    bill.depositInterestSeq=cashSequence(s);
   }
   return bill;
 }
@@ -851,18 +851,20 @@ export function settle(s,{rest=false}={}){
   const dividends=payMonthlyDistributions(s);
   s.mentalRates.dividends=dividends.reduce((sum,item)=>sum+item.amountKRW,0);
   const before=s.mental,gains=financialMood(s).profit;
+  const interest=estimatedDepositInterest(s);
   s.profit+=gains;
   if(rest&&!s.holdings.some(Boolean)&&!totalBorrowed(s))s.mental=toward(s.mental,50,25);
-  const bill=payDailyWage(s);
+  const bill=payDailyIncome(s,interest);
   const credit=closeCreditDay(s,weekdayIndex(s.day)===days.length-1);
   if(credit.maturityPaid)s.credit.ledger.at(-1).seq=cashSequence(s);
-  const spending=todayLiveSpending(s);
-  const liveSpending=spending?{total:spending.total,count:spending.count,step:spending.step,seq:spending.seq}:undefined;
+  const legacyCashDebit=s.liveSpending?.day===s.day?s.liveSpending.total:0;
+  delete s.liveSpending;
   const loanDesk=closeLoanDeskDay(s);
   reconcileFinancialMood(s,gameDayStart(s.day+1));
   s.phase='closed';
   s.history.push({day:s.day,netAssets:netWealth(s),...(dividends.length?{dividends}:{}),credit,loanDesk,gains,before,after:s.mental,
-    startMental:s.dayStartMental,trades:s.fills.slice(),expired:s.expired.slice(),cancelled,rest,bill,luck:s.luck,liveSpending});
+    startMental:s.dayStartMental,trades:s.fills.slice(),expired:s.expired.slice(),cancelled,rest,bill,luck:s.luck,
+    ...(legacyCashDebit>0&&{legacyCashDebit})});
 }
 export function nextDay(s){
   const live=usesKst(s);
@@ -909,9 +911,9 @@ export function loadable(s){
   const names=modern?Object.keys(currencies).filter(c=>c!=='KRW'):['AD','LM','HA'];
   if(!names.every(c=>finite(s.wallets?.[c])&&s.wallets[c]>=0)||!Number.isInteger(s.cursor)||s.cursor<0||s.cursor>288||!arr(s.orderPrices,v=>v===null||finite(v))||
     !Array.isArray(s.fills)||!Array.isArray(s.expired)||!Array.isArray(s.fxLog)||!finite(s.startWealth))return false;
-  if(modern&&s.orderFees!==undefined&&!arr(s.orderFees,v=>v===0||v===buyFeeRates.stock||v===buyFeeRates.etf))return false;
+  const orderFeeBases=Object.values(buyFeeRates),maxTradeDiscount=mentalBenefits(100).tradeDiscount;
+  if(modern&&s.orderFees!==undefined&&!arr(s.orderFees,v=>v===0||finite(v)&&orderFeeBases.some(base=>v>=base*(1-maxTradeDiscount)&&v<=base)))return false;
   if(modern&&s.orderAutoFx!==undefined&&!arr(s.orderAutoFx,v=>typeof v==='boolean'))return false;
-  const recovery=s.adRecovery;
   const spending=s.liveSpending;
   const activity=s.mentalActivity;
   const validActivity=!activity||(live&&Number.isSafeInteger(activity.at)&&activity.at>=0&&
@@ -924,12 +926,8 @@ export function loadable(s){
     Number.isSafeInteger(s.mentalConnectedAt)&&s.mentalConnectedAt>0&&s.mentalConnectedAt<s.mentalDecayAt);
   const validConnectionReduction=s.mentalConnectionReduction===undefined||(live&&
     finite(s.mentalConnectionReduction)&&s.mentalConnectionReduction>=0&&s.mentalConnectionReduction<=baseDecayRate);
-  const validSpending=!spending||(live&&Number.isSafeInteger(spending.day)&&spending.day<=s.day&&Number.isSafeInteger(spending.at)&&
-    Number.isSafeInteger(spending.total)&&spending.total>0&&Number.isSafeInteger(spending.count)&&spending.count>0&&
-    Number.isInteger(spending.step)&&spending.step>=0&&spending.step<288&&Number.isSafeInteger(spending.seq)&&
-    Array.isArray(spending.recent)&&spending.recent.length<=12&&spending.recent.every(r=>r&&Number.isSafeInteger(r.at)&&Number.isSafeInteger(r.amount)&&
-      (r.gameAt===undefined||Number.isSafeInteger(r.gameAt)&&r.gameAt>=r.at)&&
-      r.amount>0&&finite(r.mental)&&r.mental>=0&&r.mental<=100&&validSpendingAmount(r)));
-  return !modern||validHomePetRecovery(s)&&validSpending&&validActivity&&validMentalClock&&validMentalBuff&&validMentalRecovery&&validMentalConnection&&validConnectionReduction&&(!recovery||Number.isInteger(recovery.day)&&recovery.day<=s.day&&Number.isInteger(recovery.count)&&recovery.count>=0&&recovery.count<=recoveryLimit)&&
+  const validLegacyDebit=spending===undefined||!!spending&&Number.isSafeInteger(spending.day)&&spending.day<=s.day&&
+    Number.isSafeInteger(spending.total)&&spending.total>=0;
+  return !modern||validHomePetRecovery(s)&&validHomeGift(s.homeGift)&&validLegacyDebit&&validMentalFocus(s)&&validActivity&&validMentalClock&&validMentalBuff&&validMentalRecovery&&validMentalConnection&&validConnectionReduction&&
     loadableCredit(s.credit,live)&&loadableLoanDesk(s.loanDesk)&&arr(s.costs,v=>finite(v)&&v>=0)&&arr(s.costsKRW,v=>finite(v)&&v>=0)&&arr(s.basisEstimated,v=>typeof v==='boolean')&&arr(s.ordered,v=>typeof v==='boolean');
 }

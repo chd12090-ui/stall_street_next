@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buyWorkshopInvestment,initial,loadable} from '../src/game/market.mjs';
 import {workshopInvestment,subcontractPay} from '../src/game/workshop-investment.mjs';
+import {mentalBenefits} from '../src/game/mental-rules.mjs';
 import {recordWorkshopShift,workshopWages} from '../src/game/workshop-wages.mjs';
 import {startLive,syncLiveClock} from '../src/game/live-clock.mjs';
 import {actualTimestamp,gameDayStart} from '../src/game/clock-calendar.mjs';
@@ -14,18 +15,18 @@ test('both subcontract upgrades are available in their own cards without selecti
   const state=initial(),view=()=>renderView(SubcontractPage,{state});
   const initialView=view();
   assert.match(initialView,/class="subcontract-controls"><section[^>]*data-kind="staff".*?<\/section><section[^>]*data-kind="productivity"/);
-  assert.match(initialView,/data-kind="staff" data-level="0"><span>직원 1명 고용<\/span>/);
-  assert.match(initialView,/data-kind="productivity" data-level="0" disabled="" aria-describedby="subcontract-productivity-status"/);
+  assert.match(initialView,/data-kind="staff" data-level="0" data-cost="1850000"><span>직원 1명 고용<\/span>/);
+  assert.match(initialView,/data-kind="productivity" data-level="0" data-cost="138750" disabled="" aria-describedby="subcontract-productivity-status"/);
   assert.match(initialView,/Lv\. 0 <span class="workshop-upgrade-limit">\/ 50<\/span>/);
   assert.doesNotMatch(initialView,/하청 관리 항목|aria-pressed/);
   assert.equal(buyWorkshopInvestment(state,'staff',0),'');
   const staffed=view();
-  assert.match(staffed,/data-kind="productivity" data-level="0"><span>생산량 강화<\/span>/);
+  assert.match(staffed,/data-kind="productivity" data-level="0" data-cost="138750"><span>생산량 강화<\/span>/);
   assert.match(staffed,/class="workshop-upgrade-level">1 <span class="workshop-upgrade-limit">\/ 3명<\/span>/);
 });
 
 test('press purchases check the quoted level, unreserved funds and independent caps',()=>{
-  const s=initial();
+  const s={...initial(),mental:0};
   assert.equal(workshopInvestment(s).rechargeHits,200);
   assert.equal(workshopInvestment(s).passChance,0);
   s.orders[0]=1;
@@ -70,9 +71,10 @@ test('press purchases check the quoted level, unreserved funds and independent c
 test('productivity raises apply prospectively to existing and future staff and to offline payroll',()=>{
   const at=(day,seconds)=>actualTimestamp(gameDayStart(day)+seconds*1000);
   const s=startLive(null,at(17,0)),hour=3600;
+  const discounted=cost=>Math.round(cost*(1-mentalBenefits(s.mental).upgradeDiscount));
   s.cash=s.startWealth=15_000_000;
   assert.equal(workshopInvestment(s).productivity.value,2);
-  assert.equal(workshopInvestment(s).productivity.cost,150_000);
+  assert.equal(workshopInvestment(s).productivity.cost,discounted(150_000));
   assert.notEqual(buyWorkshopInvestment(s,'productivity',0),'');
   assert.equal(s.workshopPurchases,undefined);
   assert.equal(buyWorkshopInvestment(s,'staff',0),'');
@@ -82,12 +84,13 @@ test('productivity raises apply prospectively to existing and future staff and t
   assert.notEqual(buyWorkshopInvestment(s,'productivity',0),'');
   assert.equal(subcontractPay(s),43_200);
   assert.equal(workshopInvestment(s).staff.nextValue,6);
-  assert.equal(workshopInvestment(s).productivity.cost,175_000);
+  assert.equal(workshopInvestment(s).productivity.cost,discounted(175_000));
   syncLiveClock(s,at(17,12*hour));
   assert.equal(buyWorkshopInvestment(s,'staff',1),'');
   assert.equal(subcontractPay(s),108_000);
   syncLiveClock(s,at(17,18*hour));
   assert.equal(buyWorkshopInvestment(s,'productivity',1),'');
+  const purchaseTotal=k=>s.workshopPurchases.filter(row=>row.kind===k).reduce((sum,row)=>sum+row.cost,0);
   assert.equal(subcontractPay(s),237_600);
   assert.equal(workshopInvestment(s).staff.value,8);
   const reloaded=startLive(JSON.parse(JSON.stringify(s)),at(19,3*hour));
@@ -96,7 +99,7 @@ test('productivity raises apply prospectively to existing and future staff and t
   assert.equal(subcontractPay(reloaded,17),410_400);
   assert.equal(loadable(reloaded),true);
   assert.deepEqual(closedAmounts(reloaded,reloaded.history[0]).workshopExpenses,[
-    ['2차 하청 직원 고용',12_000_000],['하청 생산량 강화',325_000],
+    ['2차 하청 직원 고용',purchaseTotal('staff')],['하청 생산량 강화',purchaseTotal('productivity')],
   ]);
 });
 
@@ -116,7 +119,7 @@ test('previous hires retain costs and earned wages when only future work changes
   assert.ok(loadable(saved));
   assert.equal(subcontractPay(saved),3_600);
   const s=startLive(JSON.parse(JSON.stringify(saved)),at(17,19*3600+6));
-  assert.equal(workshopInvestment(s).staff.cost,50_000_000);
+  assert.equal(workshopInvestment(s).staff.cost,Math.round(50_000_000*(1-mentalBenefits(s.mental).upgradeDiscount)));
   assert.equal(subcontractPay(s),18_000);
   assert.equal(recordWorkshopShift(s,{id:'one',chartId:'signal',time:at(17,19*3600),pay:1_234,
     accuracy:100,pass:1,endedEarly:true}),true);
@@ -125,11 +128,12 @@ test('previous hires retain costs and earned wages when only future work changes
   assert.equal(reviewValues(s).extras,600_000);
   assert.equal(householdLedger(s).filter(row=>row.title==='2차 하청 직원 고용').length,2);
 
-  const staged=JSON.parse(JSON.stringify(s)),cashAfterHiring=s.cash;
+  const staged=JSON.parse(JSON.stringify(s)),cashBeforeMidnight=s.cash;
   const reloaded=startLive(staged,at(20,3*3600));
   const midnightPay=89_976+1_234;
   assert.deepEqual(reloaded.history.map(r=>r.bill.workshopPay),[midnightPay,345_600,345_600]);
-  assert.equal(reloaded.cash,cashAfterHiring+1_500_000+midnightPay+691_200);
+  const interest=reloaded.history.reduce((sum,{bill})=>sum+bill.depositInterest,0);
+  assert.equal(reloaded.cash,cashBeforeMidnight+1_500_000+89_976+691_200+interest);
   assert.equal(workshopWages(reloaded),43_200);
   assert.deepEqual(closedAmounts(reloaded,reloaded.history[0]).workshopExpenses,[['2차 하청 직원 고용',600_000]]);
   assert.equal(workshopWages(reloaded,17),midnightPay);

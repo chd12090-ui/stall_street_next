@@ -65,19 +65,14 @@
 .loan-total:last-child{border-bottom:0}.loan-total>span{color:var(--bank-muted)}.loan-total>strong{font-size:var(--type-lead);text-align:right;font-variant-numeric:tabular-nums}
 .loan-field{display:grid;gap:6px}.loan-field-line label{font-weight:750}
 .loan-limit{
-  display:flex;align-items:center;gap:2px;margin-inline-start:auto;
+  display:flex;align-items:center;gap:1px;margin-inline-start:auto;
   color:var(--loan-edge);text-align:end;font-variant-numeric:tabular-nums
 }
 .loan-limit>strong{color:#646464;font-weight:600}
 .loan-limit-help{
   display:grid;align-items:center;justify-items:start;flex:none;inline-size:var(--control-compact);block-size:var(--control-compact);
-  padding:0;padding-inline-start:4px;border:0;background:transparent;color:inherit;cursor:pointer
+  padding:0 0 0 2px;border:0;background:transparent;color:inherit;cursor:pointer
 }
-.loan-limit-help>span{
-  display:grid;place-items:center;inline-size:16px;block-size:16px;
-  border:1px solid currentColor;border-radius:50%;font:750 var(--type-caption)/1 var(--ui)
-}
-.loan-limit-help[aria-expanded="true"]>span{background:var(--loan-edge);color:var(--scene-text);border-color:var(--loan-edge)}
 .loan-limit-popover{
   inline-size:min(288px,100%);margin-block-start:4px;margin-inline-start:auto;padding:10px 12px;
   border:1px solid var(--loan-line);background:var(--px-paper);color:var(--bank-muted);

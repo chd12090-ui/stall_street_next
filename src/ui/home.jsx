@@ -1,16 +1,16 @@
 import React, {memo, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {dayLabel, gameClockRate, venueClockText} from '../game/clock-calendar.mjs';
 import {investmentSummary, mentalLabel, nextSettlementWait, panelMoney, panelProfit, profitSign} from '../game/home-desk.mjs';
-import {netWealth,todayLiveSpending} from '../game/market.mjs';
-import {fmtMoney} from '../game/world.mjs';
+import {netWealth} from '../game/market.mjs';
 import {characterPose, floorBleed, homeHandOrigin, homeHandSize, petDuration, whenHomePoseReady} from '../game/player-character.mjs';
 import {shortcutState} from '../game/election.mjs';
 import {Icon,Sheet} from './controls.jsx';
 import {HomePoseArt, MentalBrain, PixelArt, StallMouse} from './home-art.jsx';
+import {HomeGift} from './home-gift.jsx';
 import {newsCategories} from '../game/news-category.mjs';
 
 export {AssetsPage} from './home-assets.jsx';
-export {DayReview, DaySlip, MentalBody, SpendingBody, SettlementSummary} from './home-reports.jsx';
+export {DayReview, DaySlip, MentalBody, SettlementSummary} from './home-reports.jsx';
 
 export const HomeCharacter=memo(function HomeCharacter({pose,avatar=0}) {
   const sprite=useRef(null);
@@ -43,7 +43,7 @@ function HomeInvestment({investment,disabled=false}) {
   const {held,value,profit}=investment;
   const valueLabel=panelMoney(value),profitLabel=panelProfit(profit);
   return <button type="button" className="pov-investment" data-pov-investment="" data-act="tab" data-tab="market" disabled={disabled}>
-    <span className="pov-widget-title"><Icon name="market"/><b>내 투자 현황</b></span>
+    <span className="pov-widget-title"><Icon name="market"/><b>내 투자</b></span>
     <span className="pov-investment-metrics" data-pov-invest-metrics="" hidden={!held}>
       <b data-pov-invest-value="" aria-label={'평가액 '+valueLabel}>{valueLabel}</b>
       <b data-pov-invest-profit={profitSign(profit)} aria-label={'평가손익 '+profitLabel}>{profitLabel}</b>
@@ -109,10 +109,7 @@ export function GameClockSheet({state}){
 export function HomeHud({state,workshop=false,playing=false}){
   const day=dayLabel(state),value=state.mental,investment=investmentSummary(state);
   const net=workshop?'':panelMoney(netWealth(state,investment.value));
-  const spent=workshop?'':fmtMoney(todayLiveSpending(state)?.total??0);
   const accounts=<div className="pov-widget-column pov-accounts">
-    {!workshop&&<button type="button" className="pov-budget" data-act="spending" aria-haspopup="dialog" aria-label={'오늘 실시간 소비 '+spent}>
-      <Icon name="spending"/><strong data-pov-budget="">{spent}</strong></button>}
     <HomeInvestment investment={investment} disabled={playing}/>
   </div>;
   return <div className={'pov-top'+(workshop?' workshop-hud':'')} slot={workshop?'home-hud':undefined} inert={playing}>
@@ -128,7 +125,7 @@ export function HomeHud({state,workshop=false,playing=false}){
         <button type="button" className={'pov-condition'+(value<25?' pov-low':'')} data-act="mental" aria-haspopup="dialog" aria-label={mentalLabel(value)}>
           <MentalBrain value={value}/><strong>{value}<small>/100</small></strong>
         </button>
-        <ElectionShortcut/>
+        <div className="pov-election-row"><ElectionShortcut/><HomeGift gift={state.homeGift}/></div>
       </div>
     </div>}
     <button type="button" className="pov-workshop-link" data-act="tab" data-tab={workshop?'home':'home/workshop'} disabled={playing}>
@@ -155,7 +152,6 @@ export function HomePage({state,options,avatar=0}) {
       <div className="pov-actions"><button className="scene-action pov-fortune ui-control" data-act="fortune"
         {...todayAction(dayOpen&&!state.luck)}><Icon name="fortune-slot"/><span data-pov-fortune="">{state.luck?'운세 확인':'운세 뽑기'}</span></button>
         <button className="scene-action ui-control" data-act="day-summary"><Icon name="receipt"/>하루 정산</button>
-        <button type="button" className="scene-action ui-control" data-act="home-shop" aria-haspopup="dialog"><Icon name="news-stock"/>쇼핑하기</button>
       </div>
     </div>
   </section>;

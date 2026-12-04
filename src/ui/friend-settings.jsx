@@ -2,7 +2,9 @@ import {useRef,useState} from 'react';
 import {getRoomSession} from '../game/room-session.mjs';
 import {avatarOffer,avatarUnlocked,equippedAvatar,friendAvatars,friendAvatarSrc} from '../game/friend-avatar.mjs';
 import {limitNickname,nicknameLimit} from '../game/nickname.mjs';
-import {Icon} from './controls.jsx';
+import {exchangeable} from '../game/market.mjs';
+import {fmtMoney} from '../game/world.mjs';
+import {Icon,Sheet} from './controls.jsx';
 
 const alertOptions=[
   ['chatAlerts','친구방 메시지','users'],
@@ -14,6 +16,34 @@ const avatarChoices=friendAvatars.map((_,id)=>id).sort((a,b)=>(avatarOffer(a)?.p
 function saveError(failure){
   return failure instanceof TypeError||failure?.name==='TimeoutError'
     ?'연결을 확인하고 다시 저장해 줘.':failure?.message||'설정을 저장하지 못했어. 다시 시도해 줘.';
+}
+
+function AvatarPortrait({avatar}){
+  return <div className="friend-avatar-stage" data-avatar={avatar} aria-hidden="true">
+    <img src={friendAvatarSrc(avatar)} alt=""/>
+  </div>;
+}
+
+export function AvatarPurchaseSheet({state,modal}){
+  const {avatar,problem,pending}=modal,offer=avatarOffer(avatar);
+  const available=exchangeable(state,'KRW'),owned=avatarUnlocked(state,avatar);
+  const unavailable=state.phase!=='open'?'다음 날부터 구매할 수 있어.':
+    available<offer.price?'사용 가능한 원화가 부족해.':'';
+  return <Sheet title={friendAvatars[avatar]+' 구매'} theme="friend-avatar-purchase">
+    <AvatarPortrait avatar={avatar}/>
+    <p className="avatar-purchase-benefit">장착하면 시간당 정신력 <b>+{offer.mentalBonus}p</b></p>
+    <dl className="avatar-purchase-prices">
+      <div><dt>가격</dt><dd>{fmtMoney(offer.price,'KRW')}</dd></div>
+      <div><dt>사용 가능 원화</dt><dd>{fmtMoney(available,'KRW')}</dd></div>
+    </dl>
+    {owned?<p className="avatar-purchase-note" role="status">이미 해금했어. 프로필에서 선택할 수 있어.</p>:
+      (problem||unavailable)&&<p className="settings-error avatar-purchase-note" role="status">{problem||unavailable}</p>}
+    <footer className="avatar-purchase-actions">
+      <button type="button" className="ui-control" data-act="dismiss">{owned?'확인':'취소'}</button>
+      {!owned&&<button type="button" className="ui-control ui-primary" data-act="avatar-buy"
+        disabled={pending||Boolean(unavailable)}>{pending?'구매 중…':'구매하기'}</button>}
+    </footer>
+  </Sheet>;
 }
 
 function ProfileForm({state,room,onSave}){
@@ -47,19 +77,18 @@ function ProfileForm({state,room,onSave}){
   return <form className="settings-section friend-settings-form" aria-labelledby="settings-profile-title" onSubmit={submit}>
       <h2 id="settings-profile-title">프로필</h2>
       <section className="friend-avatar-picker" aria-label="아바타 변경">
-        <div className="friend-avatar-stage" data-avatar={avatar} aria-hidden="true">
-          <img src={friendAvatarSrc(avatar)} alt=""/>
-        </div>
+        <AvatarPortrait avatar={avatar}/>
         <div className="friend-avatar-strip">
           <div className="friend-avatar-info"><b>아바타</b><span aria-live="polite">{friendAvatars[avatar]}</span>
             {offer&&<span>시간당 정신력 +{offer.mentalBonus}p</span>}</div>
           <div className="friend-avatar-choices" role="group" aria-label="아바타 선택">
             {avatarChoices.map(id=>{
               const name=friendAvatars[id];
-              const locked=!avatarUnlocked(state,id),hint=locked?name+' · 암시장에서 해금':name;
+              const locked=!avatarUnlocked(state,id),hint=locked?name+' 구매':name;
               return <button key={id} type="button" className="ui-control ui-icon friend-avatar-option"
-                aria-label={hint} title={hint} aria-pressed={id===avatar} disabled={saving||locked}
-                data-locked={locked||undefined} onClick={()=>change('avatar',id)}>
+                aria-label={hint} title={hint} aria-pressed={locked?undefined:id===avatar} aria-haspopup={locked?'dialog':undefined}
+                disabled={saving} data-locked={locked||undefined} data-act={locked?'avatar-purchase':undefined}
+                data-value={locked?id:undefined} onClick={locked?undefined:()=>change('avatar',id)}>
                 <img src={friendAvatarSrc(id)} alt=""/>{locked?<Icon name="lock"/>:id===avatar&&<Icon name="check"/>}
               </button>;
             })}

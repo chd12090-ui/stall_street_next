@@ -1,4 +1,4 @@
-import {dailySpendingEstimate,grossAssets,mood,spendingInterval,spendingPerTick,spendingWealthCharge,spendingWealthRate,stockValue} from './market.mjs';
+import {mood,stockValue} from './market.mjs';
 import {actualTimestamp,gameDayStart,usesKst} from './clock-calendar.mjs';
 import {fmtMoney} from './world.mjs';
 
@@ -28,16 +28,4 @@ export function nextSettlementWait(state){
   const totalMinutes=Math.ceil(remaining/60_000);
   const hours=Math.floor(totalMinutes/60),minutes=totalMinutes%60;
   return '약 '+[hours&&hours+'시간',minutes&&minutes+'분'].filter(Boolean).join(' ');
-}
-
-export const spendingPeriod=spendingInterval/60_000+'분';
-export const spendPercent=new Intl.NumberFormat('ko-KR',{style:'percent',maximumFractionDigits:6});
-export function spendDetails(state){
-  const wealth=grossAssets(state),mental=state.mental;
-  const wealthPercent=spendPercent.format(spendingWealthRate(mental));
-  return {
-    estimate:'약 '+fmtMoney(dailySpendingEstimate(state,wealth)),
-    rate:fmtMoney(spendingPerTick(mental,wealth))+' / '+spendingPeriod,
-    extra:fmtMoney(spendingWealthCharge(mental,wealth))+' ('+wealthPercent+')',
-  };
 }

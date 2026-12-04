@@ -13,7 +13,7 @@ function petPressure(stroke, now) {
 }
 
 export function mountRhythmGame(root, {
-  scope, onReady, onPayout, onPlayingChange, onOpenWorkshopMenu, getShifts, getWorkDayLabel, getAssemblyPay, getPressEffects, getAvatar=()=>0, initialFocus='primary',
+  scope, onReady, onPayout, onPlayingChange, onOpenWorkshopMenu, getShifts, getAssemblyPay, getPressEffects, getAvatar=()=>0, initialFocus='primary',
 }) {
   const $ = id => root.querySelector('#'+id);
   const listeners = new AbortController();
@@ -66,7 +66,6 @@ export function mountRhythmGame(root, {
   let selectedChart = SEAT_CHART;
   const waitingSince = performance.now();
   let roundKey = '';
-  let firstWorkDay,lastWorkDay;
   let registering = false;
   let playAttempt = 0;
   let controlsLocked = false;
@@ -82,6 +81,9 @@ export function mountRhythmGame(root, {
     if (muted) return;
     prepareGameAudio();
     playGameSound('menu');
+  }
+  function playSettlementSound(pay) {
+    if (pay > 0 && !muted) playGameSound('petRecovery');
   }
   // The main game's click listener sees the shadow host in place of these buttons.
   root.addEventListener('click',event=>{
@@ -106,7 +108,7 @@ export function mountRhythmGame(root, {
     if (leaving || listeners.signal.aborted) return;
     const pending = outbox.waiting > 0;
     const sending = pending && outbox.sending;
-    payoutStatus.textContent = !pending ? '' : sending ? '성과급을 기록하고 있어요.' : '성과급 기록을 마치지 못했어요.';
+    payoutStatus.textContent = !pending ? '' : sending ? '성과급을 입금하고 있어요.' : '성과급을 입금하지 못했어요.';
     payoutStatus.hidden = !pending;
     retryPayout.hidden = !pending || sending;
   }
@@ -116,10 +118,7 @@ export function mountRhythmGame(root, {
   });
   function recordResult(state) {
     if (!roundKey) return;
-    const time = Date.now();
-    lastWorkDay = getWorkDayLabel(time);
-    firstWorkDay ??= lastWorkDay;
-    outbox.add({id:roundKey,time,chartId:state.chart.id,pay:state.pay,
+    outbox.add({id:roundKey,time:Date.now(),chartId:state.chart.id,pay:state.pay,
       accuracy:state.accuracy,perfect:state.perfect,good:state.good,
       miss:state.miss,stray:state.stray,pass:state.pass||undefined,maxCombo:state.maxCombo,endedEarly:state.endedEarly,fever:state.fever});
     roundKey='';
@@ -229,12 +228,9 @@ export function mountRhythmGame(root, {
       }
     }
     const count=$('count-cue');
-    const guide=$('count-guide');
     const countdown=state.startCountdown || state.countdown;
     count.hidden=!countdown;
     if (countdown) write('count-number',String(countdown));
-    guide.hidden=count.hidden || !starting;
-    if (!guide.hidden) write('count-guide',state.chart.guide?.label ?? '시트가 닿는 순간 PUSH');
     updateSound(state);
     if (status==='result' && previous!=='result') {
       openDialog('result',state);
@@ -347,7 +343,6 @@ export function mountRhythmGame(root, {
     try {
       if (resuming) await engine.resume();
       else {
-        firstWorkDay=lastWorkDay=undefined;
         roundKey=newRoundKey();
         await engine.start(selectedChart);
       }
@@ -382,7 +377,9 @@ export function mountRhythmGame(root, {
   }
   function stopNext() {
     const result=engine.cancelNext();
-    if (result) openDialog('result',result);
+    if (!result) return;
+    playSettlementSound(result.pay);
+    openDialog('result',result);
   }
   listen(quitNext,'click',stopNext);
   // Score pointer presses on contact. Keyboard clicks use the same button.
@@ -470,13 +467,13 @@ export function mountRhythmGame(root, {
     const pausing=which==='pause';
     write('dialog-title',pausing?'일시정지':state.endedEarly?'중간 정산':'작업 정산');
     body.innerHTML='<div class="dialog-metric"><span></span><strong>+'+money(state.pay)+'</strong></div>';
-    const workDays = firstWorkDay&&firstWorkDay!==lastWorkDay ? firstWorkDay+'~'+lastWorkDay : lastWorkDay;
-    body.querySelector('.dialog-metric span').textContent=pausing
-      ? '지금까지 번 성과급'
-      : (workDays ?? getWorkDayLabel(Date.now()))+' 작업 성과급';
+    body.querySelector('.dialog-metric span').textContent=pausing?'지금까지 번 성과급':'작업 성과급';
 
     if (pausing) {
-      dialogAction('끝내고 정산',()=>engine.finish(),true);
+      dialogAction('끝내고 정산',()=>{
+        engine.finish();
+        playSettlementSound(state.pay);
+      },true);
       dialogAction('이어서 하기',()=>{closeDialog();play(true);});
     } else {
       const stat=(label,value)=>'<div><small>'+label+'</small><b>'+value+'</b></div>';

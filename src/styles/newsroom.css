@@ -2,17 +2,9 @@
 .nr-kiosk,.nr-article{display:flex;flex-flow:column;gap:19px;min-width:0;font-family:var(--ui,system-ui,sans-serif)}
 .nr-line-meta,.nr-paper-top,.nr-chips{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .nr-reader-bar{display:flex;align-items:center;justify-content:space-between;min-height:44px}
-.nr-reader-actions{display:flex;align-items:center;gap:6px}
-.nr-analysis-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
-.nr-analysis-toggle[aria-expanded=true],.nr-controls nav button[aria-pressed=true]{
+.nr-controls nav button[aria-pressed=true]{
   --control-fill:var(--control-active);--control-text:var(--control-on-active);--control-edge:var(--control-active)
 }
-.nr-analysis-toggle::after{
-  content:'';width:13px;height:13px;background:currentColor;
-  -webkit-mask:var(--control-caret-dark) center / contain no-repeat;
-  mask:var(--control-caret-dark) center / contain no-repeat
-}
-.nr-analysis-toggle[aria-expanded=true]::after{transform:rotate(180deg)}
 .nr-paper-top{padding-bottom:9px;border-bottom:2px solid var(--desk-accent);color:var(--desk-accent);font:650 var(--body-size)/1.25 var(--ui)}
 .nr-paper h1{font-family:Georgia,"AppleMyungjo","Noto Serif CJK KR","Malgun Gothic",serif;color:var(--nr-print);font-weight:800;letter-spacing:-.045em;word-break:keep-all;overflow-wrap:anywhere}
 .nr-related h2{font:700 var(--type-lead)/1.4 var(--ui,system-ui,sans-serif);color:#eef2f5;margin:0 0 7px}

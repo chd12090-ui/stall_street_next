@@ -33,12 +33,12 @@ function pulse(at, duration, level, attack = .008) {
   return envelope;
 }
 
-function tone(at, note, duration, type = 'triangle', level = .09, end = note) {
+function tone(at, note, duration, type = 'triangle', level = .09, end = note, attack = .008) {
   const source = context.createOscillator();
   source.type = type;
   source.frequency.setValueAtTime(note, at);
   if (end !== note) source.frequency.exponentialRampToValueAtTime(end, at + duration);
-  source.connect(pulse(at, duration, level));
+  source.connect(pulse(at, duration, level, attack));
   source.start(at);
   source.stop(at + duration);
   return source;
@@ -397,6 +397,17 @@ function sliderClick(at) {
 
 const cues = {
   pet: playPat,
+  mentalBubbles: at => {
+    for (const [delay, pitch, duration, level] of [
+      [0, 184, .104, .12], [.074, 263, .078, .068], [.157, 164, .128, .113],
+      [.245, 321, .072, .062], [.329, 204, .103, .09], [.41, 364, .06, .05],
+    ]) {
+      const start = at + delay;
+      tone(start, pitch, duration, 'sine', level, pitch * 1.54);
+      tone(start + .006, pitch * 2, duration * .65, 'sine', level * .22, pitch * 2.78);
+    }
+  },
+  focusCharge: (at,step) => tone(at,270+step*34,.16,'triangle',.075),
   petRecovery: at => {
     chime(at+.07,659,.14,.07);
     chime(at+.15,880,.17,.08);
@@ -495,6 +506,35 @@ const cues = {
     rattle(at, .15, 2400, .09);
     rattle(at + .15, .12, 1800, .09);
     tone(at + .26, 260, .13, 'triangle', .10, 96);
+  },
+  giftAppear: at => {
+    tone(at,698.46,.12,'sine',.075);
+    chime(at+.052,1046.5,.19,.067);
+  },
+  giftArrive: at => {
+    tone(at,294,.145,'triangle',.09,588,.021);
+    rattle(at+.03,.075,1620,.053,{end:2190});
+    chime(at+.043,784,.17,.060);
+  },
+  giftPull: (at, pull = 0) => {
+    const pitch=338+pull*63, friction=1540+pull*140;
+    rattle(at,.124,friction,.094,{end:friction*1.44,attack:.023});
+    tone(at+.008,pitch,.125,'triangle',.064,pitch*1.46,.025);
+    rattle(at+.058,.067,2720,.049,{end:1530});
+  },
+  giftPaperRip: at => {
+    rattle(at, .049, 4700, .23, {end:2680,attack:.002});
+    rattle(at+.019, .076, 1950, .155, {end:1180,attack:.004});
+    rattle(at+.055, .046, 3450, .105, {end:1850,attack:.003});
+    rattle(at+.092, .085, 2390, .093, {end:920,attack:.006});
+  },
+  giftReveal: at => {
+    rattle(at, .59, 980, .108, {end:5200,attack:.16});
+    rattle(at+.095, .58, 4650, .06, {end:2460,attack:.20});
+    for(const [delay,note,duration,level,attack] of [
+      [.024,261.63,.78,.095,.13], [.053,392,.76,.074,.17], [.105,523.25,.70,.058,.18],
+      [.153,659.25,.64,.057,.16], [.205,784,.56,.043,.12], [.252,1046.5,.48,.034,.10],
+    ]) tone(at+delay, note, duration, 'sine', level, note, attack);
   },
   order: at => melody(at, [420,613], .055, .11, 'triangle', .058),
   fill: at => melody(at, [587,880,1175], .051, .15),

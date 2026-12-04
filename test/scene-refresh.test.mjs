@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ECON,estimateDailySpending,grossAssets,initial,netWealth,reconcileFinancialMood,takeDeskLoan} from '../src/game/market.mjs';
+import {ECON,estimatedDepositInterest,grossAssets,initial,netWealth,reconcileFinancialMood,takeDeskLoan} from '../src/game/market.mjs';
 import {rollDeskRate} from '../src/game/loan-desk.mjs';
 import {characterPoses,homeHandOrigin,whenHomePoseReady,petDuration} from '../src/game/player-character.mjs';
 import {setBankDesk} from '../src/game/credit-view.mjs';
@@ -32,7 +32,7 @@ test('home updates headlines, day and fortune while keeping the same artwork and
   assert.match(after,/data-pov-fortune="">운세 확인</);
   assert.match(after,/data-act="article" data-value="next"/);
   assert.match(after,/data-headline="">새 기사</);
-  assert.match(after,/data-act="spending"[^>]*aria-label="오늘 실시간 소비 0원"><i[^>]+i-spending[^>]*><\/i><strong data-pov-budget="">0원<\/strong>/);
+  assert.doesNotMatch(after,/data-act="spending"|실시간 소비/);
   assert.match(after,/data-tab="home\/workshop"[^>]*>.*?class="home-switch-label">일하기</);
   assert.doesNotMatch(after,/급여 협상/);
   assert.doesNotMatch(after,/analysis-archive|분석 메모/);
@@ -55,7 +55,7 @@ test('the bathroom places net assets before the day shortcut and the workshop ha
   const summary=home.match(/<div class="pov-summary">(.+?)<\/div>/)?.[1];
   assert.match(summary,/data-tab="assets".*?data-act="game-clock" aria-haspopup="dialog"/);
   assert.doesNotMatch(summary,/data-act="mental"|<time\b/);
-  assert.match(home,/class="pov-summary".*?data-act="spending".*?data-pov-investment="".*?data-act="mental" aria-haspopup="dialog" aria-label="정신력.*?data-tab="election"/);
+  assert.match(home,/class="pov-summary".*?data-pov-investment="".*?data-act="mental" aria-haspopup="dialog" aria-label="정신력.*?data-tab="election"/);
   assert.doesNotMatch(home,/data-act="settings"|pov-settings/);
   assert.match(home,/<button[^>]*data-act="mental"[^>]*><i class="mental-brain"[^>]*><\/i><strong>75<small>\/100<\/small><\/strong><\/button>/);
   const live={...state,clockMode:'kst',cursor:45,wallMinute:225,wallSecond:43};
@@ -133,21 +133,24 @@ test('both desks keep their stable scene separate from bank navigation and chang
   assert.match(page,/data-act="desk-spy"[^>]*><i[^>]*class="ico i-spy"><\/i><span>염탐하기<\/span>/);
   assert.match(panel,/data-loan-stage="amount"/);
   assert.doesNotMatch(panel,/loan-desk-scene/);
+  const intimidation=renderView(FinanceBody,{state,kind:'desk-intimidation',modal:{target:'bot-bid'}});
+  assert.match(intimidation,/친구의 정신력을 25점 낮춰\. 친구는 다음 날 알게 돼\./);
+  assert.match(intimidation,/<div class="desk-service-quote"><div class="desk-service-target">.*<\/div><dl class="desk-service-cost"><div><dt>이용 비용<\/dt><dd>3,000,000원<\/dd><\/div><\/dl><\/div><dl class="desk-service-available"><div><dt>사용 가능한 돈<\/dt><dd>20,000,000원<\/dd>/);
+  assert.doesNotMatch(intimidation,/정산보고서|비용은 기본|게임 시간 기준 4일/);
 });
 
-test('the mental sheet keeps the same controls as its live score, rate and recovery availability change',()=>{
+test('the mental sheet updates its scoring, calculation popup, perks and recovery availability',()=>{
   const state=initial(), draw=()=>renderView(MentalBody,{state});
   const initialBody=draw();
   const slip=initialBody.match(/<dl class="lab-slip".*?<\/dl>/)[0];
-  assert.deepEqual([...slip.matchAll(/<dt>([^<]+)<\/dt>/g)].map(match=>match[1]),
-    ['기본 정신력 소모','투자 영향','대출 부담','접속 버프','운세뽑기']);
-  for(const [id,value] of Object.entries({base:'−1.5p',investment:'0p',debt:'0p',connection:'0p',fortune:'0% 속도 감소'})){
-    assert.ok(slip.includes('data-mental-field="'+id+'">'+value+'<'));
-    assert.ok(slip.includes('aria-expanded="false" aria-controls="mental-hint-'+id+'"'));
-    assert.ok(slip.includes('id="mental-hint-'+id+'" role="note" hidden=""'));
-  }
-  assert.match(slip,/id="mental-hint-investment"[^>]*>[^<]*최대 12p/);
-  assert.match(slip,/id="mental-hint-debt"[^>]*>[^<]*최대 16p/);
+  assert.deepEqual([...slip.matchAll(/<dt>([^<]+)<\/dt><dd>([^<]+)<\/dd>/g)].map(match=>match.slice(1)),[
+    ['업그레이드 비용','7.5% 감소'],['주식 매매 수수료','15% 감소'],['환전 수수료','15% 감소'],
+    ['성과급 단가','3.75% 증가'],['일 예금 이자율','0.375% 증가'],
+  ]);
+  assert.match(initialBody,/aria-label="시간당 정신력 변화 계산 설명" aria-expanded="false"/);
+  assert.match(initialBody,/role="tooltip" hidden=""><span class="lab-calculation">.*?투자 영향.*?최대 12p.*?대출 부담.*?최대 16p/);
+  assert.match(initialBody,/class="ui-control lab-recover" type="button" aria-describedby="lab-recovery-hint".*?>꾹 눌러 머리에 힘주기<\/span><span class="lab-recover-count">\(0\/5\)</);
+  assert.match(initialBody,/3초 동안 누르면 정신력 3점이 회복돼/);
   assert.match(initialBody,/aria-label="시간당 1.5점 감소".*?>시간당 감소<.*?data-direction="down".*?data-mental-field="rate">−1.5p</);
   assert.equal(draw(),initialBody);
   state.mentalConnectedAt=1_700_000_000_000;
@@ -156,38 +159,48 @@ test('the mental sheet keeps the same controls as its live score, rate and recov
   reconcileFinancialMood(state);
   state.mental=18;
   state.realizedKRW=-state.cash/10;
-  state.adRecovery={day:0,count:5};
+  state.mentalFocusReadyAt=Date.now()+90*60_000;
+  state.mentalFocus={day:state.day,count:1};
   state.luck='bingo';state.fortuneGrid=Array.from({length:3},()=>['meal','meal','meal']);
   const changed=draw();
-  assert.match(changed,/data-mental-field="investment">−[0-9.]+p</);
+  assert.match(changed,/투자 영향 −[0-9.]+p</);
   assert.match(changed,/data-direction="down".*?data-mental-field="rate">−0.075p</);
-  for(const [field,value] of Object.entries({score:'18',mood:'지침',connection:'+1.5p',fortune:'50% 속도 감소',remaining:'오늘 남은 횟수 0/5'}))
+  for(const [field,value] of Object.entries({score:'18',mood:'지침'}))
     assert.ok(changed.includes('data-mental-field="'+field+'">'+value+'<'));
-  assert.match(changed,/data-act="watch-recovery" disabled=/);
+  assert.match(changed,/접속 버프 \+1\.5p.*?운세뽑기 50% 속도 감소/);
+  assert.match(changed,/class="ui-control lab-recover" type="button" disabled=/);
+  assert.match(changed,/data-cooldown=""[^>]*><span role="timer">1시간 30분 남음<\/span><span class="lab-recover-count">\(1\/5\)</);
+  assert.match(changed,/id="lab-recovery-hint"[^>]*>머리가 조금 맑아졌어\./);
   assert.match(changed,/class="gauge big low".*?aria-label="정신력 18퍼센트"/);
   assert.equal(changed.match(/<b class="fill"/g)?.length,2);
   assert.match(changed,/class="fill" style="--segment-fill:80%"/);
   assert.match(changed,/class="lab-vat">.*?data-brain-stage="5"/);
   assert.match(changed,/data-act="character-test" aria-haspopup="dialog"/);
+  state.mentalFocus.count=5;
+  const exhausted=draw();
+  assert.match(exhausted,/disabled="" data-limit-reached=""[^>]*><span>내일 다시 회복할 수 있어요<\/span><span class="lab-recover-count">\(5\/5\)</);
+  assert.match(exhausted,/id="lab-recovery-hint"[^>]*>쉬었다가 내일 다시 해보자<\/p>/);
   state.mental=0;
   assert.doesNotMatch(draw(),/class="lab-scan"|<b class="fill"/);
   state.mental=100;
-  state.adRecovery={day:0,count:0};
+  delete state.mentalFocusReadyAt;
+  delete state.mentalFocus;
   const full=draw();
   assert.equal(full.match(/<b class="fill"/g)?.length,10);
-  assert.match(full,/data-act="watch-recovery" disabled=/);
+  assert.match(full,/class="ui-control lab-recover" type="button" disabled=/);
   assert.match(full,/정신력이 가득 찼어/);
+  assert.match(full,/<dt>일 예금 이자율<\/dt><dd>0\.5% 증가<\/dd>/);
 });
 
-test('the daily review updates running charges once without changing the arrangement of its fields',()=>{
+test('the daily review shows deposit interest and actual expenses without the retired daily charge',()=>{
   const state=initial(), draw=()=>renderView(DayReview,{state});
-  const before=draw(),estimate=estimateDailySpending(state.mental,state.cash,state.cash);
-  assert.match(before,/<section class="day-midnight"[\s\S]*하루 예상 소비금액[\s\S]*고정급 입금 예정[\s\S]*성과급 입금 예정[\s\S]*예상 합계/);
-  assert.doesNotMatch(before,/자정 정산|예상 정산 합계|오늘 거래·입출금|종량제|장보기|day-breakdown/);
-  for(const label of ['하루 예상 소비금액','기타 지출','고정급 입금 예정','성과급 입금 예정']){
+  const before=draw(),interest=estimatedDepositInterest(state);
+  assert.match(before,/<section class="day-midnight"[\s\S]*예금 이자 입금 예정[\s\S]*고정급 입금 예정[\s\S]*성과급 입금 예정[\s\S]*예상 합계/);
+  assert.doesNotMatch(before,/실시간 소비|하루 예상 소비금액|자정 정산|예상 정산 합계|오늘 거래·입출금|종량제|장보기|day-breakdown/);
+  for(const label of ['지출','예금 이자 입금 예정','고정급 입금 예정','성과급 입금 예정']){
     assert.ok(before.includes('aria-label="'+label+' 설명"'));
   }
-  assert.match(before,/data-day-extra="">.*오늘 기타 지출은 0원이야/);
+  assert.match(before,/data-day-extra="">.*오늘 지출은 0원이야/);
   state.liveSpending={day:state.day,total:10_000};
   state.dayStartMental=state.mental+1.25;
   state.spyCharges=[{day:state.day,cost:120_000},{day:state.day-1,cost:200_000}];
@@ -199,9 +212,9 @@ test('the daily review updates running charges once without changing the arrange
   assert.deepEqual(Object.keys(updated).filter(key=>old[key]!==updated[key]),['extra','net']);
   assert.equal(updated.extra,'−120,000원');
   assert.match(after,/class="day-extra-items"><span>염탐 보고서<b>−120,000원<\/b>/);
-  assert.equal(updated.estimate,fmtMoney(-estimate));
+  assert.equal(updated.interest,'+'+fmtMoney(interest));
   assert.equal(updated.workshopPay,fmtMoney(0));
-  const net=ECON.salary-estimate-120_000;
+  const net=ECON.salary+interest-120_000;
   assert.equal(updated.net,(net>0?'+':'')+fmtMoney(net));
   assert.match(after,/data-day-extra="">/);
 });

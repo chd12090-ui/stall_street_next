@@ -255,8 +255,9 @@ test('a 500,000-won save keeps its original capital, negotiated pay and receipts
   assert.equal(saved.salaryNegotiation.salaryBase,500_000);
   assert.ok(loadable(saved));
   const restored=startLive(saved,midnight+1000);
-  assert.equal(restored.cash,5_600_000);
+  assert.equal(restored.cash,5_623_750);
   assert.equal(restored.history[0].bill.fixedPay,600_000);
+  assert.equal(restored.history[0].bill.depositInterest,23_750);
   assert.equal(dailySalary(restored),600_000);
   const opening=householdLedger(restored).find(row=>row.type==='opening');
   assert.equal(opening.legs[0].amount,5_000_000);

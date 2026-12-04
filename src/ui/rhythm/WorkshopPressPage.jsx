@@ -61,7 +61,7 @@ export function WorkshopPressPage({state}){
     </section>
     <footer className="workshop-upgrade-footer">
       <button type="button" className="ui-control ui-primary workshop-upgrade-buy" data-act="workshop-buy"
-        data-kind={selection.kind} data-level={quote.level} disabled={maxed||cash<quote.cost||state.phase!=='open'}>
+        data-kind={selection.kind} data-level={quote.level} data-cost={quote.cost} disabled={maxed||cash<quote.cost||state.phase!=='open'}>
         <span>{maxed?'최대 강화 완료':part.action}</span>
         {!maxed&&<strong><Icon name="coin"/>{fmtMoney(quote.cost)}</strong>}
       </button>

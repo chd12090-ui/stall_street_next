@@ -6,7 +6,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from draw_pixel_animals import COUNTRY_CATS, GUIDE_CATS, LEADER_OUTFITS, face_pixels, portrait
-from draw_loan_office import lender, office_counter, paint_office
+from draw_loan_office import lender, office_counter, paint_intimidation, paint_office
 from draw_newsstand import draw_kiosk, seller
 from draw_public_stall import DRIP_MS, stall_frames
 from draw_stall_mouse import mouse_visit
@@ -189,6 +189,7 @@ def main():
                duration=DRIP_MS, loop=0, minimize_size=True, **WEBP)
     save_stall_mouse()
     save_loop('loan-office',paint_office,IDLE_POSES,TELLER_MS)
+    paint_intimidation().save(OUT/'loan-office-intimidation.webp', **WEBP)
     draw_desk_layers()
     draw_profiles()
     draw_venues()

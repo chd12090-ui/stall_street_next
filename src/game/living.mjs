@@ -1,4 +1,5 @@
 export const recordedPerformancePay=bill=>bill?.workshopPay??bill?.bonus??0;
+export const recordedDepositInterest=bill=>Number.isSafeInteger(bill?.depositInterest)&&bill.depositInterest>0?bill.depositInterest:0;
 export const recordedFixedPay=bill=>bill?.fixedPay??(Number.isFinite(bill?.income)?bill.income-recordedPerformancePay(bill):null);
 
 export function recordedWageDeposits(bill){

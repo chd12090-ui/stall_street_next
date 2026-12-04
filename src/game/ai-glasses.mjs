@@ -13,10 +13,11 @@ export function glassesPurchases(state){
   const {day,step,seq,cost}=state.aiGlasses;
   return [{day,step,seq,cost}];
 }
-export function hasGlasses(state){
+export function glassesCount(state){
   const latest=glassesPurchases(state).at(-1);
-  return Boolean(latest&&!latest.used);
+  return (state.homeGift?.glasses??0)+(latest&&!latest.used?1:0);
 }
+export const hasGlasses=state=>glassesCount(state)>0;
 function savePurchases(state,purchases){
   state.glassesPurchases=purchases;
   delete state.aiGlasses;
@@ -57,7 +58,8 @@ export function forecastWithGlasses(state,index,random=Math.random){
   if(price===futurePrice)return {from:now,until,price,up:null};
   const rises=futurePrice>price;
   const up=random()<aiGlassesAccuracy/100?rises:!rises;
-  const purchases=glassesPurchases(state);
-  savePurchases(state,[...purchases.slice(0,-1),{...purchases.at(-1),used:true}]);
+  const purchases=glassesPurchases(state),latest=purchases.at(-1);
+  if(latest&&!latest.used)savePurchases(state,[...purchases.slice(0,-1),{...latest,used:true}]);
+  else state.homeGift={...state.homeGift,glasses:state.homeGift.glasses-1};
   return {from:now,until,price,up};
 }

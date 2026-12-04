@@ -11,7 +11,7 @@ import {diceDisplay} from '../game/loan-dice.mjs';
 import {petDuration} from '../game/player-character.mjs';
 import {DeskServices} from './finance-services.jsx';
 import {PetHand} from './petting.jsx';
-import {Icon} from './controls.jsx';
+import {HelpButton,Icon} from './controls.jsx';
 
 const won=n=>fmtMoney(n,'KRW');
 const percent=n=>Number(n).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
@@ -149,10 +149,8 @@ function LoanAmountHeading({id,inputId,maximum,children}){
     <div className="loan-field-line"><label htmlFor={inputId}>빌릴 금액</label>
       <div className="loan-limit">
         <strong id={id+'-amount'}><span className="sr-only">대출 한도 </span>최대 {won(maximum)}</strong>
-        <button className="loan-limit-help" type="button" ref={trigger} aria-label="심사 기준과 한도"
-          aria-expanded={open} aria-controls={id} onClick={event=>{
-            event.currentTarget.focus({preventScroll:true});setOpen(value=>!value);
-          }}><span aria-hidden="true">!</span></button>
+        <HelpButton className="loan-limit-help" ref={trigger} aria-label="심사 기준과 한도"
+          aria-expanded={open} aria-controls={id} onClick={()=>setOpen(value=>!value)}/>
       </div>
     </div>
     <section className="loan-limit-popover" id={id} aria-labelledby={id+'-title'} hidden={!open} tabIndex={open?0:undefined}>

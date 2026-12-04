@@ -91,8 +91,8 @@ test('a selected cat changes the signed hourly mental clock without adding both 
   assert.equal(mentalDecayRate(resumed),0);
 });
 
-test('settings show the lock and only the selected, unlocked avatar grants the visible bonus',async()=>{
-  const {SettingsPage}=await loadJsx(new URL('../src/ui/friend-settings.jsx',import.meta.url));
+test('settings open a purchase dialog from the lock and only the selected avatar shows its active bonus',async()=>{
+  const {AvatarPurchaseSheet,SettingsPage}=await loadJsx(new URL('../src/ui/friend-settings.jsx',import.meta.url));
   const {MentalBody}=await loadJsx(new URL('../src/ui/home-reports.jsx',import.meta.url));
   const state=fundedGame();
   const draw=()=>renderView(SettingsPage,{state});
@@ -104,10 +104,20 @@ test('settings show the lock and only the selected, unlocked avatar grants the v
   assert.match(settings,/>소리 및 알림<.*>효과음.*소식 알림.*>게임 관리<.*>플레이 방법<.*>튜토리얼 다시 보기.*>시작 화면으로.*>게임 기록 초기화/);
   assert.doesNotMatch(draw(),/role="dialog"/);
   assert.equal((draw().match(/class="ico i-lock"/g)||[]).length,2);
+  const locked=settings.match(/<button[^>]*aria-label="삼색냥 구매"[^>]*>/)?.[0]??'';
+  assert.match(locked,/aria-haspopup="dialog".*data-act="avatar-purchase" data-value="2"/);
+  assert.doesNotMatch(locked,/disabled|암시장/);
+  const purchase=renderView(AvatarPurchaseSheet,{state,modal:{avatar:2}});
+  assert.match(purchase,/class="sheet friend-avatar-purchase" role="dialog".*삼색냥 구매/);
+  assert.match(purchase,/시간당 정신력 <b>\+0\.2p<\/b>.*가격<\/dt><dd>10,000,000원.*사용 가능 원화<\/dt><dd>40,000,000원/);
+  assert.match(purchase,/data-act="avatar-buy">구매하기<\/button>/);
+  const unaffordable=renderView(AvatarPurchaseSheet,{state:{...state,cash:19_999_999},modal:{avatar:1}});
+  assert.match(unaffordable,/회색냥 구매.*시간당 정신력 <b>\+0\.3p<\/b>.*20,000,000원/);
+  assert.match(unaffordable,/사용 가능한 원화가 부족해.*data-act="avatar-buy" disabled=""/);
   assert.equal(buyAvatar(state,1),'');
   assert.match(draw(),/aria-label="턱시도냥" title="턱시도냥" aria-pressed="false"><img src="\/art\/pixel\/avatar-3-still\.webp"/);
   assert.match(draw(),/aria-label="회색냥" title="회색냥" aria-pressed="false"><img/);
-  assert.match(draw(),/aria-label="삼색냥 · 암시장에서 해금"[^>]+disabled=""/);
+  assert.match(draw(),/aria-label="삼색냥 구매"[^>]+data-act="avatar-purchase"/);
   assert.doesNotMatch(renderView(MentalBody,{state}),/아바타 버프/);
   assert.equal(equipAvatar(state,1,firstHour),true);
   assert.match(renderView(MentalBody,{state}),/시간당 증가.*?data-direction="up".*?data-mental-field="rate">\+0\.3p/);

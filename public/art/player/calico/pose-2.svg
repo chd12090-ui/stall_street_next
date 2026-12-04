@@ -23,6 +23,8 @@
       <path fill="#ad7855" d="M13 5h1v1h-1Z M13 6h4v1h-4Z M13 7h5v1h-5Z M13 8h6v2h-6Z M14 10h7v2h-7Z M16 12h5v1h-5Z" />
       <path fill="#57515d" d="M19 15h4v3h-4Z M19 18h3v1h-3Z" />
       <path fill="#ebdac2" d="M8 12H11V13H11V18H10V20H9V21H6V21H6V20H7V19H7V15H8Z" />
+      <path fill="#ebdac2" d="M6 9H8V11H7V12H6V14H5V16H4V17H2V16H0V14H1V13H2V11H4V10H6Z" />
+      <path fill="#c4ae96" d="M5 14H6V15H5V16H4V17H2V16H3V15H5Z" />
       <path fill="#ad7855" d="M16 10h3v1h-3Z M18 11h2v1h-2Z" />
     </g>
     <g id="front-paw" data-part="body" transform="translate(8 48) scale(4)">
@@ -71,7 +73,6 @@
       <path fill="#423633" d="M3 9h3v1H3z M11 9h3v1h-3z" />
     </g>
     <g id="cradled-phone" data-part="body" transform="scale(4)">
-      <path fill="#c4ae96" d="M5 21H9V24H8V26H7V28H6V29H4V28H2V26H3V25H4V23H5Z" />
       <use href="#phone-back" x="2" y="23" />
       <path fill="#f4e7d3" d="M3 25H4V27H5V28H3V27H2V26H3Z" />
     </g>

@@ -1,14 +1,14 @@
 import React from 'react';
 import {symbolIndex} from '../game/world.mjs';
 
-export function ArticleImpact({evidence,open,onOpenChange,summaryRef}) {
+export function ArticleImpact({evidence,open,onOpenChange}) {
   if (!evidence) return <div id="article-analysis" className="nr-evidence nr-evidence-unavailable">
     <button type="button" className="ui-disclosure" disabled>기사 분석</button>
   </div>;
 
   return <details id="article-analysis" className="nr-evidence" open={open}
     onToggle={e=>{if(e.target===e.currentTarget)onOpenChange(e.currentTarget.open);}}>
-    <summary className="ui-disclosure" ref={summaryRef}>기사 분석</summary>
+    <summary className="ui-disclosure">기사 분석</summary>
     {open && <div className="nr-evidence-content">
       <dl className="nr-impact-steps">
         <div><dt>보도된 사건</dt><dd>{evidence.fact}<small>{evidence.source}</small></dd></div>

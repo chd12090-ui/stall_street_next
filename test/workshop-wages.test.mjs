@@ -6,24 +6,26 @@ import {actualTimestamp, gameDayStart} from '../src/game/clock-calendar.mjs';
 import {assemblyPay, negotiateSalary, startingDailySalary} from '../src/game/salary-negotiation.mjs';
 import {recordWorkshopShift, workshopWages} from '../src/game/workshop-wages.mjs';
 import {workshopInvestment} from '../src/game/workshop-investment.mjs';
+import {householdLedger} from '../src/game/status.mjs';
 import {RhythmEngine} from '../src/game/rhythm/engine.js';
 import {savedFeverCharge} from '../src/game/rhythm/fever.js';
 
 const midnight = actualTimestamp(gameDayStart(17));
 const receipt = {id:'first', time:midnight-3000, chartId:'signal', pay:1500, accuracy:100, endedEarly:true};
 
-test('combo pay rises rapidly at first and tapers to the cap at 100', async () => {
+test('combo pay reaches the first milestone at 20 and tapers to the cap at 100', async () => {
   globalThis.document = new EventTarget();
   globalThis.window = new EventTarget();
   const state = initial();
   const engine = new RhythmEngine({getAssemblyPay:()=>assemblyPay(state),getFeverCharge:()=>0});
   engine.desk.unlock = async () => false;
   try {
-    for (const [kind,first,tenth,cap] of [['good',80,800,1_600],['perfect',100,1_000,2_000]]) {
+    for (const [kind,first,milestone,cap] of [['good',80,800,1_600],['perfect',100,1_000,2_000]]) {
       await engine.start();
       const rewards = Array.from({length:105},()=>engine.judge({}, kind, 0, 'input').earned);
       assert.equal(rewards[0],first);
-      assert.equal(rewards[9],tenth);
+      assert.ok(rewards[9]<milestone);
+      assert.equal(rewards[19],milestone);
       assert.deepEqual(rewards.slice(99),Array(6).fill(cap));
       assert.ok(rewards.slice(1,100).every((value,i)=>value>rewards[i]));
       assert.ok(rewards[1]-rewards[0]>rewards[10]-rewards[9]);
@@ -32,6 +34,13 @@ test('combo pay rises rapidly at first and tapers to the cap at 100', async () =
     }
     assert.equal(engine.getState().combo,0);
     assert.equal(engine.getState().maxCombo,105);
+    engine.getAssemblyPay = () => ({...assemblyPay(state),mentalBonus:.0375});
+    await engine.start();
+    const boosted = Array.from({length:20},()=>engine.judge({}, 'perfect', 0, 'input').earned);
+    assert.ok(boosted[18]<1_000);
+    assert.equal(boosted[19],1_038);
+    engine.getAssemblyPay = () => assemblyPay(state);
+    await engine.start();
     assert.ok(negotiateSalary(state,5,()=>0,'performance'));
     assert.equal(engine.judge({}, 'good', 0, 'input').earned, 80);
     await engine.start();
@@ -41,6 +50,13 @@ test('combo pay rises rapidly at first and tapers to the cap at 100', async () =
     for (let hit = 2; hit < 99; hit++) engine.judge({}, 'perfect', 0, 'input');
     assert.ok(engine.judge({}, 'perfect', 0, 'input').earned<2_000);
     assert.equal(engine.judge({}, 'perfect', 0, 'input').earned,2_000);
+    engine.getAssemblyPay = () => ({...assemblyPay(state),mentalBonus:.05});
+    await engine.start();
+    assert.equal(engine.judge({}, 'good', 0, 'input').earned,88);
+    engine.judge({}, 'miss', null, 'late');
+    assert.equal(engine.judge({}, 'perfect', 0, 'input').earned,110);
+    for (let hit = 2; hit < 100; hit++) engine.judge({}, 'perfect', 0, 'input');
+    assert.equal(engine.judge({}, 'perfect', 0, 'input').earned,2_100);
   } finally {
     engine.destroy();
     delete globalThis.document;
@@ -220,7 +236,7 @@ test('a work session keeps its score across songs while each song earns one rece
     engine.pause({keepRound:true});
     await engine.resume();
     const next = engine.judge({}, 'perfect', 0, 'input').earned;
-    assert.equal(next,503);
+    assert.ok(next>perfect);
     engine.judge({}, 'miss', null, 'late');
     engine.finish(true);
     const result = engine.getState();
@@ -242,7 +258,7 @@ test('a work session keeps its score across songs while each song earns one rece
   }
 });
 
-test('partial and complete shifts survive reload and are paid together only at midnight', () => {
+test('partial and complete shifts pay immediately, survive reload and are not paid again at midnight', () => {
   const state = startLive(null, midnight-5000);
   const openingCash = state.cash;
   assert.ok(recordWorkshopShift(state, receipt));
@@ -251,22 +267,26 @@ test('partial and complete shifts survive reload and are paid together only at m
   assert.ok(recordWorkshopShift(staged, complete));
   assert.equal(state.workshopShifts.length, 1);
   assert.equal(workshopWages(state), receipt.pay);
-  state.workshopShifts = staged.workshopShifts;
-  assert.ok(recordWorkshopShift(state, receipt));
-  assert.equal(state.workshopShifts.length, 2);
-  assert.equal(workshopWages(state), 3900);
-  assert.equal(state.cash, openingCash);
-  assert.ok(loadable(state));
+  assert.equal(state.cash, openingCash+receipt.pay);
+  assert.ok(recordWorkshopShift(staged, receipt));
+  assert.equal(staged.workshopShifts.length, 2);
+  assert.equal(workshopWages(staged), 3900);
+  assert.equal(staged.cash, openingCash+3900);
+  assert.equal(staged.cash, staged.startWealth);
+  assert.ok(loadable(staged));
 
-  const reopened = startLive(JSON.parse(JSON.stringify(state)), midnight+1);
+  const saved = JSON.parse(JSON.stringify(staged));
+  const reopened = startLive(saved, midnight+1);
   assert.equal(workshopWages(reopened), 0);
   assert.equal(reopened.history[0].bill.workshopPay, 3900);
   assert.equal(reopened.history[0].bill.fixedPay, startingDailySalary);
-  assert.equal(reopened.cash, openingCash+startingDailySalary+3900);
+  assert.equal(reopened.cash, openingCash+startingDailySalary+3900+reopened.history[0].bill.depositInterest);
+  assert.deepEqual(householdLedger(reopened).filter(row=>row.type==='performance-pay').map(row=>row.legs[0].amount),[2400,1500]);
   assert.ok(recordWorkshopShift(reopened, receipt));
   syncLiveClock(reopened, actualTimestamp(gameDayStart(18)));
   assert.equal(reopened.history[1].bill.workshopPay, 0);
-  assert.equal(reopened.cash, openingCash+2*startingDailySalary+3900);
+  const interest=reopened.history.reduce((sum,{bill})=>sum+bill.depositInterest,0);
+  assert.equal(reopened.cash, openingCash+2*startingDailySalary+3900+interest);
   assert.ok(loadable(reopened));
 });
 
@@ -287,12 +307,18 @@ test('an unplayed day has no workshop pay, and invalid or closed-day claims cann
   assert.equal(loadable({...state,workshopShifts:[...state.workshopShifts,...state.workshopShifts]}),false);
 });
 
-test('switching an open simulation to the live clock retains pending wages for its next payroll', () => {
+test('older workshop receipts without a deposit still settle the original pay once', () => {
   const state = initial();
-  recordWorkshopShift(state, receipt);
+  state.workshopShifts = [{...receipt,day:state.day}];
+  const originalCash = state.cash;
   const live = startLive(state, midnight-1000);
   assert.equal(workshopWages(live), receipt.pay);
-  assert.equal(live.cash, state.cash);
+  assert.equal(live.cash, originalCash);
+  assert.ok(recordWorkshopShift(live, receipt));
+  assert.equal(live.cash, originalCash);
   syncLiveClock(live, midnight+1000);
-  assert.equal(live.history.at(-1).bill.workshopPay, receipt.pay);
+  const {bill} = live.history.at(-1);
+  assert.equal(bill.workshopPay, receipt.pay);
+  assert.equal(live.cash, originalCash+receipt.pay+bill.fixedPay+bill.depositInterest);
+  assert.equal(householdLedger(live).filter(row=>row.type==='performance-pay').length,1);
 });

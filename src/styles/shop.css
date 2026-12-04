@@ -1,4 +1,4 @@
-#overlay:is([data-dialog="shop"],[data-dialog="home-shop"]){padding:0}
+#overlay[data-dialog="shop"]{padding:0}
 #overlay .shop-sheet{
   --shop-ground:#0f161a;--shop-list:var(--color-dark-surface);
   --shop-edge:#52605e;--shop-rule:#353f40;--shop-action:#303b3c;

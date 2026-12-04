@@ -3,7 +3,7 @@ import {AmountField, DataRow, Icon} from './controls.jsx';
 import {CompanyMark} from './exchange-controls.jsx';
 import {clockText, dayLabel, firstGameDay, usesKst} from '../game/clock-calendar.mjs';
 import {flagPath} from '../game/country-flags.mjs';
-import {exchangeCurrencies, fxDebitFor, fxQuote} from '../game/fx.mjs';
+import {exchangeCurrencies, exchangeSpread, fxDebitFor, fxQuote} from '../game/fx.mjs';
 import {activityNames, activityValue, collectActivity, relativeDay} from '../game/investment-activity.mjs';
 import {deskLoanBalance} from '../game/loan-desk.mjs';
 import {balance, creditStatus, exchangeable, localRates, netWealth, stockValue} from '../game/market.mjs';
@@ -25,17 +25,16 @@ function Flag({country}) {
 
 const currencyLabel = code => code === 'KRW' ? '원화' : currencies[code].name;
 const fxPresets = [['100000','10만'],['500000','50만'],['1000000','100만'],['all','전액']];
+const fxPercent = new Intl.NumberFormat('ko-KR', {style:'percent', maximumFractionDigits:1});
 
 export function FxBody({state, modal}) {
   const {from, to, amount: text = '', sourceAmount} = modal;
   const digits = currencies[to].digits;
-  const rates = localRates(state);
+  const rates = localRates(state), fee = exchangeSpread(state.mental);
   const target = amountFromText(text, digits);
-  const offered = fxQuote(rates, from, to, sourceAmount ?? fxDebitFor(rates, from, to, target));
+  const offered = fxQuote(rates, from, to, sourceAmount ?? fxDebitFor(rates, from, to, target, fee), fee);
   const inputText = sourceAmount === undefined || !offered ? text : groupAmount(offered.received.toFixed(digits), digits);
-  const sample = fxQuote(rates, from, to, 1);
   const free = exchangeable(state, from);
-  const dollarRate = sample && (from === 'KRW' ? 1 / sample.rate : sample.rate);
   const error = state.phase === 'closed' ? '다음 날을 시작하면 환전할 수 있어요.'
     : offered?.amount > free ? '사용 가능한 돈보다 큰 금액이에요.'
     : inputText && (!offered || offered.received <= 0) ? '통화의 최소 단위와 받을 금액을 확인해 주세요.' : '';
@@ -64,7 +63,10 @@ export function FxBody({state, modal}) {
         <span aria-hidden="true">≈</span><b id="fx-debit"><span className="sr-only">예상 차감액 </span>{fmtMoney(offered?.amount ?? 0, from)}</b>
       </div>
     </div>
-    {dollarRate && <div className="fx-info" id="fx-rate">1달러 = {dollarRate.toLocaleString('ko-KR', {maximumFractionDigits: 2})}원</div>}
+    <div className="fx-info">
+      <span id="fx-rate">1달러 = {rates.USD.toLocaleString('ko-KR', {maximumFractionDigits: 2})}원</span>
+      <span className="fx-fee">{'수수료 '+fxPercent.format(fee)}</span>
+    </div>
     <p id="fx-error" className="trade-error" role="status">{error}</p>
     <button className="btn primary full" type="submit" id="fx-submit" disabled={Boolean(error) || !offered || offered.received <= 0}>
       환전 확정

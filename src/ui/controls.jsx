@@ -3,10 +3,20 @@ import {useId,useLayoutEffect,useRef,useState} from 'react';
 export function Icon({name,extra=''}) {
   return <i aria-hidden="true" className={'ico i-'+name+(extra?' '+extra:'')} />;
 }
-export function HelpGlyph(){
-  return <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false">
-    <circle cx="8" cy="8" r="7.2"/><path d="M7 4h2v5H7zM7 10h2v2H7z"/>
-  </svg>;
+const helpEdge='M5 0h6v1h2v1h1v1h1v2h1v6h-1v2h-1v1h-1v1h-2v1H5v-1H3v-1H2v-1H1v-2H0V5h1V3h1V2h1V1h2z';
+const helpCenter='M5 2h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z';
+const helpMark='M7 4h2v5H7zM7 10h2v2H7z';
+export function HelpButton({onClick,...props}){
+  return <button type="button" {...props} onMouseDown={event=>{
+    // Safari can shift focus into the page before the help button receives its click.
+    if(event.button===0)event.preventDefault();
+  }} onClick={event=>{
+    event.currentTarget.focus({preventScroll:true});onClick(event);
+  }}><svg className="help-glyph" viewBox="0 0 16 16" width="13" height="13" fill="currentColor"
+    shapeRendering="crispEdges" aria-hidden="true" focusable="false">
+    <path className="help-glyph-outline" fillRule="evenodd" d={helpEdge+helpCenter+helpMark}/>
+    <path className="help-glyph-solid" fillRule="evenodd" d={helpEdge+helpMark}/>
+  </svg></button>;
 }
 export function TermHelp({label,children,iconOnly=false}){
   const id=useId(),root=useRef(null),button=useRef(null),hint=useRef(null);
@@ -37,14 +47,10 @@ export function TermHelp({label,children,iconOnly=false}){
       document.removeEventListener('focusin',closeOutside);
     };
   },[open]);
-  return <span className="term-label" ref={root}>{!iconOnly&&label}
-    <button type="button" className="term-help" ref={button} aria-label={label+' 설명'} aria-expanded={open}
-      aria-controls={id} aria-describedby={open?id:undefined} onClick={event=>{
-        event.currentTarget.focus({preventScroll:true});setOpen(value=>!value);
-      }}
-      onKeyDown={event=>{if(open&&event.key==='Escape'){event.preventDefault();event.stopPropagation();setOpen(false);}}}>
-      <HelpGlyph/>
-    </button>
+  return <span className="term-label" data-icon-only={iconOnly||undefined} ref={root}>{!iconOnly&&label}
+    <HelpButton className="term-help" ref={button} aria-label={label+' 설명'} aria-expanded={open}
+      aria-controls={id} aria-describedby={open?id:undefined} onClick={()=>setOpen(value=>!value)}
+      onKeyDown={event=>{if(open&&event.key==='Escape'){event.preventDefault();event.stopPropagation();setOpen(false);}}}/>
     <span id={id} ref={hint} className="term-hint" role="tooltip" hidden={!open}>{children}</span>
   </span>;
 }

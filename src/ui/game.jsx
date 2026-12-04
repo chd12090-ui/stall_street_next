@@ -1,10 +1,11 @@
 import {lazy,Suspense,useCallback,useLayoutEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
-import {HomePage,HomeHud,GameClockSheet,AssetsPage,MentalBody,SpendingBody,DayReview,DaySlip,SettlementSummary} from './home.jsx';
+import {HomePage,HomeHud,GameClockSheet,AssetsPage,MentalBody,DayReview,DaySlip,SettlementSummary} from './home.jsx';
+import {HomeGiftSheet} from './home-gift.jsx';
 import {MarketPage,MarketSearchSheet,NewsPage,ChartSettings} from './exchange.jsx';
 import {FriendsPage,ElectionPage,FriendRanking,FriendProfileSheet,ShareBody,InviteBody} from './social.jsx';
-import {SettingsPage} from './friend-settings.jsx';
+import {AvatarPurchaseSheet,SettingsPage} from './friend-settings.jsx';
 import {BankPage,DeskPage,FinanceBody} from './finance.jsx';
 import {FortuneBody,AdBody,CharacterPreviewDialog,ResetBody} from './extras.jsx';
 import {FxBody,WalletBody,ActivityBody} from './accounts.jsx';
@@ -86,9 +87,11 @@ function Dialog(props){
       {modal.profileKey&&<div className="rank-profile-overlay"><FriendProfileSheet state={state} personKey={modal.profileKey}/></div>}
     </>;
     case 'chat-invite':return <Sheet title="친구 초대"><InviteBody/></Sheet>;
-    case 'shareholder-meeting':return <Sheet title="주주총회"><p>준비 중이야.</p></Sheet>;
     case 'desk-spy':return <Sheet title={modal.report?'염탐 보고서':'염탐하기'} theme="counter-sheet desk-service-sheet spy-sheet">{finance}</Sheet>;
-    case 'desk-intimidation':return <Sheet title="협박하기" theme="counter-sheet desk-service-sheet">{finance}</Sheet>;
+    case 'desk-intimidation':return <>
+      <img className="desk-intimidation-art" src="/art/pixel/loan-office-intimidation.webp" width="88" height="49" alt="" draggable="false"/>
+      <Sheet title="협박하기" theme="counter-sheet desk-service-sheet intimidation-sheet">{finance}</Sheet>
+    </>;
     case 'bank-loan':case 'bank-repay':return <Sheet title={kind==='bank-loan'?'대출하기':'대출 갚기'}
       tag={kind==='bank-repay'?'은행 창구':undefined} theme="counter-sheet loan-popup bank-loan-popup">{finance}</Sheet>;
     case 'desk-loan':return modal.reroll?
@@ -100,23 +103,20 @@ function Dialog(props){
     case 'market-calendar-day':return <CalendarDaySheet state={state} date={modal.date}/>;
     case 'market-search':return <MarketSearchSheet state={state}/>;
     case 'game-clock':return <GameClockSheet state={state}/>;
+    case 'home-gift':return <HomeGiftSheet/>;
     case 'day-summary':return <DaySlip title="하루 정산" date={dayLabel(state)}><DayReview state={state}/></DaySlip>;
-    case 'home-shop':return <section className="sheet shop-sheet" role="dialog" aria-modal="true" aria-label="쇼핑하기">
-      <button type="button" className="shop-close ui-control ui-icon" data-act="dismiss" aria-label="닫기"><Icon name="close"/></button>
-    </section>;
     case 'shop':return <ShopSheet sound={state.sound} state={state} problem={modal.problem}/>;
+    case 'avatar-purchase':return <AvatarPurchaseSheet state={state} modal={modal}/>;
     case 'ai-forecast':return <Sheet title="AI 안경" theme="ai-forecast-sheet"><ForecastBody state={state} index={modal.index} prediction={modal.prediction}/></Sheet>;
     case 'settlement-report':return <SettlementSummary state={state} day={modal.day} notices={notices} detailed={modal.detailed}/>;
     case 'reset-save':return <Sheet title="게임 기록 초기화"><ResetBody modal={modal}/></Sheet>;
-    case 'spending':return <DaySlip title="실시간 소비" date={dayLabel(state)}><SpendingBody state={state}/></DaySlip>;
     case 'salary-negotiation':return <SalarySheet key={state.salaryNegotiation?.day??'first-offer'} state={state} modal={modal}/>;
-    case 'recovery-ad':return <Sheet title="광고 보기" tag="게임 속 광고" theme="recovery-sheet"><AdBody state={state}/></Sheet>;
     case 'fortune-ad':return <Sheet title="운세 다시 뽑기" tag="게임 속 광고" theme="recovery-sheet"><AdBody state={state} duration={fortuneRerollAdSeconds}/></Sheet>;
     case 'drawings':case 'studies':return <Sheet title={kind==='studies'?'지표 설정':'그리기 도구'} theme="chart-popup"><ChartSettings kind={kind}/></Sheet>;
     case 'fortune':return <section className="sheet fortune-sheet" role="dialog" aria-modal="true" aria-label="오늘의 운세" tabIndex={-1}>
       <FortuneBody state={state} modal={modal}/>
     </section>;
-    case 'mental':return <MentalBody state={state}/>;
+    case 'mental':return <MentalBody state={state} onRecover={props.recoverMental}/>;
     case 'character-test':return <CharacterPreviewDialog state={state} characterPreview={props.characterPreview} avatar={equippedAvatar(state)}/>;
     case 'trade':return <OrderScreen {...props}/>;
     case 'tutorial-replay':return <FieldGuide replay sound={state.sound} nickname={getRoomSession()?.nickname} onExit={props.closeGuide}/>;

@@ -2,6 +2,7 @@ import {averagePurchasePrice} from '../game/market.mjs';
 import {stocks,currencies,fmtMoney,unit,quantityUnit} from '../game/world.mjs';
 import {quoteInfo} from '../game/tape.mjs';
 import {number,percent,shareCount} from '../game/broker-data.mjs';
+import {benefitPercent} from '../game/mental-sheet.mjs';
 import {groupAmount} from '../game/number-entry.mjs';
 import {AmountField,Icon} from './controls.jsx';
 
@@ -27,10 +28,10 @@ function Stepper({action,label,down,up}){
 export function OrderScreen({state,modal,math}){
   const {i,qty,side,kind}=modal,asset=stocks[i],currency=asset.currency,q=quoteInfo(state,i);
   const format=value=>fmtMoney(value,currency),sell=side==='sell',market=kind==='market';
-  const {valid,max,over,buyingPower,decrease,increase,priceDown,priceUp,feeRate,fee,total,fitsLot}=math;
+  const {valid,max,over,lock,buyingPower,decrease,increase,priceDown,priceUp,feeRate,fee,total,fitsLot}=math;
   const pending=state.orders[i],limit=state.orderPrices[i],digits=currencies[currency].digits;
   const changed=q.pct>0?'rise':q.pct<0?'fall':'even';
-  const message=!valid?'주문 가격을 확인해 줘.':qty>0&&!fitsLot?'수량 단위를 확인해 줘.':
+  const message=!sell&&lock?lock:!valid?'주문 가격을 확인해 줘.':qty>0&&!fitsLot?'수량 단위를 확인해 줘.':
     over?sell?'보유 수량을 초과했어.':'주문 가능 현금이 부족해.':'';
   const amount=Number.isFinite(qty)?number(qty,8):'';
   const selectedPercent=modal.qtyPreset?.max===max?modal.qtyPreset?.percent:undefined;
@@ -48,7 +49,7 @@ export function OrderScreen({state,modal,math}){
     <div className="trade-body">
       <div className="ui-inset-switch trade-switch" role="group" aria-label="주문 방향">
         {[['buy','구매'],['sell','판매']].map(([id,label])=><button key={id} type="button" data-act="side"
-          data-value={id} disabled={id==='buy'&&asset.archiveOnly} aria-pressed={side===id}>{label}</button>)}
+          data-value={id} disabled={id==='buy'&&(asset.archiveOnly||Boolean(lock))} aria-pressed={side===id}>{label}</button>)}
       </div>
       <div className="trade-fields">
         <section className="trade-card" aria-label={market?'예상 체결가':sell?'판매 가격':'구매 가격'}>
@@ -79,7 +80,7 @@ export function OrderScreen({state,modal,math}){
           </div>
         </section>
       </div>
-      {!sell&&currency==='USD'&&<label className="trade-auto-fx">
+      {!sell&&!lock&&currency==='USD'&&<label className="trade-auto-fx">
         <input id="order-auto-fx" className="sr-only" type="checkbox" defaultChecked={modal.autoFx}/>
         <span className="trade-auto-fx-mark" aria-hidden="true"><Icon name="check"/></span>
         <span>자동 환전하기</span>
@@ -96,7 +97,7 @@ export function OrderScreen({state,modal,math}){
           {sell?<div><dt>보유 수량</dt><dd>{shareCount(state.holdings[i],i)}</dd></div>:<>
             <div><dt>구매 후 예상 평균</dt><dd>{format(nextAverage)}</dd></div>
             <div><dt>구매 가능 금액</dt><dd>{format(buyingPower)}</dd></div>
-            <div><dt>수수료{feeRate>0?' '+percent(feeRate*100):''}</dt><dd>{format(fee)}</dd></div>
+            <div><dt>수수료{feeRate>0?' '+benefitPercent.format(feeRate):''}</dt><dd>{format(fee)}</dd></div>
           </>}
         </dl>
         <div className="trade-total-panel">
@@ -107,7 +108,7 @@ export function OrderScreen({state,modal,math}){
         </div>
       </div>
       <button type="button" className="trade-submit ui-control" data-act="submit-order"
-        disabled={!valid||!fitsLot||over}>{sell?'판매하기':'구매하기'}</button>
+        disabled={!valid||!fitsLot||over||!sell&&Boolean(lock)}>{sell?'판매하기':'구매하기'}</button>
     </footer>
   </section>;
 }

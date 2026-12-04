@@ -1,4 +1,4 @@
-import React,{lazy,memo,Suspense,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import React,{lazy,memo,Suspense,useMemo,useRef,useState} from 'react';
 import * as news from '../game/newsroom.mjs';
 import {articleById,visibleStories,printedTick,tradeNewsLinks,symbolIndex,stocks,fmtMoney} from '../game/world.mjs';
 import {newsCategories} from '../game/news-category.mjs';
@@ -121,27 +121,13 @@ function Article({state,article:a,view}){
   const d=desks[a.outlet],peers=visibleStories(state).filter(p=>p.id!==a.id&&p.event.id===a.event.id);
   const evidence=articleEvidence(state,a.id,view?.impactCode);
   const [impactOpen,setImpactOpen]=useState(view?.impactOpen??false);
-  const showingImpact=Boolean(evidence&&impactOpen);
-  const impactHeading=useRef(null),jumpToImpact=useRef(false);
-  useLayoutEffect(()=>{
-    if(!showingImpact||!jumpToImpact.current)return;
-    jumpToImpact.current=false;
-    impactHeading.current?.focus({preventScroll:true});
-    impactHeading.current?.scrollIntoView({block:'start'});
-  },[showingImpact]);
-  function toggleImpact(){
-    jumpToImpact.current=!impactOpen;
-    setImpactOpen(!impactOpen);
-  }
   return <div className="page nr-article" data-article-id={a.id}><header className="nr-reader-bar view-heading"><button className="detail-back" type="button" data-act="article-back" aria-label="뒤로가기"><i className="ico i-down" aria-hidden="true"/></button>
-    <div className="nr-reader-actions"><ShareButton kind="news" content={a.id}/>
-      <button type="button" className="nr-analysis-toggle ui-control ui-compact" disabled={!evidence} aria-expanded={showingImpact}
-        aria-controls="article-analysis" onClick={toggleImpact}>기사 분석</button>
-    </div></header><article className={'nr-paper nr-'+d.layout} lang="ko">
+    <ShareButton kind="news" content={a.id}/>
+    </header><article className={'nr-paper nr-'+d.layout} lang="ko">
     <header><div className="nr-paper-top"><ArticleDate story={a} state={state}/><TopicBadge story={a}/></div>
       <h1>{news.headline(a)}</h1></header>
     <ReadingCopy article={a}/></article>
-    <ArticleImpact evidence={evidence} open={showingImpact} onOpenChange={setImpactOpen} summaryRef={impactHeading}/>
+    <ArticleImpact evidence={evidence} open={impactOpen} onOpenChange={setImpactOpen}/>
     <RelatedMarkets state={state} article={a}>
       {peers.length>0&&<section className="nr-related"><h2>같은 사건, 다른 보도</h2>{peers.map(story=><button key={story.id} className="nr-line" type="button" data-act="article" data-value={story.id}><span className="nr-line-meta"><ArticleDate story={story} state={state}/><TopicBadge story={story}/></span><span className="news-story-title"><strong lang="ko">{news.headline(story)}</strong></span></button>)}</section>}
     </RelatedMarkets>

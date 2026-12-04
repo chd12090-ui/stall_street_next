@@ -107,8 +107,7 @@ test('the black-market vendor has one pet target on the illustrated alley with b
   const face=readFileSync(new URL('../public/art/pixel/black-market-pet.webp',import.meta.url));
   assert.equal(face.toString('ascii',8,12),'WEBP');
   assert.doesNotMatch(scene,/구매하기|data-act="pet-cat"/);
-  assert.deepEqual([...shop.matchAll(/class="shop-product-name">([^<]+)</g)].map(match=>match[1]),
-    ['AI 안경','삼색냥','회색냥']);
+  assert.deepEqual([...shop.matchAll(/class="shop-product-name">([^<]+)</g)].map(match=>match[1]),['AI 안경']);
 });
 
 test('a tap can restart a single stroke before the prior animation finishes',async()=>{

@@ -4,7 +4,7 @@ import {dayLabel} from '../game/clock-calendar.mjs';
 import {fmtMoney} from '../game/world.mjs';
 import {playGameSound} from '../game/game-audio.mjs';
 import {petCharacter,petDuration} from '../game/player-character.mjs';
-import {HelpGlyph,Icon} from './controls.jsx';
+import {HelpButton,Icon} from './controls.jsx';
 import {AdBody} from './extras.jsx';
 import {PetHand,PetTarget} from './petting.jsx';
 
@@ -73,15 +73,13 @@ function SalaryOffer({quote,onRaise,result}){
         <div className="salary-probability" ref={probability}>
           <div className="salary-chance-label">
             <span id="salary-chance-label">{result?'다음 성공 확률':'성공 확률'}</span>
-            <button className="salary-help" type="button" aria-label="실패 보정 확률" aria-expanded={helpOpen}
+            <HelpButton className="salary-help" aria-label="실패 보정 확률" aria-expanded={helpOpen}
               aria-controls="salary-failure-bonus" aria-describedby={helpOpen?'salary-failure-bonus':undefined}
               onClick={()=>setHelpOpen(!helpOpen)} onBlur={()=>setHelpOpen(false)} onKeyDown={event=>{
                 if(helpOpen&&event.key==='Escape'){
                   event.preventDefault();event.stopPropagation();setHelpOpen(false);
                 }
-              }}>
-              <HelpGlyph/>
-            </button>
+              }}/>
           </div>
           <strong id="salary-chance" aria-live="polite">{chance}%</strong>
           <p className="salary-chance-hint" id="salary-failure-bonus" role="tooltip" hidden={!helpOpen}>실패 보정 확률 +{correction}%p</p>

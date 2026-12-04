@@ -1,5 +1,6 @@
 import {accountTick,marketElapsed} from './clock-calendar.mjs';
 import {feverRechargeHits} from './rhythm/fever.js';
+import {mentalBenefits} from './mental-rules.mjs';
 
 export const subcontractBaseRate=2;
 const productivityRateGain=1;
@@ -22,7 +23,7 @@ export function workshopInvestmentOffer(state,kind){
   const {maxLevel,cost,value}=upgrades[kind];
   const level=workshopLevel(state,kind),productivity=kind==='staff'?workshopLevel(state,'productivity'):0;
   return {level,maxLevel,value:value(level,productivity),nextValue:level<maxLevel?value(level+1,productivity):null,
-    cost:level<maxLevel?cost(level):null};
+    cost:level<maxLevel?Math.round(cost(level)*(1-mentalBenefits(state.mental).upgradeDiscount)):null};
 }
 
 // A rebased legacy shift can start before the live day's midnight.

@@ -2,7 +2,7 @@ import {openingCapital,balance,exchangeable,creditStatus,localRates,netWealth,st
 import {currencies,stocks,symbolIndex} from './world.mjs';
 import {nativeRound} from './fx.mjs';
 import {weekdayIndex} from './clock-calendar.mjs';
-import {recordedBillPaid,recordedPurchase,recordedWageDeposits} from './living.mjs';
+import {recordedBillPaid,recordedDepositInterest,recordedPurchase,recordedWageDeposits} from './living.mjs';
 import {deskLoanBalance} from './loan-desk.mjs';
 import {dailyBankInterest} from './credit.mjs';
 import {glassesPurchases} from './ai-glasses.mjs';
@@ -40,9 +40,6 @@ function fxEntry(q,day,step,id,forced=false){
   return {...entry(id,type,'fx',title,day,step,
     [leg(q.from,-q.amount),leg(q.to,q.received)],q.seq),fxCost:q.cost??0};
 }
-function liveSpendingEntry(day,spending){
-  return entry('live-spend-'+day,'live-spending','living','실시간 소비 합계',day,288,[leg('KRW',-spending.total)],spending.seq);
-}
 function addInterestEntry(records,day,lender,amount){
   if(!(amount>0))return;
   // Accruing interest changes the loan balance. The cash movement is recorded at repayment.
@@ -62,14 +59,17 @@ export function householdLedger(s){
     const bill=h.bill;
     const purchase=recordedPurchase(h);
     if(purchase)records.push(entry('spend-'+h.day,'consumption','living','이전 소비 결제',h.day,288,[leg('KRW',-purchase.amount)],purchase.seq));
-    if(h.liveSpending?.total>0)records.push(liveSpendingEntry(h.day,h.liveSpending));
     addInterestEntry(records,h.day,'은행',bankInterest);
     addInterestEntry(records,h.day,'대부',h.loanDesk?.interestToday);
     if(!bill)continue;
+    const interest=recordedDepositInterest(bill);
+    if(interest)records.push(entry('deposit-interest-'+h.day,'deposit-interest','income','예금 이자 입금',h.day,288,
+      [leg('KRW',interest)],bill.depositInterestSeq));
     for(const {type,title,amount,seq} of recordedWageDeposits(bill)){
-      if(!amount)continue;
+      const deposit=type==='performance-pay'?amount-(bill.workshopPaidEarly??0):amount;
+      if(!deposit)continue;
       const id=(type==='salary'?'wage':type)+'-'+h.day;
-      records.push(entry(id,type,'income',title,h.day,288,[leg('KRW',amount)],seq));
+      records.push(entry(id,type,'income',title,h.day,288,[leg('KRW',deposit)],seq));
     }
     (bill.sales||[]).forEach((r,j)=>{
       const c=r.currency||stocks[r.i]?.currency||'KRW';
@@ -79,6 +79,10 @@ export function householdLedger(s){
     (bill.conversions||[]).forEach((q,j)=>records.push(fxEntry(q,h.day,288,'auto-fx-'+h.day+'-'+j,true)));
     const paid=recordedBillPaid(bill);
     if(paid)records.push(entry('bill-'+h.day,'bill','living','이전 소비 결제',h.day,288,[leg('KRW',-paid)],bill.paymentSeq));
+  }
+  for(const {id,seq,day,step,minute,pay} of s.workshopShifts??[]){
+    if(seq===undefined)continue;
+    records.push({...entry('workshop-shift-'+id,'performance-pay','income','성과급 입금',day,step,[leg('KRW',pay)],seq),minute});
   }
   for(const charge of [...(s.ritualCharges??[]),...(s.ritualPending?[s.ritualPending]:[])]){
     records.push(entry('ritual-'+charge.id,'ritual','living','살굿 제물 · '+stocks[symbolIndex[charge.code]].name,

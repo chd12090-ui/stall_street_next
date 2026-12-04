@@ -63,15 +63,11 @@
 .salary-terms>div,.salary-comparison>div{min-width:0}
 .salary-terms :is(label,.salary-chance-label){display:flex;align-items:center;min-height:24px;color:var(--salary-muted);font-weight:var(--control-label-weight)}
 .salary-probability{position:relative}
-.salary-chance-label{gap:3px;word-break:keep-all}
+.salary-chance-label{gap:1px;word-break:keep-all}
 .salary-help{
-  flex:none;display:grid;place-items:center;width:24px;height:24px;
-  padding:0;border:0;background:transparent;color:var(--salary-brass);cursor:pointer
+  flex:none;display:grid;place-items:center start;width:24px;height:24px;
+  padding:0 0 0 2px;border:0;background:transparent;color:var(--salary-brass);cursor:pointer
 }
-.salary-help svg{display:block;fill:currentColor}
-.salary-help circle{fill:none;stroke:currentColor;stroke-width:1.6}
-.salary-help[aria-expanded="true"] circle{fill:currentColor}
-.salary-help[aria-expanded="true"] path{fill:var(--salary-night)}
 .salary-help:focus-visible{outline:2px solid var(--salary-focus);outline-offset:-2px}
 .salary-chance-hint{
   position:absolute;z-index:1;inset-inline-end:0;bottom:calc(100% + 3px);padding:6px 9px;

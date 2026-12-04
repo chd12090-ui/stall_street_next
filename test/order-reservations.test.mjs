@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {accountTick,actualTimestamp,gameDayStart} from '../src/game/clock-calendar.mjs';
-import {fxDebitFor,nativeRound} from '../src/game/fx.mjs';
+import {exchangeSpread,fxDebitFor,nativeRound} from '../src/game/fx.mjs';
 import {startLive,syncLiveClock} from '../src/game/live-clock.mjs';
-import {ECON,advanceMarket,balance,exchange,exchangeable,initial,limit,loadable,localRates,nextDay,orderAmounts,orderPriceStep,placeOrder,settle,upgrade} from '../src/game/market.mjs';
+import {ECON,advanceMarket,balance,exchange,exchangeable,initial,leveragedPurchaseLock,limit,loadable,localRates,nextDay,orderAmounts,orderFeeRate,orderPriceStep,placeOrder,settle,upgrade} from '../src/game/market.mjs';
 import {dailyActivity} from '../src/game/investment-activity.mjs';
 import {barAt,quoteAt} from '../src/game/tape.mjs';
 import {stocks,symbolIndex} from '../src/game/world.mjs';
@@ -28,13 +28,17 @@ test('stock and ETF purchase fees are reserved, charged, and included in the eve
   assert.deepEqual(orderAmounts(fund,1,20_000),{notional:20_000,fee:70,total:20_070});
   assert.equal(orderAmounts(symbolIndex.BIT,.25,200).fee,0);
   for(const i of [ordinary,fund]){
-    const state=initial(),price=quoteAt(state,i),amounts=orderAmounts(i,1,price);
+    const state=initial(),price=quoteAt(state,i);
+    const feeRate=orderFeeRate(state,i,1,price),amounts=orderAmounts(i,1,price,feeRate);
+    assert.ok(amounts.fee<orderAmounts(i,1,price).fee);
     state.cash=amounts.total-1;
     assert.equal(limit(state,i,'buy',price),0);
     assert.match(placeOrder(state,i,1,price),/잔액/);
     state.cash=amounts.total;
     assert.equal(limit(state,i,'buy',price),1);
     assert.equal(placeOrder(state,i,1,price),'');
+    state.mental=0;
+    assert.equal(orderFeeRate(state,i,1,price),feeRate);
     assert.equal(exchangeable(state,'KRW'),0);
     assert.equal(state.cash,amounts.total);
     const [buy]=advanceMarket(state,1);
@@ -63,12 +67,64 @@ test('a saved buy reservation from before commissions keeps its original terms',
   assert.equal(state.cash,0);
 });
 
+test('single-stock leverage unlocks on cumulative underlying fills and stays unlocked after sale and reload',()=>{
+  const stock=symbolIndex.BMEM,fund=symbolIndex.BMEML2;
+  let state=startLive(null,at(17,10));
+  const required='백산칩 천만 원 이상 구매시 해금';
+  assert.equal(limit(state,fund,'buy'),0);
+  assert.equal(placeOrder(state,fund,1),required);
+  const buyUnderlying=amount=>{
+    const qty=Math.ceil(amount/quoteAt(state,stock));
+    assert.equal(placeOrder(state,stock,qty),'');
+    assert.equal(leveragedPurchaseLock(state,fund),required);
+    assert.equal(advanceMarket(state,1)[0]?.i,stock);
+  };
+  buyUnderlying(5_500_000);
+  assert.equal(leveragedPurchaseLock(state,fund),required);
+  settle(state);
+  assert.equal(leveragedPurchaseLock(state,fund),required);
+  state=startLive(JSON.parse(JSON.stringify(state)),at(18,10));
+  buyUnderlying(5_300_000);
+  assert.equal(leveragedPurchaseLock(state,fund),null);
+  assert.ok(limit(state,fund,'buy')>0);
+  assert.equal(placeOrder(state,fund,1),'');
+  assert.equal(placeOrder(state,stock,-state.holdings[stock]),'');
+  advanceMarket(state,2);
+  assert.equal(state.holdings[stock],0);
+  assert.equal(leveragedPurchaseLock(upgrade(JSON.parse(JSON.stringify(state))),fund),null);
+});
+
+test('an existing leveraged holding or order can be sold or canceled during the purchase lock',()=>{
+  const state=startLive(null,at(17,10)),fund=symbolIndex.BMEML2;
+  state.orders[fund]=1;state.ordered[fund]=true;
+  assert.match(placeOrder(state,fund,2),/해금/);
+  assert.equal(state.orders[fund],1);
+  assert.equal(placeOrder(state,fund,0),'');
+  state.holdings[fund]=1;
+  assert.equal(limit(state,fund,'sell'),1);
+  assert.equal(placeOrder(state,fund,-1),'');
+});
+
+test('foreign leverage counts the underlying purchase in won at its execution rate',()=>{
+  const state=startLive(null,at(17,10)),stock=symbolIndex.ARC,fund=symbolIndex.ARCL3;
+  assert.match(placeOrder(state,fund,1,null,{autoFx:true}),/노스스타 천만 원/);
+  assert.equal(state.fxLog.length,0);
+  const wonPrice=quoteAt(state,stock)*localRates(state).USD;
+  const qty=Math.ceil(10_400_000/wonPrice);
+  assert.equal(placeOrder(state,stock,qty,null,{autoFx:true}),'');
+  assert.match(leveragedPurchaseLock(state,fund),/해금/);
+  assert.equal(advanceMarket(state,1)[0]?.i,stock);
+  assert.equal(leveragedPurchaseLock(state,fund),null);
+  settle(state);
+  assert.equal(leveragedPurchaseLock(startLive(JSON.parse(JSON.stringify(state)),at(18,11)),fund),null);
+});
+
 test('auto FX converts only the USD shortfall of a valid order including its fee',()=>{
   const i=symbolIndex.ARC,state=startLive(null,at(17,12));
   state.wallets.USD=12.34;
-  const price=quoteAt(state,i),total=orderAmounts(i,1,price).total;
+  const price=quoteAt(state,i),total=orderAmounts(i,1,price,orderFeeRate(state,i,1,price)).total;
   const shortfall=nativeRound(total-state.wallets.USD,'USD');
-  const debit=fxDebitFor(localRates(state),'KRW','USD',shortfall);
+  const debit=fxDebitFor(localRates(state),'KRW','USD',shortfall,exchangeSpread(state.mental));
   const before=structuredClone(state);
   assert.match(placeOrder(state,i,1,price),/잔액/);
   assert.match(placeOrder(state,i,.5,price,{autoFx:true}),/수량/);
@@ -91,7 +147,7 @@ test('a saved automatic market buy can fund an increase at the next print',()=>{
   assert.ok(loadable(saved));
   const filled=startLive(saved,at(17,12,0,21));
   assert.equal(filled.holdings[i],1);
-  assert.ok(orderAmounts(i,1,filled.fills[0].price).total>reserved);
+  assert.ok(-filled.fills[0].cashDelta>reserved);
   assert.equal(filled.fxLog.length,2);
   assert.equal(filled.wallets.USD,0);
   assert.equal(filled.orderAutoFx[i],false);
@@ -103,7 +159,7 @@ test('closing a local venue reserves a market buy across reload and midnight unt
   const day=8,i=symbolIndex.MOON,s=startLive(null,at(day,15,30)),before=balance(s,'KRW');
   assert.equal(placeOrder(s,i,2),'');
   assert.equal(s.holdings[i],0);
-  assert.equal(exchangeable(s,'KRW'),before-orderAmounts(i,2,quoteAt(s,i)).total);
+  assert.equal(exchangeable(s,'KRW'),before-orderAmounts(i,2,quoteAt(s,i),orderFeeRate(s,i,2,null)).total);
   const save=JSON.parse(JSON.stringify(s));
   assert.ok(loadable(save));
   const resumed=startLive(save,at(day+1,8,59,59));

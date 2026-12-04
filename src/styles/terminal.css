@@ -16,12 +16,12 @@
 .pro-chart .tf-tabs button.active{background:#2c3440;color:#fff;box-shadow:none}
 .bk-detail-controls{position:relative;margin-block-start:8px}
 .bk-detail-controls-base{display:grid;gap:4px}
-.chart-tools-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:6px}
+.chart-tools-row{--chart-tool-size:30px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:6px}
 .chart-tools-row .chart-mode{justify-self:start;min-inline-size:74px}
-.chart-tools-row .chart-mode button{min-height:28px;padding:2px 7px}
+.chart-tools-row .chart-mode button{min-block-size:var(--chart-tool-size);padding:2px 7px}
 .chart-tools-row .analysis-toolbar{display:flex;align-items:stretch;gap:4px}
 #frame .broker .chart-tools-row .t-setting{
-  inline-size:30px;min-block-size:30px;border:0;--control-fill:transparent;--control-text:#66716e
+  inline-size:var(--chart-tool-size);min-block-size:var(--chart-tool-size);border:0;--control-fill:transparent;--control-text:#66716e
 }
 .chart-tools-row .analysis-toolbar .ico{--is:14px}
 .candle-inspect{position:absolute;inset:0;z-index:1;display:grid;align-content:center;gap:3px;padding:2px 7px;background:var(--bk-bg);border-block:1px solid var(--bk-line);color:var(--bk-text);font:550 var(--body-size)/1.3 var(--ui);font-variant-numeric:tabular-nums}

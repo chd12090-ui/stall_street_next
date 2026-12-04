@@ -9,6 +9,7 @@ import {legacyRitualOrphan,sharedRitualRepairDue} from '../game/game-progress.mj
 import {sharedRituals} from '../game/ritual-room.mjs';
 import {ritualQuote,ritualUsedToday} from '../game/ritual.mjs';
 import {CompanyMark,Select} from './exchange-controls.jsx';
+import {HelpButton} from './controls.jsx';
 import {PetTarget} from './petting.jsx';
 
 const targets=stocks.filter(asset=>ritualTarget(asset.code));
@@ -127,10 +128,8 @@ function OfferingTerms({offer,chance,recorded}){
   function term(id,label,value,note){
     const active=open===id,hintId='ritual-hint-'+id;
     return <div><dt>{label}
-      <button type="button" className="ritual-help" aria-label={label+' 설명'} aria-expanded={active} aria-controls={hintId}
-        aria-describedby={active?hintId:undefined} onClick={event=>{anchor.current=event.currentTarget;setOpen(active?null:id);}}>
-        <span aria-hidden="true">!</span>
-      </button>
+      <HelpButton className="ritual-help" aria-label={label+' 설명'} aria-expanded={active} aria-controls={hintId}
+        aria-describedby={active?hintId:undefined} onClick={event=>{anchor.current=event.currentTarget;setOpen(active?null:id);}}/>
       <span className="ritual-hint" id={hintId} role="note" hidden={!active}>{note}</span>
     </dt><dd>{value}</dd></div>;
   }

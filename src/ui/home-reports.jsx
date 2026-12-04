@@ -1,19 +1,20 @@
-import React, {useLayoutEffect,useRef,useState} from 'react';
+import React from 'react';
 import {dayLabel} from '../game/clock-calendar.mjs';
-import {mentalBurdenCap, mentalDebtBurdenCap, mentalConnectionReduction, todayLiveSpending, spendingBase, spendingPerPoint, spendingWealthMaxRate, creditStatus} from '../game/market.mjs';
-import {scoreLabel, sheetValues} from '../game/mental-sheet.mjs';
+import {mentalBurdenCap, mentalDebtBurdenCap, mentalConnectionReduction, estimatedDepositInterest, creditStatus} from '../game/market.mjs';
+import {benefitPercent, scoreLabel, sheetValues} from '../game/mental-sheet.mjs';
 import {bingoReductions} from '../game/fortune-rules.mjs';
-import {spendDetails, spendPercent} from '../game/home-desk.mjs';
+import {mentalBenefits} from '../game/mental-rules.mjs';
 import {closedAmounts, reviewValues} from '../game/day-report.mjs';
-import {workshopWages} from '../game/workshop-wages.mjs';
+import {workshopPayroll} from '../game/workshop-wages.mjs';
 import {dailySalary} from '../game/salary-negotiation.mjs';
 import {activityValue} from '../game/investment-activity.mjs';
 import {deskLoanBalance} from '../game/loan-desk.mjs';
-import {recordedWageDeposits} from '../game/living.mjs';
+import {recordedDepositInterest, recordedWageDeposits} from '../game/living.mjs';
 import {fmtMoney,stocks} from '../game/world.mjs';
-import {HelpGlyph,Icon,LabDialog,TermHelp} from './controls.jsx';
+import {Icon,LabDialog,TermHelp} from './controls.jsx';
 import {Select} from './exchange-controls.jsx';
 import {MentalBrain} from './home-art.jsx';
+import {MentalRecovery} from './mental-recovery.jsx';
 import {friendAvatars} from '../game/friend-avatar.mjs';
 
 const won=amount=>fmtMoney(amount,'KRW');
@@ -25,62 +26,32 @@ function MentalField({name,value}) {
   return <span data-mental-field={name}>{value}</span>;
 }
 
-function MentalFactors({values}) {
-  const [open,setOpen]=useState(null);
-  const anchor=useRef(null);
-  useLayoutEffect(()=>{
-    if(!open)return;
-    const trigger=anchor.current, row=trigger.closest('dd').parentElement;
-    const sheet=row.closest('.sheet'), hint=document.getElementById(trigger.getAttribute('aria-controls'));
-    const place=()=>{
-      const panel=sheet.getBoundingClientRect(), bounds=row.getBoundingClientRect();
-      const above=bounds.top-panel.top-5,below=panel.bottom-bounds.bottom-5;
-      hint.dataset.side=below>=above?'below':'above';
-      hint.style.maxHeight=Math.max(0,Math.max(above,below))+'px';
-    };
-    const closeOutside=event=>{
-      if(!trigger.parentElement.contains(event.target))setOpen(null);
-    };
-    place();
-    sheet.addEventListener('scroll',place,{passive:true});
-    window.addEventListener('resize',place);
-    document.addEventListener('pointerdown',closeOutside);
-    document.addEventListener('focusin',closeOutside);
-    return ()=>{
-      sheet.removeEventListener('scroll',place);
-      window.removeEventListener('resize',place);
-      document.removeEventListener('pointerdown',closeOutside);
-      document.removeEventListener('focusin',closeOutside);
-    };
-  },[open]);
-  const row=(id,label,note)=>{
-    const active=open===id,hintId='mental-hint-'+id;
-    return <div><dt>{label}</dt><dd onKeyDown={event=>{
-      if(active&&event.key==='Escape'){
-        event.preventDefault();event.stopPropagation();setOpen(null);anchor.current.focus({preventScroll:true});
-      }
-    }}>
-      <MentalField name={id} value={values[id]}/>
-      <button type="button" className="lab-help" aria-label={label+' 계산 방법'} aria-expanded={active}
-        aria-controls={hintId} aria-describedby={active?hintId:undefined}
-        onClick={event=>{anchor.current=event.currentTarget;setOpen(active?null:id);}}>
-        <HelpGlyph/>
-      </button>
-      <span className="lab-hint" id={hintId} role="note" hidden={!active} tabIndex={active?0:undefined}>{note}</span>
-    </dd></div>;
-  };
-  const capNote=cap=>'최대 '+cap+'p이며, 순자산이 0 이하면 상한을 써.';
-  return <dl className="lab-slip" aria-label="게임 시간당 정신력 변화 요인">
-    {row('base','기본 정신력 소모','다른 효과를 적용하기 전, 게임 시간당 정신력 변화는 '+values.base+'야.')}
-    {row('investment','투자 영향','당일 순손실 ÷ 순자산 × 기본 소모. 실현손익·평가손익 변동·배당을 합쳐 손실일 때만 적용해. '+capNote(mentalBurdenCap))}
-    {row('debt','대출 부담','은행·대부 잔액 ÷ 순자산 × 기본 소모. 빚이 순자산의 절반이면 시간당 0.75p가 더 들어. 빚이 없으면 0p야. '+capNote(mentalDebtBurdenCap))}
-    {row('connection','접속 버프','게임 화면을 보는 동안 시간당 정신력 소모가 '+mentalConnectionReduction+'p 줄어.')}
-    {values.avatar&&row('avatar','아바타 버프','선택한 고양이의 효과로 게임 시간당 정신력이 '+values.avatar+' 보정돼.')}
-    {row('fortune','운세뽑기','오늘 빙고가 0·1·2·3줄이면 시간당 총소모가 각각 '+bingoReductions.join('·')+'% 줄어. 효과는 게임 시각 자정까지야.')}
+function MentalCalculation({values}) {
+  const capNote=cap=>'최대 '+cap+'p야. 순자산이 0 이하면 상한을 써.';
+  return <TermHelp label="시간당 정신력 변화 계산" iconOnly>
+    <span className="lab-calculation">
+      <span><strong>기본 정신력 소모 {values.base}</strong> 다른 효과를 적용하기 전의 시간당 변화야.</span>
+      <span><strong>투자 영향 {values.investment}</strong> 당일 순손실 ÷ 순자산 × 기본 소모. 실현손익과 평가손익 변동, 배당을 합쳐 손실일 때만 적용해. {capNote(mentalBurdenCap)}</span>
+      <span><strong>대출 부담 {values.debt}</strong> 은행과 대부 잔액 ÷ 순자산 × 기본 소모. {capNote(mentalDebtBurdenCap)}</span>
+      <span><strong>접속 버프 {values.connection}</strong> 게임 화면을 보는 동안 시간당 소모가 {mentalConnectionReduction}p 줄어.</span>
+      {values.avatar&&<span><strong>아바타 버프 {values.avatar}</strong> 착용한 고양이의 효과야.</span>}
+      <span><strong>운세뽑기 {values.fortune}</strong> 빙고가 0·1·2·3줄이면 시간당 총소모가 각각 {bingoReductions.join('·')}% 줄어. 자정까지 적용돼.</span>
+    </span>
+  </TermHelp>;
+}
+
+function MentalBenefits({score}) {
+  const perk=mentalBenefits(score),percent=value=>benefitPercent.format(value);
+  return <dl className="lab-slip" aria-label="현재 정신력 버프">
+    <Line label="업그레이드 비용">{percent(perk.upgradeDiscount)} 감소</Line>
+    <Line label="주식 매매 수수료">{percent(perk.tradeDiscount)} 감소</Line>
+    <Line label="환전 수수료">{percent(perk.fxDiscount)} 감소</Line>
+    <Line label="성과급 단가">{percent(perk.performanceBonus)} 증가</Line>
+    <Line label="일 예금 이자율">{percent(perk.depositBonus)} 증가</Line>
   </dl>;
 }
 
-export function MentalBody({state}) {
+export function MentalBody({state,onRecover}) {
   const values=sheetValues(state), score=state.mental;
   const field=name=><MentalField name={name} value={values[name]}/>;
   const trace=score===0?'M0 10H64':score<25?'M0 10h14l3-2 3 2h8l3-4 3 6 3-2h27':
@@ -107,37 +78,16 @@ export function MentalBody({state}) {
           })}
         </span>
         <div className="lab-rate" role="group" aria-label={values.rateLabel}>
-          <span>{values.rateCaption}</span><b>
+          <span>{values.rateCaption}</span><span className="lab-rate-reading"><b>
             {values.rateDirection&&<i className="lab-rate-arrow" data-direction={values.rateDirection} aria-hidden="true"/>}
             {field('rate')}
-          </b>
+          </b><MentalCalculation values={values}/></span>
         </div>
       </div>
     </div>
-    <div className="lab-printer">
-      <MentalFactors values={values}/>
-    </div>
-    <div className="lab-keys">
-      <button className="ui-control lab-test" type="button" data-act="character-test" aria-haspopup="dialog" aria-label="캐릭터 표정 미리보기">미리보기</button>
-      <button className="ui-control lab-recover" type="button" data-act="watch-recovery" disabled={!values.canRecover}>
-        <i className="lab-cross" aria-hidden="true"/>{field('recovery')}</button>
-    </div>
-    <p className="lab-remaining">{field('remaining')}</p>
+    <div className="lab-printer"><MentalBenefits score={score}/></div>
+    <MentalRecovery state={state} onRecover={onRecover}/>
   </LabDialog>;
-}
-
-export function SpendingBody({state}) {
-  const {rate,extra,estimate}=spendDetails(state),spending=todayLiveSpending(state);
-  return <div className="day-spending live-spending">
-    <div className="spent-total"><span><Icon name="spending"/>오늘 실시간 소비</span><strong data-spend-total="">{won(spending?.total??0)}</strong></div>
-    <section className="day-living"><dl className="day-expense-lines">
-      <div><dt>현재 소비 속도</dt><dd data-spend-rate="">{rate}</dd></div>
-      <div><dt>자산 합계 비례 추가분</dt><dd data-spend-wealth="">{extra}</dd></div>
-      <div><dt>하루 예상 소비금액</dt><dd data-spend-estimate="">{estimate}</dd></div>
-    </dl>
-      <p className="fineprint">정신력 100점이면 분당 {spendingBase}원. 1점 낮을 때마다 {spendingPerPoint}원씩 늘고, 자산 합계의 최대 {spendPercent.format(spendingWealthMaxRate)}가 더해져.</p>
-    </section>
-  </div>;
 }
 
 export function DaySlip({title, date, tag, leading, centered=false, focusHeading=false, children}) {
@@ -156,7 +106,7 @@ export function DaySlip({title, date, tag, leading, centered=false, focusHeading
 }
 
 export function DayReview({state}) {
-  const {otherExpenses,rehabilitation,values}=reviewValues(state);
+  const {otherExpenses,rehabilitation,workshopDeposited,values}=reviewValues(state);
   const field=name=><span data-day-field={name}>{values[name]}</span>;
   return <div className="day-summary">
     <dl className="day-balance">
@@ -164,20 +114,20 @@ export function DayReview({state}) {
       <Line label="투자 손익"><strong>{field('profit')}</strong></Line>
     </dl>
     <section className="day-midnight" aria-label="예상 정산">
-      <dl className="day-cash-flow"><Line label={<TermHelp label="하루 예상 소비금액">
-        플레이 중 1분마다 원화로 결제되는 실시간 소비의 하루 예상액이야. 기본 소비에 정신력과 자산에 따른 추가분이 들어가.
-      </TermHelp>}>{field('estimate')}</Line>
-        <Line data-day-extra="" label={<TermHelp label="기타 지출">
-          {otherExpenses.length?<>실시간 소비 외에 오늘 빠져나간 금액이야.
+      <dl className="day-cash-flow">
+        <Line data-day-extra="" label={<TermHelp label="지출">
+          {otherExpenses.length?<>오늘 빠져나간 금액이야.
             <span className="day-extra-items">{otherExpenses.map(([name,amount])=><span key={name}>{name}<b>{won(-amount)}</b></span>)}</span>
-          </>:<>오늘 기타 지출은 0원이야. 설비 강화, 직원 고용, 살굿, 암시장 구매, 보고서 발급, 협박, 환전 비용, 납부한 대출 이자가 여기에 들어가.</>}
+          </>:<>오늘 지출은 0원이야. 설비 강화, 직원 고용, 살굿, 암시장 구매, 보고서 발급, 협박, 환전 비용, 납부한 대출 이자가 여기에 들어가.</>}
         </TermHelp>}>{field('extra')}</Line>
         {rehabilitation>0&&<Line label="받은 회생 지원금">{field('rehabilitation')}</Line>}
+        {workshopDeposited>0&&<Line label="받은 작업 성과급">{field('workshopDeposited')}</Line>}
+        <Line label={<TermHelp label="예금 이자 입금 예정">자정 직전 원화 잔액에 그날의 일 이자율을 곱해 입금해.</TermHelp>}>{field('interest')}</Line>
         <Line label={<TermHelp label="고정급 입금 예정">
           게임 시각 00:00에 들어오는 일 고정급이야. 급여 협상에서 합의한 금액이 반영돼.
         </TermHelp>}>{field('income')}</Line>
         <Line label={<TermHelp label="성과급 입금 예정">
-          오늘 직접 조립해 번 성과급과 하청 직원이 번 금액이야. 게임 시각 00:00에 고정급과 따로 입금돼.
+          하청 수입은 게임 시각 00:00에 들어와. 직접 조립해서 번 성과급은 작업을 마칠 때 바로 들어와.
         </TermHelp>}>{field('workshopPay')}</Line>
       </dl>
       <dl className="day-cash-flow day-net"><Line label="예상 합계">{field('net')}</Line></dl>
@@ -195,9 +145,9 @@ function ReportTotal({amount}) {
   return <div className="spent-total"><span><Icon name="receipt"/>순자산 합계</span><strong>{won(amount)}</strong></div>;
 }
 
-function settlementSpending({bill,paid,purchase,live,intimidation,ritual,glasses,avatars,workshopExpenses,spy,exchangeCost,paidInterest}){
+function settlementSpending({bill,paid,purchase,intimidation,ritual,glasses,avatars,workshopExpenses,spy,exchangeCost,paidInterest}){
   const conversionCost=(bill?.conversions??[]).reduce((total,{cost})=>total+(cost??0),0);
-  const extras=[
+  return [
     ['이전 소비 기록',paid+(purchase?.amount??0)],
     ['협박 비용',intimidation],
     ['살굿 제물',ritual],
@@ -209,7 +159,6 @@ function settlementSpending({bill,paid,purchase,live,intimidation,ritual,glasses
     ['자동 환전 비용',conversionCost],
     ['납부한 대출 이자',paidInterest],
   ].filter(([,amount])=>amount>0);
-  return [['실시간 소비',live],...extras];
 }
 
 function SettlementHighlights({row,income,spending}) {
@@ -233,7 +182,8 @@ function ClosedReport({row,amounts,spending}) {
   const {bill,refund,dividends,rehabilitation,repayment,bankInterest,deskInterest,sales}=amounts;
   const bondInterest=(row.dividends??[]).reduce((sum,r)=>sum+(stocks[r.i]?.bond?r.amountKRW:0),0);
   const bank=row.credit,desk=row.loanDesk,conversions=bill?.conversions??[],wages=recordedWageDeposits(bill);
-  return <><ReportSection title="소득">
+  return <><ReportSection title="소득 및 저축">
+      {bill?.depositInterest!==undefined&&<Line label="예금 이자 입금">{won(recordedDepositInterest(bill))}</Line>}
       {wages.length?wages.map(({type,title,amount})=><Line key={type} label={title}>{won(amount)}</Line>):
         <Line label="입금 내역">기록 없음</Line>}
     </ReportSection>
@@ -273,7 +223,7 @@ export function SettlementSummary({state,day,notices=[],detailed=false}) {
   return <DaySlip title={detailed?'정산 상세':'정산보고서'} leading={leading} tag={row?.legacy?'이전 모의 정산':undefined} centered focusHeading>
     <div className="day-spending settlement-report">
       {amounts&&<ReportTotal amount={amounts.netAssets}/>}
-      {!detailed&&(row?<SettlementHighlights row={row} income={amounts.bill?.income} spending={spending}/>:
+      {!detailed&&(row?<SettlementHighlights row={row} income={Number.isFinite(amounts.bill?.income)?amounts.bill.income+recordedDepositInterest(amounts.bill):undefined} spending={spending}/>:
         <p className="settlement-first">아직 정산한 날이 없어. 첫 보고서는 게임 시각 자정에 나와.</p>)}
       {visibleNotices.length>0&&<section className="settlement-alert"><h3>익명의 협박</h3>{visibleNotices.map(notice=>
         <div className="settlement-incident" key={notice.id}><time>{dayLabel(state,notice.day)}</time><b>정신력 −{notice.points}점</b></div>)}</section>}
@@ -289,11 +239,13 @@ export function SettlementSummary({state,day,notices=[],detailed=false}) {
 }
 
 function OpenReport({state}) {
+  const {total,deposited}=workshopPayroll(state);
   return <>
     <ReportSection title="오늘 내역">
+      {deposited>0&&<Line label="받은 작업 성과급">{won(deposited)}</Line>}
+      <Line label="예금 이자 입금 예정">{won(estimatedDepositInterest(state))}</Line>
       <Line label="고정급 입금 예정">{won(dailySalary(state))}</Line>
-      <Line label="성과급 입금 예정">{won(workshopWages(state))}</Line>
-      <Line label="실시간 소비">{won(todayLiveSpending(state)?.total??0)}</Line>
+      <Line label="성과급 입금 예정">{won(total-deposited)}</Line>
     </ReportSection>
     <ReportSection title="쌓인 대출 이자">
       <Line label="은행 창구">{won(creditStatus(state).loan?.interest??0)}</Line>

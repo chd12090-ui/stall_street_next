@@ -7,7 +7,11 @@ import {currencies,stocks} from '../game/world.mjs';
 import {quoteInfo} from '../game/tape.mjs';
 import {TermHelp} from './controls.jsx';
 
-const valuationMetrics=[['pe','PER'],['pb','PBR'],['ps','PSR']];
+const valuationMetrics=[
+  ['pe','PER','주가 ÷ 최근 12개월 주당순이익'],
+  ['pb','PBR','주가 ÷ 주당순자산'],
+  ['ps','PSR','시가총액 ÷ 최근 12개월 매출'],
+];
 const filingPeriods=[['quarter','분기'],['annual','연간']];
 const performance=[['eps','주당순이익','share'],['revenue','매출','amount']];
 const finances=[['revenue','매출','amount'],['operatingProfit','영업이익','amount'],['netIncome','순이익','amount']];
@@ -18,14 +22,11 @@ const analysisSection={profitability:'performance',growth:'performance',liquidit
 const investmentMetrics=[
   ['marketCap','시가총액','cap','주가 × 유통 보통주 수'],
   ['dividendYield','배당수익률','ratio','최근 12개월 주당배당금 ÷ 주가'],
-  ['pb','PBR','multiple','주가 ÷ 주당순자산'],
-  ['pe','PER','multiple','주가 ÷ 최근 12개월 주당순이익'],
   ['roe','ROE','ratio','최근 12개월 순이익 ÷ 평균 자기자본'],
-  ['ps','PSR','multiple','시가총액 ÷ 최근 12개월 매출'],
 ];
 const investmentExplanations=investmentMetrics.map(([,label,,description])=>[label,description]);
 const valuationExplanations=[
-  ...valuationMetrics.map(([,label])=>investmentExplanations.find(([name])=>name===label)),
+  ...valuationMetrics.map(([,label,description])=>[label,description]),
   ['산업 평균','같은 산업에서 동일한 기간을 공시한 다른 종목의 평균 배수'],
 ];
 
@@ -84,7 +85,6 @@ function metricValue(value,unit,currency,ratioDigits=1){
   if(unit==='share')return cash(value,currency);
   if(unit==='cap')return currency==='USD'?'$'+shortValue(value,'',1):shortValue(value,currencies[currency].name,1);
   if(unit==='ratio')return number(value,ratioDigits)+'%';
-  if(unit==='multiple')return number(value,2)+'배';
   return shortValue(value,currencies[currency].name);
 }
 function chartScale(rows,fields){

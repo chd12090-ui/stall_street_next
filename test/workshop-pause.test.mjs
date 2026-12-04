@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {RhythmEngine} from '../src/game/rhythm/engine.js';
-import {REVERSE_SPIN_CHART} from '../src/game/rhythm/score.js';
+import {BEAT_CHARTS, nextChart, REVERSE_SPIN_CHART} from '../src/game/rhythm/score.js';
 
 test('manual pause survives pending audio and resumes the next track without paying the previous one twice', async () => {
   globalThis.document=new EventTarget();
@@ -119,4 +119,61 @@ test('a late audio output joins the current beat of the recording once, then sta
   }
   assert.equal(engine.desk.master.disconnect.mock.callCount(),1);
   assert.equal(context.state,'running');
+});
+
+test('all seven tracks have three stick counts and a continuous handoff into the next beat', async t => {
+  globalThis.document = new EventTarget();
+  globalThis.window = new EventTarget();
+  const context = Object.assign(new EventTarget(),{currentTime:0,state:'running'});
+  t.mock.method(performance,'now',()=>context.currentTime*1000);
+  const engine = new RhythmEngine({loop:true});
+  const clips = new Map(BEAT_CHARTS.filter(chart=>chart.recording)
+    .map(chart=>[chart.recording,{duration:chart.duration+.03}]));
+  const counts=[],beats=[],recordings=[];
+  engine.desk.context = context;
+  engine.desk.master = {disconnect(){}};
+  engine.openAudio = async chart=>({audible:true,buffer:clips.get(chart.recording)});
+  engine.desk.loadRecording = async url=>clips.get(url);
+  engine.desk.count = (at,value)=>counts.push({at,value});
+  engine.desk.tick = (at,voices)=>{if(voices.length)beats.push(at);};
+  engine.desk.cue = ()=>{};
+  engine.desk.playRecording = (clip,at,offset,length)=>recordings.push({clip,at,offset,length});
+  engine.runClock = ()=>engine.update();
+  const advanceTo = time=>{
+    while(context.currentTime<time){
+      context.currentTime=Math.min(time,context.currentTime+.02);
+      engine.update();
+    }
+  };
+  try {
+    for (const chart of BEAT_CHARTS) {
+      counts.length = beats.length = recordings.length = 0;
+      await engine.start(chart);
+      const start = engine.origin+engine.countStartBeat*engine.spb;
+      const end = engine.origin+chart.duration;
+      advanceTo(start+.01);
+      assert.deepEqual(counts.map(cue=>cue.value),[3,2,1],chart.id);
+      for(const {at,value} of counts)assert.ok(Math.abs(at-(start-value))<.001,chart.id);
+      advanceTo(end+.01);
+      assert.equal(engine.mode,'transition',chart.id);
+      const next = nextChart(chart),nextOrigin = engine.origin;
+      advanceTo(nextOrigin+.01);
+      assert.equal(engine.chart,next);
+      assert.equal(engine.mode,'playing');
+      const handoff = [end,...beats.filter(at=>at>=end&&at<nextOrigin).sort((a,b)=>a-b),nextOrigin];
+      const longestGap = Math.max(...handoff.slice(1).map((at,i)=>at-handoff[i]));
+      assert.ok(longestGap<=.52,`${chart.id} → ${next.id}: ${longestGap}s gap`);
+      for (const current of [chart,next].filter(item=>item.recording)) {
+        const clip = clips.get(current.recording);
+        const [play] = recordings.filter(row=>row.clip===clip);
+        assert.ok(play,current.id);
+        assert.equal(play.offset,0,current.id);
+        assert.equal(play.length,current.duration,current.id);
+      }
+    }
+  } finally {
+    engine.destroy();
+    delete globalThis.document;
+    delete globalThis.window;
+  }
 });

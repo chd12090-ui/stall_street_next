@@ -2,10 +2,12 @@ import React from 'react';
 import {clockText, dayLabel, usesKst} from '../game/clock-calendar.mjs';
 import {householdLedger, householdSnapshot, investmentReturn, gainTone, signed, ledgerIcons} from '../game/status.mjs';
 import {currencies, fmtMoney} from '../game/world.mjs';
-import {workshopWages} from '../game/workshop-wages.mjs';
-import {balance} from '../game/market.mjs';
+import {workshopPayroll} from '../game/workshop-wages.mjs';
+import {balance,estimatedDepositInterest} from '../game/market.mjs';
 import {dailySalary} from '../game/salary-negotiation.mjs';
-import {recordedFixedPay,recordedPerformancePay} from '../game/living.mjs';
+import {recordedDepositInterest,recordedFixedPay,recordedPerformancePay} from '../game/living.mjs';
+import {baseDepositRate,dailyDepositRate} from '../game/mental-rules.mjs';
+import {benefitPercent} from '../game/mental-sheet.mjs';
 import {Icon,TermHelp} from './controls.jsx';
 import {PixelArt} from './home-art.jsx';
 import {ShareButton} from './exchange-controls.jsx';
@@ -21,9 +23,12 @@ function AssetOverview({state}) {
   const {credit,desk,balances,securities}=snap;
   const loan=credit.loan;
   const investment=investmentReturn(state,securities);
-  const earned=state.history.reduce((total,{bill})=>total+(Number.isFinite(bill?.income)?bill.income:0),0);
+  const {total,deposited}=workshopPayroll(state);
+  const todayEarned=state.phase==='open'?deposited:0;
+  const earned=state.history.reduce((sum,{bill})=>sum+(Number.isFinite(bill?.income)?bill.income:0)+recordedDepositInterest(bill),todayEarned);
   const closedBill=state.phase==='closed'?state.history.findLast(({day})=>day===state.day)?.bill:null;
-  const performancePay=closedBill?recordedPerformancePay(closedBill):workshopWages(state);
+  const interest=closedBill?recordedDepositInterest(closedBill):estimatedDepositInterest(state);
+  const performancePay=closedBill?recordedPerformancePay(closedBill):total;
   return <>
     <section className="st-statement" aria-label="자산 명세">
       <strong className="st-wealth-head"><TermHelp label="내 순자산">자산 합계에서 은행과 대부 창구에 갚을 돈을 뺀 금액이야. 갚을 돈에는 원금과 이자가 포함돼.</TermHelp></strong>
@@ -50,8 +55,9 @@ function AssetOverview({state}) {
       </dl>
       {(state.realizedEstimated||state.basisEstimated.some(Boolean))&&<p className="st-note">이전 거래는 남아 있는 기록을 기준으로 계산했어.</p>}
     </section>
-    <section className="st-detail-group"><h2>소득</h2>
+    <section className="st-detail-group"><h2>소득 및 저축</h2>
       <dl className="st-data">
+        <Detail label={<TermHelp label="예금 이자">기본 일 {benefitPercent.format(baseDepositRate)}에 정신력 버프를 더해. 현재 일 {benefitPercent.format(dailyDepositRate(state.mental))}이고, 자정 직전 원화 잔액을 기준으로 입금돼.</TermHelp>}>{won(interest)}</Detail>
         <Detail label="고정급">{won(recordedFixedPay(closedBill)??dailySalary(state))}</Detail>
         <Detail label="성과급">{won(performancePay)}</Detail>
         <Detail label="누적 소득">{won(earned)}</Detail>
@@ -79,7 +85,7 @@ function AssetOverview({state}) {
 }
 
 function LedgerEntry({row,live}){
-  const when=row.step==null?'':row.step===288?'23:59':clockText(row.step,live);
+  const when=row.step==null?'':row.step===288&&row.minute===undefined?'23:59':clockText(row.step,live,row.minute);
   const icon=row.type==='consumption'?'spark':ledgerIcons[row.category]||'receipt';
   const cash=row.type==='rehabilitation-settlement'?{currency:'KRW',amount:-row.clearedAssets}:
     row.type==='retired-fx'?row.legs[1]:row.fxCost===undefined?row.legs[0]:{currency:'KRW',amount:-row.fxCost};

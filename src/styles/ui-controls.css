@@ -17,16 +17,15 @@
   --dropdown-selected:var(--px-pine);
   --dropdown-on-selected:var(--scene-text);
 }
-.term-label{position:relative;display:inline-flex;align-items:center;justify-self:start;max-width:100%;gap:2px;vertical-align:middle}
+.term-label{position:relative;display:inline-flex;align-items:center;justify-self:start;max-width:100%;gap:1px;vertical-align:middle}
 #frame .term-help{
   display:inline-grid;place-items:center;flex:none;width:24px;height:24px;min-height:24px;
   padding:0;border:0;background:transparent;color:inherit
 }
-.term-help svg{display:block;fill:currentColor}
-.term-help circle{fill:none;stroke:currentColor;stroke-width:1.6}
-.term-help[aria-expanded="true"] circle{fill:currentColor}
-.term-help[aria-expanded="true"] path{fill:var(--px-paper)}
-.st-statement .term-help[aria-expanded="true"] path{fill:var(--px-pine)}
+#frame .term-label:not([data-icon-only])>.term-help{justify-items:start;padding-inline-start:2px}
+.help-glyph{display:block;flex:none;pointer-events:none}
+.help-glyph-solid,button[aria-expanded=true] .help-glyph-outline{display:none}
+button[aria-expanded=true] .help-glyph-solid{display:inline}
 .term-label .term-hint{
   position:absolute;z-index:3;top:calc(100% + 3px);width:min(224px,calc(100cqw - 24px));padding:8px 10px;
   border:1px solid var(--scene-rule);background:var(--px-pine);color:var(--scene-text);
@@ -34,6 +33,14 @@
   white-space:normal;word-break:keep-all;overflow-wrap:anywhere;overflow:auto;overscroll-behavior:contain
 }
 .term-hint[data-side="above"]{top:auto;bottom:calc(100% + 3px)}
+.view-toolbar-actions{display:flex;flex:none;gap:2px}
+.view-toolbar-button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:transparent}
+.view-toolbar-button .ico{--is:20px}
+@container game-width (max-width:350px){
+  .view-toolbar-actions{gap:0}
+  .view-toolbar-button{width:40px}
+}
+@media(hover:hover){.view-toolbar-button:hover{background:var(--px-hover)}}
 .ui-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--px-rule)}
 .ui-tabs>button{
   display:grid;place-items:center;min-block-size:var(--control-regular);padding:7px 4px;
@@ -134,6 +141,7 @@
   position:absolute;z-index:40;overflow:auto;overscroll-behavior:contain;
   padding:3px;border:1px solid var(--dropdown-border);
   background:var(--dropdown-surface);color:var(--dropdown-text);
+  scrollbar-color:var(--dropdown-scrollbar,auto);
   box-shadow:var(--panel-shadow-offset) var(--px-shadow),0 5px 12px #172a2138;
   opacity:0;transform:translateY(var(--dropdown-offset));visibility:hidden;pointer-events:none;
   transition:opacity .16s ease-out,transform .16s ease-out,visibility 0s linear .16s;

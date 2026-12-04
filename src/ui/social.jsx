@@ -34,7 +34,7 @@ function Reactions({room}) {
   </div>;
 }
 function FriendAction({action,label,icon,popup=true}) {
-  return <button type="button" className="ui-control ui-icon" data-act={action}
+  return <button type="button" className="view-toolbar-button" data-act={action}
     aria-label={label} title={label} aria-haspopup={popup?'dialog':undefined}><Icon name={icon}/></button>;
 }
 function PresenceLight({messages}) {
@@ -55,10 +55,9 @@ function ChatRow({person,standing,messages,state}) {
 function ChatList({chat, state}) {
   const people=ranking(state);
   return <>
-    <header className="view-heading"><h1>친구</h1><div className="friend-chat-actions">
+    <header className="view-heading"><h1>친구</h1><div className="view-toolbar-actions">
       <FriendAction action="chat-invite" label="초대하기" icon="friend-invite"/>
       <FriendAction action="friend-rank" label="순위보기" icon="trophy"/>
-      <FriendAction action="shareholder-meeting" label="주주총회" icon="shareholder-meeting"/>
       <FriendAction action="friend-settings" label="설정" icon="gear" popup={false}/>
     </div></header>
     <p className="friend-chat-notice" role="status">{chat.notice}</p>

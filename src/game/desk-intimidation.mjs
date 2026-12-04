@@ -1,6 +1,6 @@
 import {roomFetch} from './room-session.mjs';
 import {gameTime,dayLabel,clockText} from './clock-calendar.mjs';
-import {intimidationFee,intimidationPoints,intimidationCooldownDays} from './desk-intimidation-state.mjs';
+import {intimidationFee,intimidationPoints} from './desk-intimidation-state.mjs';
 import {testFriend,testFriendNextAt,testFriends} from './test-friends.mjs';
 
 const endpoint='./api/intimidations';
@@ -47,8 +47,7 @@ export function intimidationOffer(view,state,net,available,modal){
     available<cost?'사용 가능한 원화가 부족해.':'';
   return {
     id:'intimidation',targets,selected:selected.value,cost,available,
-    description:'친구의 정신력을 '+intimidationPoints+'점 낮춰. 방 친구는 다음 날 정산보고서에서 알게 돼.',
-    terms:'비용은 기본 200만 원이고, 순자산이 양수면 그 금액의 5%를 더해. 친구마다 게임 시간 기준 '+intimidationCooldownDays+'일에 한 번 이용할 수 있어.',
+    description:'친구의 정신력을 '+intimidationPoints+'점 낮춰. 친구는 다음 날 알게 돼.',
     status:notice||(modal.error&&!view?'친구방을 불러오지 못했어.':''),
     success:modal.botResult?.target===selected.value?'협박을 전했어.':'',
     action:'결제하고 협박하기',disabled:waiting||onCooldown||available<cost||state.phase!=='open'

@@ -56,7 +56,7 @@ test('a full score produces no credit or sound-triggering gain and keeps the rem
   assert.equal(loadable({...lower,petRecovery:{day:1,pats:0,points:1}}),false);
 });
 
-test('the recovery sound has three rising bell notes and observes the game mute setting',async t=>{
+test('the mental sheet and recovery cues use distinct notes and observe game mute',async t=>{
   const {playGameSound,muteGame}=await import('../src/game/game-audio.mjs');
   const notes=[];
   const param={setValueAtTime(){},exponentialRampToValueAtTime(){},setTargetAtTime(){}};
@@ -64,8 +64,11 @@ test('the recovery sound has three rising bell notes and observes the game mute 
     state='running';currentTime=0;destination={};
     createGain(){return {gain:{...param},connect(){}};}
     createOscillator(){
-      const oscillator={start(at){notes.push([at,this.type,this.pitch]);},connect(){},stop(){}};
-      oscillator.frequency={setValueAtTime(note){oscillator.pitch=note;}};
+      const oscillator={start(at){notes.push([at,this.type,this.pitch,this.endPitch]);},connect(){},stop(){}};
+      oscillator.frequency={
+        setValueAtTime(note){oscillator.pitch=note;},
+        exponentialRampToValueAtTime(note){oscillator.endPitch=note;},
+      };
       return oscillator;
     }
   }
@@ -74,10 +77,16 @@ test('the recovery sound has three rising bell notes and observes the game mute 
   t.after(()=>{if(previous)globalThis.AudioContext=previous;else delete globalThis.AudioContext;});
   muteGame(true);
   playGameSound('petRecovery');
+  playGameSound('mentalBubbles');
   assert.deepEqual(notes,[]);
   muteGame(false);
   playGameSound('petRecovery');
   const main=notes.filter(([,type])=>type==='triangle');
   assert.deepEqual(main.map(([, ,pitch])=>pitch),[659,880,1175]);
   assert.ok(main[0][0]<main[1][0]&&main[1][0]<main[2][0]);
+  notes.length=0;
+  playGameSound('mentalBubbles');
+  assert.equal(notes.length,12);
+  assert.ok(notes.every(([,type,pitch,endPitch])=>type==='sine'&&endPitch>pitch));
+  assert.ok(notes[0][0]<notes.at(-1)[0]);
 });

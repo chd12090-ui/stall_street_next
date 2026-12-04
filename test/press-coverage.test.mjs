@@ -140,13 +140,12 @@ test('the reader uses one analysis panel below the complete article body',()=>{
     assert.ok(lastParagraph>=0 && panel>lastParagraph,id);
     assert.equal(html.match(/id="article-analysis"/g).length,1);
     const header=html.match(/<header class="nr-reader-bar[^"]*">(.*?)<\/header>/)?.[1];
-    assert.match(header,/data-act="chat-share".*<\/button><button[^>]+nr-analysis-toggle/);
+    assert.match(header,/data-act="article-back".*<\/button><button[^>]*data-act="chat-share"[^>]*>.*<\/button>$/);
+    assert.doesNotMatch(header,/기사 분석|aria-controls="article-analysis"/);
     assert.equal((html.match(/data-act="chat-share"/g)||[]).length,1);
     if(available){
-      assert.match(header,/ui-compact" aria-expanded="false" aria-controls="article-analysis">기사 분석<\/button>/);
       assert.match(html,/<summary class="ui-disclosure">기사 분석<\/summary>/);
     }else{
-      assert.match(header,/ui-compact" disabled="" aria-expanded="false" aria-controls="article-analysis">기사 분석<\/button>/);
       assert.match(html,/nr-evidence-unavailable"><button type="button" class="ui-disclosure" disabled="">기사 분석<\/button>/);
       assert.doesNotMatch(html,/nr-evidence-content|data-act="analyze-article"/);
     }
@@ -224,14 +223,13 @@ test('the reader shows the Korean edition and keeps article analysis available',
   const state=stateAt(2700),id='dispatch-1058-0',article=articleById(state,id);
   assert.ok(article.en?.body.length);
   const opened=articlePage(state,id,{impactOpen:true});
-  assert.match(opened,/aria-expanded="true" aria-controls="article-analysis">기사 분석/);
   assert.match(opened,/id="article-analysis" class="nr-evidence" open=""/);
   assert.ok(opened.includes(article.ko.body[0]));
   assert.ok(!opened.includes(article.en.body[0]));
   for(const articleId of [id,'dispatch-1059-0']){
     const markup=articlePage(state,articleId);
     assert.match(markup,/class="nr-copy" lang="ko"/);
-    assert.match(markup,/aria-expanded="false" aria-controls="article-analysis">기사 분석/);
+    assert.match(markup,/id="article-analysis" class="nr-evidence"><summary class="ui-disclosure">기사 분석<\/summary>/);
     assert.doesNotMatch(markup,/한국어 번역|한국어 원문|data-act="news-translation"/);
   }
 });
