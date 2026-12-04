@@ -62,6 +62,11 @@
 }
 .bk-calendar-day-label{font-weight:inherit;white-space:nowrap}
 .bk-calendar-schedule{display:flex;gap:6px;align-items:center;font:normal var(--calendar-text)/1.4 var(--ui);word-break:keep-all}
+.bk-calendar-preview{position:relative;display:grid;place-items:center;flex:none;width:22px;height:22px;color:var(--px-muted)}
+.bk-calendar-preview>.ico{--is:15px}
+.bk-calendar-preview>.bk-calendar-mark{
+  position:absolute;inset-inline-end:0;inset-block-end:0;width:5px;height:5px;box-shadow:0 0 0 1px var(--px-paper)
+}
 .bk-calendar-no-events{color:var(--px-muted)}
 .bk-calendar-date>.ico{--is:12px;color:var(--px-muted);transform:rotate(-90deg)}
 .bk-calendar-more.ui-control{width:100%;margin-block:8px}
@@ -420,7 +425,6 @@
   .broker .bk-instrument{--bk-rank-size:15px;--bk-mark-size:27px;--bk-spark-size:36px;gap:4px}
   .bk-table :is(th,td){padding-inline:4px}
 }
-@media(max-height:480px){.bk-order-actions{position:static}.bk-order-actions::before{display:none}}
 @media(prefers-reduced-motion:no-preference){.broker button{transition:background .13s ease,color .13s ease}}
 
 .bk-financials{display:grid;gap:calc(var(--section-gap) + 10px)}

@@ -103,6 +103,9 @@ test('productivity raises apply prospectively to existing and future staff and t
 test('previous hires retain costs and earned wages when only future work changes rates',()=>{
   const at=(day,seconds=0)=>actualTimestamp(gameDayStart(day)+seconds*1000);
   const saved=startLive(null,at(17,18*3600+6));
+  saved.cash=saved.startWealth=5_000_000;
+  delete saved.startingCapital;
+  delete saved.startingDailySalary;
   delete saved.subcontractRateStartTick;
   saved.workshopPurchases=[
     {kind:'staff',cost:200_000,day:17,step:144,second:6,seq:++saved.cashSequence},

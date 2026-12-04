@@ -132,10 +132,8 @@ export async function sendBotChat(room,message,now=Date.now()){
   };
   return globalThis.navigator?.locks?navigator.locks.request(startedKey,write):write();
 }
-export function presence(rows,now=Date.now()){
+export function isThreadOnline(rows,now=Date.now()){
   const last=rows.findLast(row=>!row.own);
-  if(!last)return '';
-  const minutes=Math.max(0,Math.floor((now-last.sentAt)/60000));
-  return minutes<3?'접속 중':minutes<60?minutes+'분 전 접속':Math.floor(minutes/60)+'시간 전 접속';
+  return Boolean(last&&now-last.sentAt<3*60_000);
 }
 export const threadForStorage=key=>testFriends.find(friend=>threadKey(friend.room)===key)?.room??null;

@@ -3,7 +3,7 @@ import {readChat, subscribeChat, chatUpdate, groupFallback, shareTarget, preview
 import {getRoomSession, roomInviteUrl} from '../game/room-session.mjs';
 import {equippedAvatar,friendAvatarSrc,friendAvatars} from '../game/friend-avatar.mjs';
 import {coatColumnWidth,coatSheetHeight,muralCoatCells} from '../game/rank-coats.mjs';
-import {threadRows, presence, reactions} from '../game/friend-threads.mjs';
+import {threadRows, isThreadOnline, reactions} from '../game/friend-threads.mjs';
 import {testFriend, testFriends} from '../game/test-friends.mjs';
 import {ranking, muralRoster, findFriendProfile, badge, signed, color, rate, rankingWeek, won} from '../game/league-profile.mjs';
 import {characterPoses,playerPoseSrc} from '../game/player-character.mjs';
@@ -37,15 +37,19 @@ function FriendAction({action,label,icon,popup=true}) {
   return <button type="button" className="ui-control ui-icon" data-act={action}
     aria-label={label} title={label} aria-haspopup={popup?'dialog':undefined}><Icon name={icon}/></button>;
 }
+function PresenceLight({messages}) {
+  const online=isThreadOnline(messages);
+  const label=online?'접속 중':'오프라인';
+  return <span className="friend-presence" data-online={online} role="img" aria-label={label} title={label}/>;
+}
 function ChatRow({person,standing,messages,state}) {
   const room=person?.room??'chat', latest=messages.at(-1), time=previewTime(latest);
   return <li><button type="button" className="friend-chat-row" data-act="tab" data-tab={'league/'+room} aria-describedby={'chat-preview-'+room}>
     <ChatAvatar standing={standing} room={!person} />
     <span className="friend-chat-row-copy"><strong>{person?.name??'친구방'}</strong><span id={'chat-preview-'+room} data-chat-group-preview={person?undefined:''}>
       {previewMessage(latest,state,person?'':groupFallback())}</span></span>
-    <span className="friend-chat-row-time" data-chat-group-time={person?undefined:''} data-presence={person?.room}>
-      {person?presence(messages):time?<time dateTime={new Date(latest.sentAt).toISOString()}>{time}</time>:null}
-    </span>
+    {person?<PresenceLight messages={messages}/>:time&&
+      <time className="friend-chat-row-time" dateTime={new Date(latest.sentAt).toISOString()}>{time}</time>}
   </button></li>;
 }
 function ChatList({chat, state}) {
@@ -126,7 +130,7 @@ function ChatThread({person, chat, invite, state, update}) {
       <button type="button" className="detail-back" aria-label="채팅 목록으로" data-act="tab" data-tab="league"><Icon name="down" /></button>
       {!chat.joining&&<ChatAvatar standing={standing} room={!person} />}
       <div className="friend-chat-thread-name"><h1>{chat.joining?'채팅방 초대':person?.name||'친구방'}</h1>
-        {!chat.joining&&(person?<small data-presence={person.room}>{presence(rows)}</small>
+        {!chat.joining&&(person?<PresenceLight messages={rows}/>
           :<small data-chat-members="">{Number.isInteger(chat.participants)?chat.participants+'명':''}</small>)}</div>
     </div>{!chat.joining&&!person&&<FriendAction action="chat-invite" label="초대하기" icon="friend-invite"/>}</header>
     <p className="friend-chat-notice" role="status">{person?'':chat.notice}</p>
@@ -255,7 +259,7 @@ export function FriendProfileBody({person:p,playerAvatar=0}) {
     <div><span>{p.me?(getRoomSession()?.nickname||'내 계정'):'친구'}</span><b>{p.rank?badge(p):p.roomMember?'참관':'순위 집계 전'}</b></div></div>
     {p.rank?<dl className="member-stats friend-stats"><div><dt>순자산</dt><dd>{p.assets==null?'기록 없음':won(p.assets)}</dd></div><div><dt>갚을 돈 <small>(이자 포함)</small></dt><dd>{won(p.debt)}</dd></div>
       <div><dt>주간 투자 손익</dt><dd className={color(p.profit)}>{signed(p.profit)}</dd></div>
-      <div><dt>초기 자금 대비 주간 수익률</dt><dd className={color(p.profit)}>{rate(p.profit)}</dd></div></dl>
+      <div><dt>초기 자금 대비 주간 수익률</dt><dd className={color(p.profit)}>{rate(p.profit,p.startingCapital)}</dd></div></dl>
       :!p.roomMember&&<p className="friend-no-snapshot">Day 7이 끝나면 첫 주의 손익과 순위가 공개돼.</p>}
     {p.roomMember&&<button className="btn light ui-control full" data-act="tab" data-tab="league/chat">친구방 열기</button>}
     {!p.me&&!p.roomMember&&<><Reactions room={p.key} /><button className="btn light ui-control full" data-act="tab" data-tab={'league/'+p.key}>채팅 열기</button></>}

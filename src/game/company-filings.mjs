@@ -8,18 +8,20 @@ import {operatingJournal} from './company-events.mjs';
 export {companyProfile} from './company-profiles.mjs';
 export {filingEventImpact} from './company-events.mjs';
 
-const dayTicks=288, quarterDays=4, QUARTER=quarterDays*dayTicks;
-const firstQuarter=-12, offset=QUARTER/2, releaseLag=72;
-// Stagger new releases starting with 2028 Q4 so published filings retain their dates.
-const staggeredFrom=8;
+const dayTicks=288, releaseDays=7, quarterTicks=releaseDays*dayTicks;
+const archiveQuarterTicks=4*dayTicks, firstQuarter=-12, offset=archiveQuarterTicks/2, releaseLag=72;
+// Keep the 2028 Q4 closing date. The new release window and following quarters take seven days.
+const staggeredFrom=8, firstLongQuarter=staggeredFrom+1;
 const filingIssuers=stocks.filter(asset=>asset.kind==='주식'&&!asset.archiveOnly&&asset.listed);
-const releaseDayOffsets=new Map(filingIssuers.map((asset,i)=>[asset.code,i%quarterDays*dayTicks]));
+const releaseDayOffsets=new Map(filingIssuers.map((asset,i)=>[asset.code,i%releaseDays*dayTicks]));
 const round=Math.round;
 const bound=(v,min,max)=>Math.min(max,Math.max(min,v));
-const startTick=index=>index*QUARTER-offset;
+const startTick=index=>Math.min(index,firstLongQuarter)*archiveQuarterTicks-offset+
+  Math.max(0,index-firstLongQuarter)*quarterTicks;
 const releaseTick=index=>startTick(index+1)+releaseLag;
 const releaseSlot=(releaseTick(0)+marketDayOffset)%dayTicks;
-const baseFilingIndex=tick=>Math.floor((tick-releaseTick(0))/QUARTER);
+const firstStaggeredRelease=releaseTick(staggeredFrom);
+const baseFilingIndex=tick=>staggeredFrom+Math.floor((tick-firstStaggeredRelease)/(tick<firstStaggeredRelease?archiveQuarterTicks:quarterTicks));
 const issuerReleaseTick=(asset,index)=>releaseTick(index)+(index<staggeredFrom?0:releaseDayOffsets.get(asset.code)??0);
 const issuerHistories=new Map();
 const noHistory=asset=>({asset,profile:null,history:[],current:null,previous:null,yearAgo:null});

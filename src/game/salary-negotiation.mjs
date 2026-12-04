@@ -1,6 +1,6 @@
 import {recordedFixedPay} from './living.mjs';
 
-export const startingDailySalary=500_000;
+export const startingDailySalary=700_000;
 export const startingAssemblyPay=Object.freeze({good:80,perfect:100});
 export const maxAssemblyPay=Object.freeze({good:1_600,perfect:2_000});
 export const maxRaise=20;
@@ -9,8 +9,9 @@ export const maxRaiseFor=target=>target==='performance'?performanceMaxRaise:maxR
 export const negotiationAdSeconds=5;
 export const failureBonusPoints=2;
 
-const legacyDailySalary=300_000,legacyMaxRaise=10;
-const recordedLimit=(last,target=last.target)=>last.salaryBase===startingDailySalary?maxRaiseFor(target):legacyMaxRaise;
+const legacyDailySalary=300_000,previousDailySalary=500_000,legacyMaxRaise=10;
+const defaultDailySalary=state=>state.startingDailySalary??previousDailySalary;
+const recordedLimit=(last,target=last.target)=>last.salaryBase===undefined?legacyMaxRaise:maxRaiseFor(target);
 const validRaise=(raise,limit)=>Number.isInteger(raise)&&raise>=1&&raise<=limit;
 const validTarget=target=>target==='salary'||target==='performance';
 const raisedWage=(salary,raise)=>salary+Math.round(salary*raise/100);
@@ -39,15 +40,14 @@ function previousPerformancePay(record){
 
 export function dailySalary(state){
   const last=state.salaryNegotiation;
-  if(!last)return startingDailySalary;
+  if(!last)return defaultDailySalary(state);
   const previous=previousFixedSalary(last);
   return last.success&&last.target!=='performance'?raisedWage(previous,last.raise):previous;
 }
 
-// Old offers stored an absolute wage negotiated from 300,000 won.
+// Offers from the original 300,000-won scale still use the earlier 500,000-won conversion.
 function previousFixedSalary(last){
-  return last.salaryBase===startingDailySalary?last.previousSalary:
-    Math.round(last.previousSalary*(startingDailySalary/legacyDailySalary));
+  return last.salaryBase===undefined?Math.round(last.previousSalary*(previousDailySalary/legacyDailySalary)):last.previousSalary;
 }
 
 export function assemblyPay(state){
@@ -149,7 +149,7 @@ export function negotiateSalary(state,raise,random=Math.random,target='salary'){
   const success=random()*100<quote.chance;
   state.salaryHistory=salaryHistory(state);
   state.salaryNegotiation={day:state.day,target,raise,previousSalary:quote.previousSalary,previousAssemblyPay:quote.previousAssemblyPay,
-    salaryBase:startingDailySalary,assemblyPayVersion,priorFailures:quote.priorFailures,chance:quote.chance,success};
+    salaryBase:defaultDailySalary(state),assemblyPayVersion,priorFailures:quote.priorFailures,chance:quote.chance,success};
   return true;
 }
 
@@ -157,6 +157,8 @@ const validChance=value=>Number.isInteger(value)&&value>=1&&value<=100;
 export function validSalaryRecord(state){
   const last=state.salaryNegotiation;
   const archived=state.salaryHistory;
+  const base=defaultDailySalary(state);
+  if(base!==startingDailySalary&&base!==previousDailySalary)return false;
   if(archived!==undefined&&(!Array.isArray(archived)||!archived.every((row,index)=>
     Number.isSafeInteger(row?.day)&&row.day<last?.day&&(!index||row.day>archived[index-1].day)&&
     (row.target===undefined||validTarget(row.target))&&
@@ -164,7 +166,7 @@ export function validSalaryRecord(state){
   if(last===undefined)return true;
   return !!last&&Number.isSafeInteger(last.day)&&last.day<=state.day&&validRaise(last.raise,recordedLimit(last))&&
     (last.target===undefined||validTarget(last.target))&&
-    (last.salaryBase===undefined||last.salaryBase===startingDailySalary)&&
+    (last.salaryBase===undefined||last.salaryBase===base)&&
     Number.isSafeInteger(last.previousSalary)&&last.previousSalary>=(last.salaryBase??legacyDailySalary)&&
     (last.assemblyPayVersion===undefined||last.assemblyPayVersion===assemblyPayVersion)&&
     (last.previousAssemblyPay===undefined?last.target!=='performance':validAssemblyPay(last.previousAssemblyPay,last.assemblyPayVersion===undefined))&&

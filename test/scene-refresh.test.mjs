@@ -156,7 +156,7 @@ test('the mental sheet keeps the same controls as its live score, rate and recov
   assert.doesNotMatch(draw(),/lab-rate-arrow/);
   reconcileFinancialMood(state);
   state.mental=18;
-  state.realizedKRW=-500_000;
+  state.realizedKRW=-state.cash/10;
   state.adRecovery={day:0,count:5};
   state.luck='bingo';state.fortuneGrid=Array.from({length:3},()=>['meal','meal','meal']);
   const changed=draw();

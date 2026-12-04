@@ -6,6 +6,7 @@ import {Icon,Sheet} from './controls.jsx';
 import {CompanyMark} from './exchange-controls.jsx';
 
 const daysPerLoad=14;
+const previewsPerDay=3;
 const dateLabel=(state,day)=>'Day'+(day-firstGameDay(state)+1);
 
 function CalendarMark({kind}){
@@ -17,16 +18,17 @@ function CalendarDate({state,day}){
   const events=calendarEvents(state,date);
   const today=state.day===day;
   const label=dateLabel(state,day);
-  const eventCount=events.reduce((total,event)=>total+(event.kind==='earnings'?event.companies.length:1),0);
-  const kinds=new Set(events.map(event=>event.kind));
+  const previews=events.flatMap(({id,kind,asset,companies,title})=>kind==='earnings'
+    ?companies.map(company=>({id:company.code,kind,asset:company,label:company.name+' '+calendarKinds[kind]}))
+    :[{id,kind,asset,label:title}]).slice(0,previewsPerDay);
   return <li><button type="button" className="bk-calendar-date" data-act="calendar-day" data-value={date}
     aria-current={today?'date':undefined} aria-haspopup="dialog">
     <strong className="bk-calendar-day-label">{label}</strong>
     <span className="bk-calendar-schedule">
-      {eventCount>0?<>
-        {[...kinds].map(kind=><CalendarMark key={kind} kind={kind}/>)}
-        <span>{eventCount}개의 이벤트</span>
-      </>
+      {previews.length?previews.map(({id,kind,asset,label})=><span className="bk-calendar-preview" key={id} title={label}>
+        {asset?<CompanyMark asset={asset} size={22}/>:<Icon name="news-stock"/>}
+        <CalendarMark kind={kind}/><span className="bk-sr">{label} </span>
+      </span>)
         :<span className="bk-calendar-no-events">일정 없음</span>}
     </span>
     <Icon name="down"/>

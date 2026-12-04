@@ -4,6 +4,8 @@ import {startLive} from '../src/game/live-clock.mjs';
 import {acknowledgeProgressReset,adoptRoomProgress,legacyRitualOrphan,repairGuestRitual,restartProgress,sharedRitualRepairDue} from '../src/game/game-progress.mjs';
 import {mergeRoomRituals} from '../src/game/ritual-room.mjs';
 import {finishRitual,localRitualResult,reserveRitual,ritualUsedToday} from '../src/game/ritual.mjs';
+import {dailySalary} from '../src/game/salary-negotiation.mjs';
+import {householdLedger} from '../src/game/status.mjs';
 
 const now=Date.parse('2026-11-24T02:00:00Z');
 const id=()=>crypto.randomUUID();
@@ -28,7 +30,9 @@ test('resetting a same-day guest starts an unused ritual and forgets personal le
   const fresh=restartProgress(old,{now});
   const reloaded=startLive(JSON.parse(JSON.stringify(fresh)),now,now);
   assert.equal(reloaded.sound,false);
-  assert.equal(reloaded.cash,5_000_000);
+  assert.equal(reloaded.cash,20_000_000);
+  assert.equal(dailySalary(reloaded),700_000);
+  assert.equal(householdLedger(reloaded).find(row=>row.type==='opening').legs[0].amount,20_000_000);
   assert.equal(reloaded.mental,75);
   assert.deepEqual(reloaded.history,[]);
   for(const field of ['ritualLast','ritualCharges','ritualUsedDay','ritualPending','ritualEvents','ritualCursor',

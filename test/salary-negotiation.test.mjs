@@ -7,6 +7,7 @@ import {startLive,syncLiveClock} from '../src/game/live-clock.mjs';
 import {actualTimestamp,gameDayStart} from '../src/game/clock-calendar.mjs';
 import {watchGameAd} from '../src/game/recovery-ad.mjs';
 import {recordWorkshopShift} from '../src/game/workshop-wages.mjs';
+import {householdLedger} from '../src/game/status.mjs';
 import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 
 const {SalarySheet}=await loadJsx(new URL('../src/ui/salary-negotiation.jsx',import.meta.url));
@@ -22,7 +23,7 @@ test('a smaller raise improves the odds; each failure carries two points into th
   assert.equal(negotiateSalary(state,11,unused,'performance'),false);
   assert.equal(negotiateSalary(state,maxRaise,()=>0.1),true);
   assert.equal(todaysNegotiation(state).success,false);
-  assert.equal(dailySalary(state),500_000);
+  assert.equal(dailySalary(state),700_000);
   assert.equal(negotiateSalary(state,1,unused),false);
   assert.match(sheet(state),/협상 결렬/);
   assert.match(sheet(state),/다음 성공 확률<\/span><button[^>]*aria-controls="salary-failure-bonus"/);
@@ -31,7 +32,7 @@ test('a smaller raise improves the odds; each failure carries two points into th
   assert.match(sheet(state),/요청한 20% 인상안이 거절됐어\.<\/p><button[^>]*disabled/);
   assert.match(sheet(state),/<input id="salary-rate"[^>]+value="20"/);
   assert.doesNotMatch(sheet(state),/이번 성공 확률|다음 협상에는|<input[^>]*disabled/);
-  assert.match(sheet(state),/협상 성공 시 일 고정급<\/dt><dd>600,000원<\/dd>/);
+  assert.match(sheet(state),/협상 성공 시 일 고정급<\/dt><dd>840,000원<\/dd>/);
   assert.match(sheet(state),/<button[^>]*disabled=""[^>]*>내일 다시 협상할 수 있어<\/button>/);
   assert.doesNotMatch(sheet(state),/다음 게임 날에 다시|>확인<\/button>/);
   assert.doesNotMatch(sheet(state),/data-act="salary-watch"/);
@@ -53,34 +54,34 @@ test('a smaller raise improves the odds; each failure carries two points into th
 
 test('successful raises compound on actual daily pay from this settlement forward and survive reload',()=>{
   let state=initial();
-  assert.equal(dailySalary(state),500_000);
+  assert.equal(dailySalary(state),700_000);
   settle(state);
   const firstReceipt=structuredClone(state.history[0].bill);
   assert.match(sheet(state),/<button[^>]*disabled=""[^>]*>내일 다시 협상할 수 있어<\/button>/);
   assert.equal(negotiateSalary(state,4,unused),false);
   nextDay(state);
   assert.ok(negotiateSalary(state,20,()=>0));
-  assert.equal(reviewValues(state).values.income,'+600,000원');
+  assert.equal(reviewValues(state).values.income,'+840,000원');
   settle(state);
-  assert.equal(state.history.at(-1).bill.income,600_000);
+  assert.equal(state.history.at(-1).bill.income,840_000);
   assert.deepEqual(state.history[0].bill,firstReceipt);
   nextDay(state);
   assert.ok(negotiateSalary(state,3,()=>0));
   state=upgrade(JSON.parse(JSON.stringify(state)));
   assert.ok(loadable(state));
-  assert.equal(dailySalary(state),618_000);
+  assert.equal(dailySalary(state),865_200);
   assert.match(sheet(state),/<h3 id="salary-result-title">인상 합의<\/h3>/);
   assert.match(sheet(state),/실패 보정 확률 \+0%p/);
   assert.match(sheet(state),/요청한 3% 인상안이 받아들여졌어\.<\/p><button[^>]*disabled/);
   assert.match(sheet(state),/<button[^>]*disabled=""[^>]*>내일 다시 협상할 수 있어<\/button>/);
-  assert.match(sheet(state),/협상 성공 시 일 고정급<\/dt><dd>618,000원<\/dd>/);
+  assert.match(sheet(state),/협상 성공 시 일 고정급<\/dt><dd>865,200원<\/dd>/);
   assert.equal(negotiateSalary(state,1,unused),false);
   assert.equal(loadable({...state,salaryNegotiation:{...state.salaryNegotiation,day:state.day+1}}),false);
   const draft=sheet(initial(),{raise:5});
   assert.match(draft,/id="salary-chance"[^>]*>81%<\/strong>/);
   assert.match(draft,/급여 협상<\/h2>/);
-  assert.match(draft,/현재 일 고정급<\/dt><dd>500,000원<\/dd>/);
-  assert.match(draft,/성공 시 일 고정급<\/dt><dd>525,000원<\/dd>/);
+  assert.match(draft,/현재 일 고정급<\/dt><dd>700,000원<\/dd>/);
+  assert.match(draft,/성공 시 일 고정급<\/dt><dd>735,000원<\/dd>/);
   assert.match(draft,/광고 보고 일 고정급 협상하기/);
   assert.doesNotMatch(draft,/연봉/);
   assert.match(draft,/data-act="salary-watch" data-value="5"/);
@@ -136,6 +137,7 @@ test('history lists real game days newest first and retains one committed outcom
 
 test('old saves recover known raises and the last offer without treating idle days as rejections',()=>{
   const state=initial();
+  delete state.startingDailySalary;
   for(const fixedPay of [312_000,312_000,312_000,327_600]){
     settle(state);
     const bill=state.history.at(-1).bill;
@@ -174,7 +176,7 @@ test('a performance offer raises assembly rates and uses the same single daily a
   assert.equal(negotiateSalary(state,5,unused,'invalid'),false);
   assert.ok(negotiateSalary(state,5,()=>0,'performance'));
   assert.deepEqual(assemblyPay(state),{good:84,perfect:105});
-  assert.equal(dailySalary(state),500_000);
+  assert.equal(dailySalary(state),700_000);
   assert.equal(negotiateSalary(state,5,unused),false);
   assert.match(sheet(state),/<h3 id="salary-result-title">인상 합의<\/h3>/);
   assert.match(sheet(state,{stage:'history'}),/Day 1<small[^>]*>성과급/);
@@ -183,17 +185,18 @@ test('a performance offer raises assembly rates and uses the same single daily a
   assert.ok(negotiateSalary(state,5,()=>0));
   state=upgrade(JSON.parse(JSON.stringify(state)));
   assert.ok(loadable(state));
-  assert.equal(dailySalary(state),525_000);
+  assert.equal(dailySalary(state),735_000);
   assert.deepEqual(assemblyPay(state),{good:84,perfect:105});
   settle(state);nextDay(state);
   assert.ok(negotiateSalary(state,10,()=>0.99,'performance'));
   assert.deepEqual(assemblyPay(state),{good:84,perfect:105});
-  assert.equal(dailySalary(state),525_000);
+  assert.equal(dailySalary(state),735_000);
   assert.equal(salaryQuote(state,10,'performance').chance,12);
 });
 
 test('older workshop rates rebase their negotiated raises without repricing earned wages',()=>{
   const state=initial();
+  delete state.startingDailySalary;
   state.salaryNegotiation={day:0,target:'performance',previousSalary:300_000,previousAssemblyPay:{good:840,perfect:1_050},
     raise:10,priorFailures:0,success:true};
   assert.ok(recordWorkshopShift(state,{id:'legacy',chartId:'signal',time:1,pay:1_050,accuracy:100,endedEarly:true}));
@@ -208,6 +211,7 @@ test('older workshop rates rebase their negotiated raises without repricing earn
 
 test('an old successful offer above the new starting salary retains its raises and its original odds',()=>{
   const state=initial();
+  delete state.startingDailySalary;
   state.salaryNegotiation={day:0,target:'salary',raise:10,previousSalary:600_000,
     assemblyPayVersion:2,previousAssemblyPay:{good:84,perfect:105},priorFailures:0,success:true};
   assert.ok(loadable(state));
@@ -231,12 +235,34 @@ test('a reload across game midnight pays the agreed wage once and opens a fresh 
   const reloaded=startLive(JSON.parse(JSON.stringify(state)),midnight+1000);
   assert.equal(reloaded.day,18);
   assert.equal(reloaded.history.length,1);
-  assert.equal(reloaded.history[0].bill.income,525_000);
+  assert.equal(reloaded.history[0].bill.income,735_000);
   assert.equal(todaysNegotiation(reloaded),null);
   assert.ok(negotiateSalary(reloaded,10,()=>0.99));
   syncLiveClock(reloaded,midnight+5000);
   assert.equal(reloaded.history.length,1);
   assert.equal(negotiateSalary(reloaded,1,unused),false);
+});
+
+test('a 500,000-won save keeps its original capital, negotiated pay and receipts',()=>{
+  const midnight=actualTimestamp(gameDayStart(18));
+  const state=startLive(null,midnight-1_000);
+  delete state.startingCapital;
+  delete state.startingDailySalary;
+  state.cash=state.startWealth=5_000_000;
+  assert.equal(dailySalary(state),500_000);
+  assert.ok(negotiateSalary(state,20,()=>0));
+  const saved=JSON.parse(JSON.stringify(state));
+  assert.equal(saved.salaryNegotiation.salaryBase,500_000);
+  assert.ok(loadable(saved));
+  const restored=startLive(saved,midnight+1000);
+  assert.equal(restored.cash,5_600_000);
+  assert.equal(restored.history[0].bill.fixedPay,600_000);
+  assert.equal(dailySalary(restored),600_000);
+  const opening=householdLedger(restored).find(row=>row.type==='opening');
+  assert.equal(opening.legs[0].amount,5_000_000);
+  assert.ok(negotiateSalary(restored,5,()=>0));
+  assert.equal(dailySalary(restored),630_000);
+  assert.ok(loadable(restored));
 });
 
 test('a five-second game ad counts only visible time, can be dismissed, and completes just once',t=>{

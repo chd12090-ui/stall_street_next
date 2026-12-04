@@ -161,11 +161,13 @@ test('returning from company analysis reopens the original article with the sele
   const state={...initial(),day:9,cursor:170};
   const articleId='m2-cold-vans-0';
   assert.doesNotMatch(renderView(NewsPage,{state}),/공시·근거함|분기 재무제표|nr-archive/);
-  const fresh=renderView(NewsPage,{state,articleId});
-  assert.doesNotMatch(fresh,/aria-label="영향을 살펴볼 종목"/);
+  const standalone=renderView(NewsPage,{state,articleId,articleView:{impactOpen:true}});
+  assert.match(standalone,new RegExp('data-act="analyze-article" data-value="'+articleId+'" data-id="'+symbolIndex.MOON+'"'));
   const restored=renderView(NewsPage,{state,articleId,articleView:{impactOpen:true,impactCode:'MART'}});
-  assert.match(restored,/<details id="article-analysis" class="nr-evidence" open="" data-impact-code="MART">/);
-  assert.match(restored,/<option value="MART" selected="">장터마트<\/option>/);
-  assert.doesNotMatch(restored,/분석 메모|analysis-start/);
+  assert.match(restored,/<details id="article-analysis" class="nr-evidence" open="">/);
+  assert.doesNotMatch(restored,/살펴볼 종목|분석 메모|analysis-start/);
   assert.match(restored,new RegExp('data-act="analyze-article" data-value="'+articleId+'" data-id="'+symbolIndex.MART+'"'));
+  const unrelated=renderView(NewsPage,{state,articleId,articleView:{impactOpen:true,impactCode:'VOLT'}});
+  assert.match(unrelated,/nr-evidence-unavailable/);
+  assert.doesNotMatch(unrelated,/data-act="analyze-article"/);
 });

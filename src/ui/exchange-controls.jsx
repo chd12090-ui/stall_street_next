@@ -30,5 +30,6 @@ export function ShareButton({kind,content=''}){
 }
 export function CompanyMark({asset,size=32}){
   if(asset.bond||asset.option)return <Icon name={asset.bond?'news':'spark'}/>;
-  return <img className={isSpot(asset)?'bk-badge-art':'bk-badge-art bk-pixel-mark'} src={'/art/companies/'+asset.id+'.webp'} width={size} height={size} alt="" decoding="async" loading="lazy" draggable={false}/>;
+  const framedCoin=isSpot(asset)&&asset.id!=='nyan';
+  return <img className={framedCoin?'bk-badge-art':'bk-badge-art bk-pixel-mark'} src={'/art/companies/'+asset.id+'.webp'} width={size} height={size} alt="" decoding="async" loading="lazy" draggable={false}/>;
 }

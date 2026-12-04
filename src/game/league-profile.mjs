@@ -1,4 +1,4 @@
-import {ECON, rivals} from './market.mjs';
+import {openingCapital, rivals} from './market.mjs';
 import {closingNetAssets} from './day-report.mjs';
 import {roomObservers} from './community.mjs';
 import {fmtMoney} from './world.mjs';
@@ -7,7 +7,7 @@ import {firstGameDay} from './clock-calendar.mjs';
 export const won = value => fmtMoney(value, 'KRW');
 export const signed = value => (value > 0 ? '+' : '') + won(value);
 export const color = value => value > 0 ? 'gain' : value < 0 ? 'loss' : 'flat';
-export const rate = profit => (profit > 0 ? '+' : '') + (100 * profit / ECON.initial).toFixed(2) + '%';
+export const rate = (profit, capital) => (profit > 0 ? '+' : '') + (100 * profit / capital).toFixed(2) + '%';
 export const badge = p => (p.tied ? '공동 ' : '') + p.rank + '위';
 
 const weekLength = 7;
@@ -35,13 +35,15 @@ export function ranking(state) {
   if (!last) {
     return [self,...peers].map(person => ({...person, rank:null, tied:false, profit:null, assets:null, debt:null}));
   }
+  const startingCapital = openingCapital(state);
   const people = [
     {...self, profit:records.reduce((sum,row) => sum + row.gains, 0), assets:closingNetAssets(state,last),
       debt:(last.credit?.total ?? 0) + (last.loanDesk?.total ?? 0)},
-    ...peers.map(person => ({...person, assets:ECON.initial + person.profit, debt:0})),
+    ...peers.map(person => ({...person, assets:startingCapital + person.profit, debt:0})),
   ].sort((a,b) => b.profit - a.profit);
   return people.map(person => ({
     ...person,
+    startingCapital,
     rank:people.findIndex(p => p.profit === person.profit) + 1,
     tied:people.some(p => p.key !== person.key && p.profit === person.profit)
   }));

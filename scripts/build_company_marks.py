@@ -216,12 +216,7 @@ def coin_mark(code, ink):
     )
 
 
-# Keep the original stamped cat coin as the reference for the exchange tiles.
-MARKS["nyan"] = ('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" shape-rendering="crispEdges">'
-                 + path("M15 2h18v3h6v4h4v6h3v18h-3v6h-4v4h-6v3H15v-3H9v-4H5v-6H2V15h3V9h4V5h6z", "#985924")
-                 + path("M16 3h16v3h7v5h3v7h2v11h-3v7h-5v4h-6v3H16v-3h-6v-4H6v-7H4V16h3v-6h4V6h5z", "#e9b451")
-                 + path("M16 6h15v2h-15zM9 12h3v5H9zM6 19h2v8H6z", "#fbe4a3")
-                 + coin_mark("bit", "#724221") + "</svg>")
+MARKS["nyan"] = tile("#e9b451", "#724221", coin_mark("bit", "#724221"))
 MARKS["eth"] = tile("#e8e5f1", "#454475", coin_mark("eth", "#454475"))
 
 
@@ -316,7 +311,7 @@ def main():
         issuer = issue["id"]
         if issue.get("family"):
             image = fund_badge(issue["family"], issue["factor"])
-        elif issue["spot"]:
+        elif issue["spot"] and issuer != "nyan":
             image = rasterize(marks[issuer], 72)
         else:
             artwork = marks[issuer]

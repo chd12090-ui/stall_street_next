@@ -93,17 +93,17 @@ test('the offering includes the borrowed cash, foreign cash and investments in g
 });
 
 test('reserved won, depleted mental strength, retired listings and server rejections leave recoverable accounts',()=>{
-  const s=initial(),i=symbolIndex.BMEM;
-  assert.equal(placeOrder(s,i,1,s.cash-10_000),'');
+  const s=initial(),i=symbolIndex.BMEM,opening=s.cash;
+  assert.equal(placeOrder(s,i,1,s.cash-50_000),'');
   assert.ok(exchangeable(s,'KRW')<ritualQuote(s,'MOON').cost);
   assert.ok(reserveRitual(s,'MOON',crypto.randomUUID(),0));
-  assert.equal(s.cash,5000000);assert.equal(s.mental,75);
+  assert.equal(s.cash,opening);assert.equal(s.mental,75);
   const fresh=initial();assert.ok(reserveRitual(fresh,'NOT_LISTED',crypto.randomUUID(),0));
   fresh.mental=0;assert.ok(ritualQuote(fresh,'MOON').error);
   fresh.mental=50;const id=crypto.randomUUID();
   assert.equal(reserveRitual(fresh,'FLFX',id,1),'');
   assert.ok(cancelRitual(fresh,id));assert.equal(cancelRitual(fresh,id),false);
-  assert.equal(fresh.cash,5000000);assert.equal(fresh.mental,50);assert.equal(fresh.ritualCharges,undefined);
+  assert.equal(fresh.cash,opening);assert.equal(fresh.mental,50);assert.equal(fresh.ritualCharges,undefined);
 });
 
 test('success and failure spend one daily use across reloads, while cancelled reservations restore it',()=>{

@@ -124,7 +124,7 @@ test('private desk shows the amount before the tray and keeps a quote through ba
   assert.match(contractPaper,/상환 시 선이자<\/dt><dd>1원/);
   assert.doesNotMatch(contractPaper,/대출 갚기|loan-desk-form|주사위 결과/);
   assert.match(repayment,/data-mode="repay".*갚을 돈 합계.*연 40%/);
-  assert.match(repayment,/갚을 금액<\/label><small[^>]*>사용 가능한 돈 <strong data-loan-value="available">5,000,001원/);
+  assert.match(repayment,/갚을 금액<\/label><small[^>]*>사용 가능한 돈 <strong data-loan-value="available">20,000,001원/);
   assert.match(repayment,/남은 선이자<\/dt><dd data-loan-value="upfrontInterest">1원.*data-value="2" data-loan-max/);
   assert.doesNotMatch(repayment,/주사위 결과|갚고 나서 남은 빚|차감돼|대출 만기는|최근 대출 거래/);
   assert.equal(state.loanDesk.loan.principal,1);

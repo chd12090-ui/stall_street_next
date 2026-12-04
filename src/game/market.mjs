@@ -19,7 +19,9 @@ import {missingMental,spendingInterval,spendingPerTick} from './mental-rules.mjs
 import {avatarMentalBonus,avatarOffer,avatarUnlocked,equippedAvatar,validAvatarSave} from './friend-avatar.mjs';
 export {stocks,days,historyClosePrices as prices};
 export {spendingBase,spendingInterval,spendingPerPoint,spendingPerTick,spendingWealthCharge,spendingWealthMaxRate,spendingWealthRate} from './mental-rules.mjs';
-export const ECON={initial:5000000,salary:startingDailySalary,coupon:30000,meal:80000};
+export const ECON={initial:20_000_000,salary:startingDailySalary,coupon:30000,meal:80000};
+const previousStartingCapital=5_000_000;
+export const openingCapital=state=>state.startingCapital??previousStartingCapital;
 export const buyFeeRates=Object.freeze({stock:.0015,etf:.0035});
 const zeroes=()=>stocks.map(()=>0),blanks=()=>stocks.map(()=>null),flags=()=>stocks.map(()=>false);
 const indexedDefaults={holdings:0,costs:0,costsKRW:0,basisEstimated:false,orders:0,ordered:false,orderPrices:null,orderFees:0,orderAutoFx:false,orderTime:null};
@@ -31,6 +33,7 @@ const toward=(v,target,step)=>v+Math.sign(target-v)*Math.min(Math.abs(target-v),
 export const initial=()=>({
   version:3,saleHistoryVersion:1,nyangUnits:true,bitcoinCurrency:'USD',day:0,phase:'open',cash:ECON.initial,wallets:freshWallets(),mental:75,holdings:zeroes(),costs:zeroes(),costsKRW:zeroes(),basisEstimated:flags(),
   orders:zeroes(),ordered:flags(),cursor:0,orderPrices:blanks(),orderFees:zeroes(),fills:[],expired:[],fxLog:[],startWealth:ECON.initial,
+  startingCapital:ECON.initial,startingDailySalary,
   luck:null,discount:0,discountToday:0,weekendRebate:0,weekendLog:[],cashSequence:0,profit:0,realizedKRW:0,credit:emptyCredit(),history:[],
   subcontractRateStartTick:null,edits:0,sound:true
 });
@@ -528,6 +531,9 @@ export function upgrade(saved){
     holdings:zeroes(),costs:zeroes(),costsKRW:zeroes(),basisEstimated:flags(),orders:zeroes(),ordered:flags(),orderPrices:blanks(),
     history:old.history.map(legacyReceipt),expired:mapRows(old.expired),fills:mapRows(old.fills??(old.phase==='closed'?old.history.at(-1)?.trades:[])),
     fxLog:(old.fxLog||[]).map(legacyFx).filter(Boolean)};
+  // Pre-won saves predate the per-game starting amounts.
+  delete s.startingCapital;
+  delete s.startingDailySalary;
   delete s.expenseStart;
   delete s.impulseDue;
   for(const [c,n] of Object.entries(old.wallets||{}))if(aliases[c]&&c!=='MR')s.wallets[aliases[c]]=nativeRound(n*cashScale[c],aliases[c]);
@@ -890,6 +896,7 @@ export function loadable(s){
   if(!s||![1,2,3].includes(s.version)||!['open','closed'].includes(s.phase)||!Number.isSafeInteger(s.day)||(!live&&(s.day<0||s.day>=(s.version===1?5:7))))return false;
   const modern=s.version===3,n=s.version===1?4:s.version===2?22:s.holdings?.length;
   if(!validSalaryRecord(s)||!validRehabilitationSave(s)||!validWorkshopSave(s)||!validWorkshopPurchases(s)||!validAvatarSave(s))return false;
+  if(modern&&s.startingCapital!==undefined&&(!Number.isSafeInteger(s.startingCapital)||s.startingCapital<=0))return false;
   if(s.fortuneRerollUsed!==undefined&&(s.fortuneRerollUsed!==true||s.luck!=='bingo'))return false;
   if(s.fortuneRerollReady!==undefined&&(s.fortuneRerollReady!==true||!s.luck||s.fortuneRerollUsed))return false;
   if(modern&&n!==stocks.length&&!previousListingCounts.includes(n))return false;

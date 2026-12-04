@@ -11,9 +11,14 @@ import {queueIntimidations} from '../src/game/desk-intimidation-state.mjs';
 
 const time=(day,seconds=0)=>actualTimestamp(gameDayStart(day)+seconds*1000);
 const at=time(8,10*3600);
+function accountWithFiveMillion(now,connectedSince=null){
+  const state=startLive(null,now,connectedSince);
+  state.cash=state.startWealth=5_000_000;
+  return state;
+}
 
 test('bank and private debt change future hourly consumption and never deduct or refund an instant score',()=>{
-  const s=startLive(null,at);
+  const s=accountWithFiveMillion(at);
   assert.equal(drawCredit(s,500000,()=>.1),'');
   assert.equal(takeCredit(s,0),'');
   assert.equal(s.mental,75);
@@ -39,7 +44,7 @@ test('bank and private debt change future hourly consumption and never deduct or
 });
 
 test('rate changes halfway through a point charge elapsed time at the old rate',()=>{
-  const start=gameDayStart(8)+10*3600_000,s=startLive(null,actualTimestamp(start));
+  const start=gameDayStart(8)+10*3600_000,s=accountWithFiveMillion(actualTimestamp(start));
   const halfway=start+1_200_000;
   syncLiveClock(s,actualTimestamp(halfway));
   assert.equal(drawCredit(s,500000,()=>.1),'');
@@ -76,7 +81,7 @@ test('hourly debt alone reaches 16 points and old capped saves keep partial deca
 });
 
 test('investment losses use current net worth, positive returns add no drain, and legacy applied points migrate once',()=>{
-  const s=startLive(null,at,at);
+  const s=accountWithFiveMillion(at,at);
   s.realizedKRW=-500000;
   assert.equal(reconcileFinancialMood(s),true);
   assert.deepEqual(mentalRateBreakdown(s),{base:-1.5,investment:-.15,debt:0,connection:1.5,avatar:0,fortunePercent:0,rate:.15});
@@ -99,7 +104,7 @@ test('investment losses use current net worth, positive returns add no drain, an
 });
 
 test('a v37 tab can initialize its own ledger and its next save never refunds hourly losses',()=>{
-  const s=startLive(null,at);
+  const s=accountWithFiveMillion(at);
   drawCredit(s,500000,()=>.1);takeCredit(s,0);
   const charged=s.mentalDecayAt;
   syncLiveClock(s,actualTimestamp(charged));
@@ -139,7 +144,7 @@ test('opening and sale marks survive reload without treating purchases or sales 
 });
 
 test('midnight resets the investment rate and carries debt forward without a second charge',()=>{
-  const prior=time(8,86390),s=startLive(null,prior);
+  const prior=time(8,86390),s=accountWithFiveMillion(prior);
   assert.equal(rollDeskRate(s,()=>0),'');
   assert.equal(takeDeskLoan(s,250000),'');
   s.realizedKRW=-500000;
@@ -167,7 +172,7 @@ test('a desk purchase saved between clock updates reprices debt from the purchas
 });
 
 test('offline catch-up accounts for successive market bars in the same order as individual updates',()=>{
-  const start=gameDayStart(16),s=startLive(null,actualTimestamp(start)),i=0;
+  const start=gameDayStart(16),s=accountWithFiveMillion(actualTimestamp(start)),i=0;
   s.holdings[i]=100;s.costsKRW[i]=5000000;
   s.mentalRates.opening=financialMood(s).profit+700000;
   reconcileFinancialMood(s);

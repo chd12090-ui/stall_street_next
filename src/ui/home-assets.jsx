@@ -44,7 +44,7 @@ function AssetOverview({state}) {
       <dl className="st-data">
         <Detail label="투자한 돈">{won(investment.principal)}</Detail>
         <Detail label="현재 수익률"><span data-status-return="" className={investment.tone}>
-          {investment.principal?won(investment.profit)+'('+investment.text+')':investment.text}
+          {investment.principal?won(investment.profit)+'('+investment.text+')':won(0)}
         </span></Detail>
         <Detail label="누적 판매수익" className={gainTone(state.realizedKRW)||undefined}>{signed(state.realizedKRW,won)}</Detail>
       </dl>

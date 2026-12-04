@@ -77,7 +77,7 @@ test('workshop income appears in the asset forecast and settles once, preserving
   const dailyPay=1_500,wageLine=value=>'<dt>성과급</dt><dd>'+fmtMoney(value)+'</dd>';
   recordWorkshopShift(state,{id:'test-shift',time:Date.now(),chartId:'signal',pay:dailyPay,accuracy:80,endedEarly:true});
   assert.equal(workshopWages(upgrade(JSON.parse(JSON.stringify(state)))),dailyPay);
-  assert.match(income(),/<dt>고정급<\/dt><dd>500,000원<\/dd>.*<dt>누적 소득<\/dt><dd>459,286원<\/dd>/);
+  assert.match(income(),/<dt>고정급<\/dt><dd>700,000원<\/dd>.*<dt>누적 소득<\/dt><dd>459,286원<\/dd>/);
   assert.ok(income().includes(wageLine(dailyPay)));
   settle(state);
   assert.equal(state.history.at(-1).bill.workshopPay,dailyPay);
@@ -114,7 +114,7 @@ test('the asset overview pairs current investment profit with its return and sho
   state.wallets.USD=.08;
   assert.match(page(),/<dt>외화 잔액<\/dt><dd>\$0\.08<\/dd>/);
   assert.doesNotMatch(page(),/달러 · USD/);
-  assert.match(page(),/data-status-return="" class="">—<\/span>/);
+  assert.match(page(),/data-status-return="" class="">0원<\/span>/);
   const item=symbolIndex.VOLT;
   state.holdings[item]=1;
   const value=stockValue(state);

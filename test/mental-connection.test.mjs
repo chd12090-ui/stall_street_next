@@ -49,7 +49,7 @@ test('a persisted connection applies once across overlapping sessions and exclud
 test('fortune scales remaining investment drain after base decay is offset',()=>{
   for(const [draw,rate] of [[.1,.15],[.4,.1275],[.8,.1125],[.98,.075]]){
     const state=startLive(null,noon,noon);
-    state.realizedKRW=-500_000;
+    state.realizedKRW=-state.cash/10;
     reconcileFinancialMood(state,atNoon);
     roll(state,draw,atNoon);
     assert.equal(mentalDecayRate(state),rate);

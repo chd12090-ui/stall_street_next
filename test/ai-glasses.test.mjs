@@ -15,7 +15,7 @@ const buy=state=>buyGlasses(state,glassesPrice(state));
 
 test('AI glasses cost the base price plus 2% of all assets and respect reserved cash',()=>{
   const state=at(17,723),balance=state.cash,price=glassesPrice(state);
-  assert.equal(price,2_100_000);
+  assert.equal(price,2_400_000);
   const foreign=structuredClone(state);
   foreign.wallets.USD=200;
   foreign.holdings[symbolIndex.BMEM]=100;
@@ -23,7 +23,7 @@ test('AI glasses cost the base price plus 2% of all assets and respect reserved 
   assert.ok(glassesPrice(foreign)>price);
   assert.match(buyGlasses(foreign,price),/가격이 바뀌었어/);
   const reserved=structuredClone(state);
-  assert.equal(placeOrder(reserved,symbolIndex.MOON,200,24_000),'');
+  assert.equal(placeOrder(reserved,symbolIndex.MOON,800,24_000),'');
   assert.match(buy(reserved),/부족해/);
   assert.equal(reserved.cash,balance);
   assert.equal(buy(state),'');

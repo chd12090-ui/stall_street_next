@@ -24,16 +24,27 @@ button.friend-chat-row:active{background:var(--px-hover)}
 .friend-chat-row-copy strong{font-size:var(--type-lead);font-weight:750}
 .friend-chat-row-copy>span{color:var(--px-muted);font-size:var(--body-size)}
 .friend-chat-row-time{align-self:start;margin-top:3px;color:var(--px-muted);font-size:var(--body-size);font-variant-numeric:tabular-nums;white-space:nowrap}
-.friend-chat-row-time:empty{display:none}
 .friend-chat-group-icon{display:grid;place-items:center;flex:none;width:40px;height:40px;border:1px solid var(--px-line);background:var(--px-soft);color:var(--px-pine)}
+.friend-chat :is(.friend-chat-group-icon,.community-avatar){
+  clip-path:polygon(12.5% 0,87.5% 0,87.5% 6.25%,93.75% 6.25%,93.75% 12.5%,100% 12.5%,
+    100% 87.5%,93.75% 87.5%,93.75% 93.75%,87.5% 93.75%,87.5% 100%,12.5% 100%,
+    12.5% 93.75%,6.25% 93.75%,6.25% 87.5%,0 87.5%,0 12.5%,6.25% 12.5%,6.25% 6.25%,12.5% 6.25%);
+  border:0
+}
+.friend-presence{
+  width:9px;height:9px;background:#858984;
+  clip-path:polygon(2px 0,7px 0,7px 2px,100% 2px,100% 7px,7px 7px,7px 100%,2px 100%,2px 7px,0 7px,0 2px,2px 2px)
+}
+.friend-presence[data-online=true]{background:#3b8150}
+.friend-chat-row>.friend-presence{align-self:start;margin:7px 3px 0 0}
 .friend-chat-group-icon .ico{--is:22px}
 .friend-chat-row :is(.community-person-icon,.community-avatar){width:40px;height:40px}
 .friend-chat-thread-title{flex:1}
 .friend-chat-thread-title :is(.friend-chat-group-icon,.community-person-icon,.community-avatar){width:32px;height:32px}
 .friend-chat-thread-title .friend-chat-group-icon .ico{--is:18px}
-.friend-chat-thread-name{min-width:0;line-height:1.25}
+.friend-chat-thread-name{display:grid;grid-template-columns:minmax(0,max-content) auto;align-items:center;column-gap:8px;min-width:0;line-height:1.25}
 #frame .friend-chat-thread-name h1{font:750 var(--section-title)/1.25 var(--ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.friend-chat-thread-name small{color:var(--px-muted);font-size:var(--body-size)}
+.friend-chat-thread-name small{grid-column:1/-1;color:var(--px-muted);font-size:var(--body-size)}
 .friend-chat-thread-name small:empty{display:none}
 .friend-chat-log{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:5px -4px 0;padding:8px 4px 14px;border-top:1px solid var(--px-rule)}
 .friend-chat-empty{text-align:center;color:var(--px-muted);margin-top:16px}
@@ -63,7 +74,6 @@ button.friend-chat-card{min-height:44px}
 .friend-chat-recipient{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:9px;margin:8px 0 12px}
 .friend-chat-recipient .dropdown{width:100%}
 .sheet .friend-chat-card{max-width:none;margin:8px 0 11px}
-.nr-share{display:flex;justify-content:flex-end}
 [data-chat-keyboard] .friend-chat{padding-block:8px var(--page-bottom)}
 @media(hover:hover){
   button.friend-chat-row:hover,.friend-chat-icon-button:hover{background:var(--px-hover)}

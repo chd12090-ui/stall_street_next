@@ -133,14 +133,23 @@ test('the stand and reader show same-day age in game minutes and drop it at midn
 
 test('the reader uses one analysis panel below the complete article body',()=>{
   const state=stateAt(144);
-  for(const id of ['brief-5-0','m2-cold-vans-0']){
-    const html=articlePage(state,id);
+  for(const [id,available] of [['brief-5-0',false],['m2-cold-vans-0',true]]){
+    const html=articlePage(state,id,{impactOpen:!available});
     const lastParagraph=html.lastIndexOf('class="nr-body"');
     const panel=html.indexOf('id="article-analysis"');
     assert.ok(lastParagraph>=0 && panel>lastParagraph,id);
     assert.equal(html.match(/id="article-analysis"/g).length,1);
-    assert.match(html,/aria-expanded="false" aria-controls="article-analysis">기사 분석<\/button>/);
-    assert.match(html,/<summary class="ui-disclosure">기사 분석<\/summary>/);
+    const header=html.match(/<header class="nr-reader-bar[^"]*">(.*?)<\/header>/)?.[1];
+    assert.match(header,/data-act="chat-share".*<\/button><button[^>]+nr-analysis-toggle/);
+    assert.equal((html.match(/data-act="chat-share"/g)||[]).length,1);
+    if(available){
+      assert.match(header,/ui-compact" aria-expanded="false" aria-controls="article-analysis">기사 분석<\/button>/);
+      assert.match(html,/<summary class="ui-disclosure">기사 분석<\/summary>/);
+    }else{
+      assert.match(header,/ui-compact" disabled="" aria-expanded="false" aria-controls="article-analysis">기사 분석<\/button>/);
+      assert.match(html,/nr-evidence-unavailable"><button type="button" class="ui-disclosure" disabled="">기사 분석<\/button>/);
+      assert.doesNotMatch(html,/nr-evidence-content|data-act="analyze-article"/);
+    }
     assert.doesNotMatch(html,/기사 해석|무엇이 달라질까|게임 속 기사|윤서진 기자|nr-insight|nr-passage/);
   }
 });

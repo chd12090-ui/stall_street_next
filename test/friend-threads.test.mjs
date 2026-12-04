@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bindBotThreads,threadRows,sendBotChat,presence,reactions} from '../src/game/friend-threads.mjs';
+import {bindBotThreads,threadRows,sendBotChat,isThreadOnline,reactions} from '../src/game/friend-threads.mjs';
 import {communityRoute,paintChat,refreshChat,shareTarget,subscribeChat} from '../src/game/community.mjs';
 import {enterRoom} from '../src/game/room-session.mjs';
 import {findFriendProfile, muralRoster, ranking} from '../src/game/league-profile.mjs';
@@ -36,11 +36,13 @@ test('friends retain both sides and timestamps, old messages migrate once and pr
   assert.equal(seed.filter(row=>row.content==='저장된 내 메시지').length,1);
   assert.equal(seed.at(-2).own,true);
   assert.equal(seed.at(-1).own,false);
-  assert.equal(presence(seed,now),'1시간 전 접속');
-  assert.equal(presence(threadRows('bot-rebound',now),now),'2시간 전 접속');
+  assert.equal(isThreadOnline(seed,now),false);
+  assert.equal(isThreadOnline(threadRows('bot-rebound',now),now),false);
   assert(!store.has('stall-street:sample-chats:1'));
   assert.deepEqual(threadRows(room,now+1000),seed);
   const before=communityPage('',state);
+  assert.match(before,/class="friend-presence" data-online="false" role="img" aria-label="오프라인"/);
+  assert.doesNotMatch(before,/전 접속/);
   assert.doesNotMatch(before,/예시 대화|테스트 봇|정신력|월루대리|급식고래|휴지부자/);
   assert.equal(communityRoute('sample-gorae'),'');
   assert.deepEqual(ranking(state).map(p=>p.key).sort(),['bot-bid','bot-chart','bot-dividend','bot-rebound','bot-scale','self']);
@@ -48,9 +50,10 @@ test('friends retain both sides and timestamps, old messages migrate once and pr
   const rows=threadRows(room,now);
   assert.equal(rows.length,seed.length+8);
   assert.deepEqual(rows.slice(seed.length).filter(r=>r.own).map(r=>r.content),Object.keys(reactions));
-  assert.equal(presence(rows,now),'접속 중');
-  assert.equal(presence(rows,now+17*60000),'17분 전 접속');
+  assert.equal(isThreadOnline(rows,now+179_999),true);
+  assert.equal(isThreadOnline(rows,now+180_000),false);
   const page=communityPage(room,state);
+  assert.match(page,/class="friend-presence" data-online="true" role="img" aria-label="접속 중"/);
   const buttons=[...page.matchAll(/<button[^>]*data-act="friend-reaction"[^>]*>(.*?)<\/button>/g)];
   assert.deepEqual(buttons.map(match=>match[1]),['응원','축하','유감','조롱']);
   assert(page.indexOf('role="group" aria-label="감정표현"')<page.indexOf('id="friend-chat-compose"'));

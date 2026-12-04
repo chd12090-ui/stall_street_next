@@ -65,8 +65,9 @@ function linkedQuestion(metric,fallback) {
   return fallback;
 }
 
-function unpackArticle(article, code) {
+function unpackArticle(article, targetCode) {
   const links=publicNewsLinks(article);
+  const code=targetCode??links.direct[0]??links.indirect[0];
   if (!links.direct.includes(code) && !links.partners.has(code)) return null;
   const asset=stocks[symbolIndex[code]];
   const [business,financial,metric,condition,question]=pathway(article,asset);

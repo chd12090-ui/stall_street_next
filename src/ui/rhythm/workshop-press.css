@@ -71,7 +71,7 @@ button:focus-visible>.workshop-upgrade-tag{outline:2px solid var(--focus-ring);o
 .workshop-upgrade-effect dd span[aria-hidden]{color:#97a896}
 .workshop-upgrade-effect dd strong{color:var(--upgrade-accent)}
 .workshop-upgrade-footer{
-  position:sticky;bottom:0;z-index:1;margin:auto calc(-1 * var(--page-gutter)) 0;
+  flex:none;position:sticky;bottom:0;z-index:1;margin-block-start:12px;
   padding:6px var(--page-gutter) var(--page-bottom);background:var(--upgrade-panel)
 }
 #frame .workshop-upgrade-buy{
@@ -88,4 +88,5 @@ button:focus-visible>.workshop-upgrade-tag{outline:2px solid var(--focus-ring);o
   .press-bay-heading{padding-bottom:2px}
   .workshop-upgrade-console{gap:7px;padding-top:10px}
   .workshop-upgrade-effect{padding-block:6px}
+  .workshop-upgrade-footer{margin-block-start:7px}
 }

@@ -11,6 +11,7 @@ import {chartBars,fundHistoryReady,investorActivity,loadFundHistory,quoteInfo,qu
 import {packHistory,unpackHistory,historySignature} from '../src/game/chart-archive-codec.mjs';
 import {fundHistoryLoaders} from '../src/game/fund-history/index.mjs';
 import {initial,localRates,placeOrder,position} from '../src/game/market.mjs';
+import {fxDebitFor,fxQuote} from '../src/game/fx.mjs';
 import {publicCompanyHistory} from '../src/game/company-filings.mjs';
 import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 const {MarketPage,MarketSearchSheet}=await loadJsx(new URL('../src/ui/exchange.jsx',import.meta.url));
@@ -19,7 +20,7 @@ const {ActivityBody,FxBody}=await loadJsx(new URL('../src/ui/accounts.jsx', impo
 const activityBody=(state,kind)=>renderView(ActivityBody,{state,modal:{kind}});
 import {actualTimestamp,continuousTradingDay,gameDayStart} from '../src/game/clock-calendar.mjs';
 import {startLive,syncLiveClock} from '../src/game/live-clock.mjs';
-import {stocks,markets,symbolIndex,previousSession} from '../src/game/world.mjs';
+import {fmtMoney,stocks,markets,symbolIndex,previousSession} from '../src/game/world.mjs';
 import {instrumentIndustryIds,isSpot} from '../src/game/securities-data.mjs';
 import {industryLabels} from '../src/game/industries.mjs';
 
@@ -73,18 +74,27 @@ test('the exchange starts with twelve active listings and keeps all listings sea
     assert.ok(market.includes('class="bk-instrument-name" title="'+a.name+'"><b>'+label+'</b>'));
   }
   assert.match(detail(state,symbolIndex.FLFX),/<h1 class="bk-symbol-name">플레어폭스<\/h1>/);
-  const foreign=renderView(FxBody,{state,modal:{from:'USD',to:'KRW',amount:'20'}});
-  assert.match(foreign,/data-value="KRW" aria-pressed="true">원화로 환전/);
-  assert.match(foreign,/aria-label="환전할 금액 \(달러\)" inputMode="decimal" placeholder="환전할 금액"/);
-  assert.match(foreign,/class="fx-receive"><span aria-hidden="true">≈<\/span>/);
+  const foreign=renderView(FxBody,{state,modal:{from:'USD',to:'KRW',amount:'50,000'}});
+  assert.match(foreign,/data-value="KRW" aria-pressed="true"><img[^>]+src="\/art\/flags\/mora.png"[^>]*>원화로 환전/);
+  assert.match(foreign,/aria-label="환전할 금액 \(원화\)" inputMode="numeric" placeholder="환전할 금액"[^>]*value="50,000"[^>]*><span aria-hidden="true">원<\/span>/);
+  assert.match(foreign,/class="fx-estimate"><span aria-hidden="true">≈<\/span>/);
+  assert.ok(foreign.includes('예상 차감액 </span>'+fmtMoney(fxDebitFor(localRates(state),'USD','KRW',50_000),'USD')));
   assert.deepEqual([...foreign.matchAll(/data-act="fx-preset"[^>]*>([^<]+)<\/button>/g)].map(([,label])=>label),
     ['10만','50만','100만','전액']);
   assert.doesNotMatch(foreign,/<select|JPY|CNY|보낼 달러|받을 원화|환전 가능|환전 내역/);
   const exchangeDraft={from:'KRW',to:'USD',amount:''};
   const regular=renderView(FxBody,{state,modal:{...exchangeDraft}});
-  const fromOrder=renderView(FxBody,{state,modal:{...exchangeDraft,returning:{i:symbolIndex.ARC}}});
-  assert.equal(fromOrder,regular);
-  assert.match(fromOrder,/data-value="USD" aria-pressed="true">달러로 환전/);
+  const fromOrder=renderView(FxBody,{state,modal:{...exchangeDraft,amount:'123.45',returning:{i:symbolIndex.ARC}}});
+  assert.match(fromOrder,/data-value="USD" aria-pressed="true"><img[^>]+src="\/art\/flags\/arden.png"[^>]*>달러로 환전/);
+  assert.match(fromOrder,/<label class="fx-input"><span aria-hidden="true">\$<\/span><input[^>]+aria-label="환전할 금액 \(달러\)" inputMode="decimal"[^>]*value="123.45"/);
+  const rate=html=>html.match(/id="fx-rate">([^<]+)<\/div>/)?.[1];
+  assert.match(rate(regular),/^1달러 = [\d,.]+원$/);
+  assert.equal(rate(fromOrder),rate(regular));
+  assert.doesNotMatch(fromOrder,/적용 환율|환전 비용|매수 부족액|환전하고 주문으로/);
+  const preset=renderView(FxBody,{state,modal:{...exchangeDraft,sourceAmount:100_000}});
+  const converted=fxQuote(localRates(state),'KRW','USD',100_000);
+  assert.ok(preset.includes('value="'+converted.received.toFixed(2)+'"'));
+  assert.ok(preset.includes('예상 차감액 </span>100,000원'));
 });
 
 test('holdings use the quote rows and show the share of total holdings by market, independent of purchase cost',()=>{
@@ -172,7 +182,7 @@ test('the exchange uses the five icon categories and separates stock venues and 
     }
     handleBroker('bk-group',{dataset:{value:'coin'}});
     assert.deepEqual(matchingInstruments().map(({a})=>a.code),['BIT']);
-    assert.match(detail(state,null),/냥이코인 종목 상세[^>]*>.*?art\/companies\/nyan\.webp/);
+    assert.match(detail(state,null),/냥이코인 종목 상세[^>]*>.*?class="bk-badge-art bk-pixel-mark" src="\/art\/companies\/nyan\.webp"/);
     assert.ok(stocks.filter(asset=>asset.bond||asset.option).every(asset=>asset.archiveOnly));
   }finally{
     handleBroker('bk-group',{dataset:{value:'all'}});

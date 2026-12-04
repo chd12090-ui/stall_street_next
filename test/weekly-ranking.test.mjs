@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {actualTimestamp,gameDayStart} from '../src/game/clock-calendar.mjs';
-import {ranking,rankingWeek} from '../src/game/league-profile.mjs';
+import {ranking,rankingWeek,rate} from '../src/game/league-profile.mjs';
 import {startLive,syncLiveClock} from '../src/game/live-clock.mjs';
 import {initial,nextDay,rivals,settle} from '../src/game/market.mjs';
 
@@ -19,9 +19,12 @@ test('weekly scores publish on the seventh game-day close, independent of the ca
   const standings=ranking(state),self=standings.find(p=>p.me),last=state.history.at(-1);
   assert.equal(self.assets,last.netAssets);
   assert.equal(self.debt,(last.credit?.total??0)+(last.loanDesk?.total??0));
+  assert.equal(rate(1_000_000,self.startingCapital),'+5.00%');
   const dates=Array.from({length:7},(_,i)=>firstDay+i);
   for(const bot of rivals(7,dates)){
-    assert.equal(standings.find(p=>p.key===bot.key).profit,bot.profit);
+    const standing=standings.find(p=>p.key===bot.key);
+    assert.equal(standing.profit,bot.profit);
+    assert.equal(standing.assets,20_000_000+bot.profit);
   }
   // Catch-up and restoring a saved room must keep showing exactly the same close.
   state.cash+=5_000;

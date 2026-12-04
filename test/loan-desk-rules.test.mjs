@@ -31,6 +31,7 @@ test('two d20s produce 2% to 40%, and a saved draw survives reload until the pla
   assert.equal(rollDeskRate(resumed,()=>0),'');
   assert.deepEqual(resumed.loanDesk.rateDice,[1,1]);
   assert.equal(rollDeskRate(resumed,()=>1-Number.EPSILON),'');
+  resumed.cash=5_000_000;
   assert.equal(takeDeskLoan(resumed,50_000_000),'');
   assert.equal(resumed.loanDesk.rateDice,undefined);
   assert.equal(deskLoanBalance(resumed).aprBps,4000);

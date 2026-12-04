@@ -108,6 +108,7 @@ const tabs = [
   ['home','home','홈'], ['assets','coin','자산'], ['news','news','소식'], ['market','market','거래소'], ['league','users','친구'],
 ];
 let tab='home', lastFeed='paper', assetId=null, articleId=null, leagueView='', modal = null, returnFocus = null, toastTimer = 0;
+let articleStock;
 let assetsView='overview',marketCalendar=false;
 let workshopOpen=false;
 let workshopInitialFocus='primary';
@@ -195,7 +196,8 @@ function renderScreen(rebuildHeadlines=false){
       return dayLabel(state,day).replace(/^Day /,'Day');
     },
   }:null;
-  paintScreen(screen,{tab,state,options,workshop,assetsView,articleId,articleView:articleViews.get(articleId),
+  const articleView=articleId?{...articleViews.get(articleViewKey()),impactCode:articleStock}:undefined;
+  paintScreen(screen,{tab,state,options,workshop,assetsView,articleId,articleView,
     assetId,marketCalendar,leagueView,chatInvite,saveFriendSettings});
 }
 function render(){
@@ -366,13 +368,13 @@ async function electionPulse(){
 }
 const listPosition={market:0,news:0};
 const articleViews=new Map();
+const articleViewKey=()=>articleStock?articleId+'/'+articleStock:articleId;
 function rememberArticleView() {
-  const impact=screen.querySelector('.nr-article .nr-evidence');
-  articleViews.delete(articleId);
-  articleViews.set(articleId,{
+  const key=articleViewKey();
+  articleViews.delete(key);
+  articleViews.set(key,{
     scrollTop:screen.scrollTop,
-    impactOpen:impact?.open??false,
-    impactCode:impact?.dataset.impactCode,
+    impactOpen:screen.querySelector('.nr-article details.nr-evidence')?.open??false,
   });
   if(articleViews.size>12)articleViews.delete(articleViews.keys().next().value);
 }
@@ -397,6 +399,7 @@ function route(path,write=false){
   const returningFromSettings=tab==='settings'&&section==='league'&&!item;
   const openedSettings=section==='settings'&&tab==='league'&&!leagueView;
   const fromMarket=tab==='market';
+  const previousStock=stocks[assetId]?.code;
   const viewingList=(fromMarket&&assetId===null&&!marketCalendar)||(tab==='news'&&articleId===null);
   if(viewingList)listPosition[tab]=screen.scrollTop;
   const returning=section===tab&&!viewingList;
@@ -410,6 +413,11 @@ function route(path,write=false){
   if(assetId!==null&&stocks[assetId].archiveOnly&&!state.holdings[assetId]&&!state.orders[assetId])assetId=null;
   marketCalendar=section==='market'&&item==='calendar';
   articleId=section==='news'&&item&&articleById(state,item)?item:null;
+  articleStock=undefined;
+  if(articleId){
+    if(write)articleStock=previousStock;
+    else if(history.state?.openedArticle===articleId)articleStock=history.state.articleStock;
+  }
   const pendingArticle=section==='news'&&!articleId&&/^(?:dispatch-\d+-1|ritual-[a-f0-9-]{36})$/.test(item||'')?item:null;
   const rankEntry=section==='league'&&item==='rank';
   leagueView=section==='league'&&!rankEntry?communityRoute(item):'';
@@ -431,12 +439,12 @@ function route(path,write=false){
   const paperId=articleId||pendingArticle;
   const canonical=isRitual?'news/ritual':bankEntry?'credit':isWorld?'news/world'+atlasRouteSuffix():section==='news'?'news/paper'+(paperId?'/'+paperId:''):section==='assets'?'assets'+(investmentSection?'/investment':item==='ledger'?'/ledger':''):section==='league'?'league'+(rankEntry?'/rank':leagueView?'/'+leagueView:'')+(chatInvite?'/'+chatInvite:''):section==='election'?'election':section==='settings'?'league/settings':marketCalendar?'market/calendar':section==='market'&&assetId===null?'market':path;
   if(location.hash.slice(1)!==canonical&&(write||location.hash||section==='election')){
-    const entry=write&&openedWorkshopRoom?{fromWorkshop:true}:write&&rankEntry?{openedRank:true}:write&&openedSettings?{openedSettings:true}:write&&articleId?{openedArticle:articleId}:null;
+    const entry=write&&openedWorkshopRoom?{fromWorkshop:true}:write&&rankEntry?{openedRank:true}:write&&openedSettings?{openedSettings:true}:write&&articleId?{openedArticle:articleId,articleStock}:null;
     try{history[write?'pushState':'replaceState'](entry,'','#'+canonical);}catch{}
   }
   render();
   const returningToList=returning&&(section==='market'?assetId===null&&!marketCalendar:!item);
-  screen.scrollTop=articleViews.get(articleId)?.scrollTop??(returningToList?listPosition[section]||0:0);
+  screen.scrollTop=articleViews.get(articleViewKey())?.scrollTop??(returningToList?listPosition[section]||0:0);
   screen.focus({preventScroll:true});
   if(investmentSection)screen.querySelector('[data-status-investment]')?.scrollIntoView({block:'start'});
   if(bankEntry)openModal(bankEntry==='rehabilitation'?bankEntry:'bank-'+bankEntry);
@@ -841,15 +849,15 @@ function orderMath(draft=modal){
   next[i]=signed;levels[i]=price;
   const available=valid?projected(state,next,levels,stock.currency,i):NaN;
   const fitsLot=Number.isFinite(qty)&&qty>0&&Math.abs(qty/stock.lot-Math.round(qty/stock.lot))<1e-6;
-  const manualFunding=foreignBuy&&!autoFx&&fitsLot&&available<0;
-  const over=side==='sell'?qty>max:available<0&&!manualFunding&&-available>convertible;
+  const manualFxShortfall=foreignBuy&&!autoFx&&fitsLot&&available<0?-available:0;
+  const over=side==='sell'?qty>max:available<0&&!manualFxShortfall&&-available>convertible;
   const raised=quantityRound(currentQty+stock.lot);
   const increase=valid&&raised>currentQty&&raised<1e13&&(raised<=max||foreignBuy&&!autoFx)?raised:null;
   const decrease=currentQty>0?quantityRound(Math.max(0,currentQty-stock.lot)):null;
   const feeRate=orderFeeRate(state,i,signed,price);
   const amounts=orderAmounts(i,signed,valid?estimate:NaN,feeRate);
   const priceDown=orderPriceStep(i,price,-1),priceUp=orderPriceStep(i,price,1);
-  return {valid,max,buyingPower,fitsLot,manualFunding,over,feeRate,increase,decrease,priceDown,priceUp,...amounts};
+  return {valid,max,buyingPower,fitsLot,manualFxShortfall,over,feeRate,increase,decrease,priceDown,priceUp,...amounts};
 }
 function defaultOrderQuantity(i,side){
   const queued=state.orders[i];
@@ -1889,16 +1897,18 @@ function act(name, el) {
     case 'fx-direction':{
       if(modal?.type!=='fx'||!isExchangeCurrency(v)||modal.to===v)break;
       modal.from=modal.to;modal.to=v;modal.amount='';
+      delete modal.sourceAmount;
       updateModal();break;
     }
     case 'fx-preset':{
       if(modal?.type!=='fx')break;
-      const {from,to}=modal,digits=currencies[from].digits;
+      const {from,to}=modal;
       const target=Number(v);
       const amount=v==='all'?exchangeable(state,from):from==='KRW'?target:fxDebitFor(localRates(state),from,to,target);
       if(!(amount>0))break;
       if(amount>=1e13){feedback('한 번에 환전할 금액을 직접 입력해 줘.');break;}
-      modal.amount=groupAmount(amount.toFixed(digits),digits);
+      modal.amount='';
+      modal.sourceAmount=amount;
       updateModal();break;
     }
     case 'chart-mode':
@@ -1964,8 +1974,10 @@ function act(name, el) {
       void writeToday(()=>{
         if(modal!==active||submitting&&(active.qty!==requested||active.side!==side||active.autoFx!==autoFx||priceDraft(active)!==price))return;
         if(stamp!==orderStamp(id)){updateModal();feedback('기존 주문 상태가 바뀌었어. 주문을 다시 확인해 줘.');return;}
-        if(qty>0&&!autoFx&&orderMath(active).manualFunding){
-          openModal('fx',{from:'KRW',to:'USD',amount:'',returning:active});
+        const shortfall=qty>0&&!autoFx?orderMath(active).manualFxShortfall:0;
+        if(shortfall>0){
+          const digits=currencies.USD.digits,amount=groupAmount(shortfall.toFixed(digits),digits);
+          openModal('fx',{from:'KRW',to:'USD',amount,returning:active});
           return;
         }
         const next=structuredClone(state);
@@ -1997,7 +2009,11 @@ window.addEventListener('hashchange',()=>route(location.hash.slice(1)||'home'));
 document.addEventListener('input',e=>{
   if(e.target.id==='friend-chat-input'){setChatDraft(e.target.value,leagueView);return;}
   if(loanDeskInput(e.target,state)||creditInput(e.target,state))return;
-  if(modal?.type==='fx'&&e.target.id==='fx-amount'){modal.amount=applyAmountGrouping(e.target,currencies[modal.from].digits);updateModal();}
+  if(modal?.type==='fx'&&e.target.id==='fx-amount'){
+    modal.amount=applyAmountGrouping(e.target,currencies[modal.to].digits);
+    delete modal.sourceAmount;
+    updateModal();
+  }
   if(modal?.type==='trade'&&e.target.id==='order-qty'){
     const digits=orderQuantityDigits(modal.i);
     modal.qtyPreset=undefined;
@@ -2013,15 +2029,18 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='intimidation-form'){e.preventDefault();void submitIntimidation(e.target);return;}
   if(e.target.id==='exchange-form'){
     e.preventDefault();if(modal?.type!=='fx')return;
-    const active=modal,{from,to,offered}=active,amount=amountFromText(active.amount,currencies[from].digits);
+    const active=modal,{from,to,offered,amount,sourceAmount}=active;
+    if(!(offered?.received>0))return;
     void writeToday(()=>{
-      if(modal!==active||active.from!==from||active.to!==to||amountFromText(active.amount,currencies[from].digits)!==amount)return;
+      if(modal!==active||active.from!==from||active.to!==to||active.amount!==amount||active.sourceAmount!==sourceAmount)return;
       const next={...state,wallets:{...state.wallets},fxLog:state.fxLog.slice()};
-      const error=exchange(next,from,to,amount,offered??null);
+      const error=exchange(next,from,to,offered.amount,offered);
       if(error){updateModal();feedback(error);return;}
       if(!save(next)){feedback('환전을 저장하지 못했어. 다시 눌러 줘.');return;}
       state=next;
-      const back=active.returning;beep('money');render();if(back)openModal('trade',back);else{active.amount='';updateModal();}
+      const back=active.returning;beep('money');render();
+      if(back)openModal('trade',back);
+      else{active.amount='';delete active.sourceAmount;updateModal();}
       feedback('환전 완료 · '+fmtMoney(state.fxLog.at(-1).received,state.fxLog.at(-1).to)+' 입금');
     });return;
   }

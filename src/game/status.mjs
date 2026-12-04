@@ -1,4 +1,4 @@
-import {ECON,balance,exchangeable,creditStatus,localRates,netWealth,stockValue} from './market.mjs';
+import {openingCapital,balance,exchangeable,creditStatus,localRates,netWealth,stockValue} from './market.mjs';
 import {currencies,stocks,symbolIndex} from './world.mjs';
 import {nativeRound} from './fx.mjs';
 import {weekdayIndex} from './clock-calendar.mjs';
@@ -50,7 +50,7 @@ function addInterestEntry(records,day,lender,amount){
     accruedInterest:amount});
 }
 export function householdLedger(s){
-  const records=[entry('opening','opening','opening','시작 자금',s.openingDay??0,0,[leg('KRW',ECON.initial)],0)];
+  const records=[entry('opening','opening','opening','시작 자금',s.openingDay??0,0,[leg('KRW',openingCapital(s))],0)];
   for(const {record:h,amount:bankInterest} of dailyBankInterest(s.history)){
     (h.trades||[]).forEach((r,j)=>records.push(tradeEntry(r,h.day,'trade-'+h.day+'-'+j)));
     for(const r of h.dividends??[]){
