@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 
 from fontTools.ttLib import TTFont
-from PIL import Image, ImageChops, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 ART = Path(__file__).resolve().parents[1] / 'public' / 'art'
 ORIGINALS = Path(__file__).resolve().parent / 'artwork'
@@ -30,15 +30,6 @@ def lettering(image, label, center, size, ink, max_width=None):
         mask = mask.resize((max_width, mask.height), Image.Resampling.NEAREST)
     x, y = center
     image.paste(ink, (round(x-mask.width/2), round(y-mask.height/2)), mask)
-
-
-def export_wall_notice(scene, x, y, unit):
-    # Lift the printed notice and tape off the flat door colour for use on the tiled wall.
-    notice = scene.crop((round(x-1), round(y-2*unit), round(x+35*unit), round(y+49*unit)))
-    door = Image.new('RGB', notice.size, notice.getpixel((0, 0)))
-    mask = ImageChops.difference(notice, door).convert('L').point(lambda p: 255 if p else 0)
-    notice.putalpha(mask)
-    notice.crop(mask.getbbox()).save(ART/'player/wall-notice.webp', lossless=True, method=6)
 
 
 def lobby():
@@ -69,7 +60,6 @@ def lobby():
         center_x = 14 if text == '총무과' else 16.5
         lettering(scene, text, (x+center_x*unit,y+center_y*unit), size, ink, width)
     scene.save(ART/'player/landing-stall.webp', lossless=True, method=6)
-    export_wall_notice(scene, x, y, unit)
 
 
 def lobby_door():

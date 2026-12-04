@@ -69,7 +69,8 @@ async function loadWorkerFaces() {
 }
 export function loadStageArt() {
   return artReady ??= Promise.all([
-    loadPicture('workshop'),loadWorkerFaces(),loadFeverCatArt(),loadCeramics(),
+    loadPicture('workshop'),loadPicture('safety-counter','/rhythm/safety-counter.svg'),
+    loadWorkerFaces(),loadFeverCatArt(),loadCeramics(),
   ]);
 }
 function rect(ctx,x,y,w,h,color) {
@@ -146,6 +147,8 @@ function drawWorkshop(ctx,view) {
     if (left<0) ctx.drawImage(room,2,0,1,HEIGHT,left,0,-left,HEIGHT);
     if (right>WIDTH) ctx.drawImage(room,WIDTH-1,0,1,HEIGHT,WIDTH,0,right-WIDTH,HEIGHT);
   }
+  // Keep the wall sign above the press in the visible part of the wall.
+  blit(ctx,'safety-counter',STATION.x-17,Math.max(-31,top+2));
   if (bottom>HEIGHT) {
     rect(ctx,left,HEIGHT,view.width,bottom-HEIGHT,'#BEC6AD');
     for (let y=HEIGHT;y<bottom;y+=3) {

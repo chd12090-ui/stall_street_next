@@ -48,7 +48,7 @@ import {readRoomRituals,mergeRoomRituals,sendRoomRitual,sharedRituals} from './r
 import {getRoomSession,migrateLegacyGame,resetRoomProgress,setRoomProgressId,getConfirmedRoomProgressId,repairRoomRitual,roomFetch,gameSaveBase,saveRoomProfile} from './room-session.mjs';
 import {acknowledgeProgressReset,adoptRoomProgress,legacyRitualOrphan,repairGuestRitual,restartProgress,sharedRitualRepairDue} from './game-progress.mjs';
 import {bindPersonalRecords} from './personal-records.mjs';
-import {homeClockUpdates,newspaperUpdates,subcontractClockUpdates} from './exchange-events.mjs';
+import {newspaperUpdates,subcontractClockUpdates} from './exchange-events.mjs';
 import {trackGameAlerts} from './game-alerts.mjs';
 
 
@@ -1049,10 +1049,7 @@ function renderDayChange(){
   render();showSettlementReport();
 }
 function paintLive(clockOnly=false){
-  if(tab==='home'){
-    if(clockOnly)homeClockUpdates.publish(state);
-    else renderScreen();
-  }
+  if(tab==='home'&&!clockOnly)renderScreen();
   if(tab==='market'&&(!modal||modal.type==='market-search'))broker.refreshLive(screen,state,assetId);
 }
 function publishClock(tick){
@@ -1090,7 +1087,7 @@ function publishClock(tick){
   if(tick.mentalChanged&&modal?.type==='character-test'&&characterPreview==='auto')updateModal();
   if((changed||tick.spent||tick.markHoldings||tick.financeChanged)&&
     ['desk-loan','bank-loan','bank-repay'].includes(modal?.type))refreshFinancialView(overlay,state);
-  if(!homePainted&&(!tick.clockOnly||tick.minuteChanged||tab!=='home'))paintLive(tick.clockOnly);
+  if(!homePainted)paintLive(tick.clockOnly);
 }
 async function clockPulse(checkpoint=false){
   const now=Date.now(),wall=gameTime(now);

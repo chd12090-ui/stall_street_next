@@ -38,7 +38,7 @@ test('home updates headlines, day and fortune while keeping the same artwork and
   assert.doesNotMatch(after,/analysis-archive|분석 메모/);
 });
 
-test('the bathroom shares a row for the interactive clock and net assets above a separate mental score',()=>{
+test('the bathroom places net assets before the day shortcut and the workshop has no clock',()=>{
   const state=initial();
   assert.equal(rollDeskRate(state,()=>0),'');
   assert.equal(takeDeskLoan(state,1_000_000),'');
@@ -53,19 +53,18 @@ test('the bathroom shares a row for the interactive clock and net assets above a
   assert.ok(assets.includes('data-status-net="">'+amount));
   assert.match(assets,/<h1>자산<\/h1><nav class="section-switch" aria-label="자산 메뉴"><button[^>]*data-value="overview" aria-current="page"><i[^>]*class="ico i-coin"><\/i>자산<\/button>/);
   const summary=home.match(/<div class="pov-summary">(.+?)<\/div>/)?.[1];
-  assert.match(summary,/data-act="game-clock" aria-haspopup="dialog".*?data-tab="assets"/);
-  assert.doesNotMatch(summary,/data-act="mental"/);
+  assert.match(summary,/data-tab="assets".*?data-act="game-clock" aria-haspopup="dialog"/);
+  assert.doesNotMatch(summary,/data-act="mental"|<time\b/);
   assert.match(home,/class="pov-summary".*?data-act="spending".*?data-pov-investment="".*?data-act="mental" aria-haspopup="dialog" aria-label="정신력.*?data-tab="election"/);
   assert.doesNotMatch(home,/data-act="settings"|pov-settings/);
   assert.match(home,/<button[^>]*data-act="mental"[^>]*><i class="mental-brain"[^>]*><\/i><strong>75<small>\/100<\/small><\/strong><\/button>/);
   const live={...state,clockMode:'kst',cursor:45,wallMinute:225,wallSecond:43};
-  for(const workshop of [false,true]){
-    const hud=renderView(HomeHud,{state:live,workshop});
-    if(workshop)assert.doesNotMatch(hud,/pov-summary|data-pov-net|data-act="mental"|data-act="spending"|data-act="game-clock"/);
-    else assert.match(hud,/aria-label="게임 시간 정보 · Day 1 03:45"/);
-    assert.match(hud,/<time class="pov-clock-text"[^>]*data-pov-minutes="">03:45<\/time>/);
-    assert.doesNotMatch(hud,/pov-clock-rate|배속|pov-seconds|03:45:43|i-clock/);
-  }
+  const bathroom=renderView(HomeHud,{state:live});
+  assert.match(bathroom,/aria-label="게임 시간 정보 · Day 1"><b data-pov-day="">Day 1<\/b>/);
+  assert.doesNotMatch(bathroom,/<time\b/);
+  const workshop=renderView(HomeHud,{state:live,workshop:true});
+  assert.doesNotMatch(workshop,/pov-summary|data-pov-net|data-pov-day|<time\b|data-act="(?:mental|spending|game-clock)"/);
+  assert.match(workshop,/data-pov-investment=""/);
   const {day}=gameTime(Date.UTC(2026,11,4,14,40));
   const clock=renderView(GameClockSheet,{state:{...live,day,openingDay:day-1,cursor:284,wallMinute:23*60+40}});
   assert.match(clock,/role="dialog".*?게임 시간.*?<b>Day 2<\/b><time[^>]*>23:40<\/time>/);

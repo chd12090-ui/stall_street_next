@@ -8,8 +8,6 @@ import {shortcutState} from '../game/election.mjs';
 import {Icon,Sheet} from './controls.jsx';
 import {HomePoseArt, MentalBrain, PixelArt, StallMouse} from './home-art.jsx';
 import {newsCategories} from '../game/news-category.mjs';
-import {homeClockUpdates} from '../game/exchange-events.mjs';
-import {useViewUpdate} from './exchange-controls.jsx';
 
 export {AssetsPage} from './home-assets.jsx';
 export {DayReview, DaySlip, MentalBody, SpendingBody, SettlementSummary} from './home-reports.jsx';
@@ -97,13 +95,6 @@ function ElectionShortcut() {
   </button>;
 }
 
-function HomeTime({initial,interactive=false}){
-  const state=useViewUpdate(initial,homeClockUpdates),day=dayLabel(state),time=venueClockText(state);
-  const readout=<><b data-pov-day="">{day}</b><time className="pov-clock-text" dateTime={time} data-pov-minutes="">{time}</time></>;
-  return interactive?<button type="button" className="pov-time" data-act="game-clock" aria-haspopup="dialog"
-    aria-label={'게임 시간 정보 · '+day+' '+time}>{readout}</button>:<div className="pov-time">{readout}</div>;
-}
-
 export function GameClockSheet({state}){
   const time=venueClockText(state),remaining=nextSettlementWait(state);
   return <Sheet title="게임 시간" theme="game-clock-sheet">
@@ -116,20 +107,21 @@ export function GameClockSheet({state}){
 }
 
 export function HomeHud({state,workshop=false,playing=false}){
-  const value=state.mental,investment=investmentSummary(state);
+  const day=dayLabel(state),value=state.mental,investment=investmentSummary(state);
   const net=workshop?'':panelMoney(netWealth(state,investment.value));
   const spent=workshop?'':fmtMoney(todayLiveSpending(state)?.total??0);
   const accounts=<div className="pov-widget-column pov-accounts">
-    {workshop?<HomeTime initial={state}/>:<button type="button" className="pov-budget" data-act="spending" aria-haspopup="dialog" aria-label={'오늘 실시간 소비 '+spent}>
+    {!workshop&&<button type="button" className="pov-budget" data-act="spending" aria-haspopup="dialog" aria-label={'오늘 실시간 소비 '+spent}>
       <Icon name="spending"/><strong data-pov-budget="">{spent}</strong></button>}
     <HomeInvestment investment={investment} disabled={playing}/>
   </div>;
   return <div className={'pov-top'+(workshop?' workshop-hud':'')} slot={workshop?'home-hud':undefined} inert={playing}>
     {workshop?accounts:<div className="pov-bathroom-hud">
       <div className="pov-summary">
-        <HomeTime initial={state} interactive/>
         <button type="button" className="pov-net" data-act="tab" data-tab="assets" aria-label={'내 순자산 '+net}>
           <Icon name="coin"/><strong data-pov-net="">{net}</strong></button>
+        <button type="button" className="pov-day" data-act="game-clock" aria-haspopup="dialog" aria-label={'게임 시간 정보 · '+day}>
+          <b data-pov-day="">{day}</b></button>
       </div>
       {accounts}
       <div className="pov-widget-column pov-indicators">
@@ -155,7 +147,6 @@ export function HomePage({state,options,avatar=0}) {
     <span id="home-today-action" hidden>오늘 할 일</span>
     <div className="pov-art-plane">
       <PixelArt id="room-stall" className="pov-art" width={160} height={320} eager/>
-      <img className="pov-wall-notice" src="/art/player/wall-notice.webp" width="63" height="93" alt="총무과 공고. 근무시간 중 주식 금지." draggable={false}/>
       <StallMouse/>
       <figure className="pov-character-stage"><HomeCharacter pose={characterPose(value,characterPreview)} avatar={avatar}/></figure>
     </div>

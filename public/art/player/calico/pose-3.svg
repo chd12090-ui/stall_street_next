@@ -29,14 +29,16 @@
       <path fill="#ebdac2" d="M4 14H8V15H10V16H10V17H2V17H1V16H1V15H4Z" />
     </g>
     <g id="face" data-part="head" transform="translate(2 51) scale(4)">
-      <path fill="#ebdac2" d="M0 1H2V2H4V3H6V4H12V3H14V2H16V1H18V4H17V6H18V8H19V11H18V13H16V14H14V15H12V16H6V15H4V14H2V13H1V11H0V7H1V5H0Z" />
-      <path fill="#ad7855" d="M0 1h2v1h-2Z M0 2h4v1h-4Z M0 3h6v2h-6Z M1 5h5v2h-5Z M0 7h5v2h-5Z M0 9h3v2h-3Z M1 11h2v1h-2Z M1 12h3v1h-3Z M2 13h2v1h-2Z" />
-      <path fill="#57515d" d="M16 1h2v1h-2Z M16 11h2v1h-2Z M14 2h4v1h-4Z M12 3h6v1h-6Z M12 4h5v1h-5Z M15 5h2v1h-2Z M15 6h3v2h-3Z M15 12h3v1h-3Z M15 8h4v2h-4Z M16 10h3v1h-3Z M15 13h1v1h-1Z" />
-      <path fill="#f4e7d3" d="M5 10H8V11H10V10H13V12H14V13H12V14H10V15H7V14H5V13H4V11H5Z" />
+      <g id="face-base" data-part="head">
+        <path fill="#ebdac2" d="M0 1H2V2H4V3H6V4H12V3H14V2H16V1H18V4H17V6H18V8H19V11H18V13H16V14H14V15H12V16H6V15H4V14H2V13H1V11H0V7H1V5H0Z" />
+        <path fill="#ad7855" d="M0 1h2v1h-2Z M0 2h4v1h-4Z M0 3h6v2h-6Z M1 5h5v2h-5Z M0 7h5v2h-5Z M0 9h3v2h-3Z M1 11h2v1h-2Z M1 12h3v1h-3Z M2 13h2v1h-2Z" />
+        <path fill="#57515d" d="M16 1h2v1h-2Z M16 11h2v1h-2Z M14 2h4v1h-4Z M12 3h6v1h-6Z M12 4h5v1h-5Z M15 5h2v1h-2Z M15 6h3v2h-3Z M15 12h3v1h-3Z M15 8h4v2h-4Z M16 10h3v1h-3Z M15 13h1v1h-1Z" />
+        <path fill="#f4e7d3" d="M5 10H8V11H10V10H13V12H14V13H12V14H10V15H7V14H5V13H4V11H5Z" />
+        <path fill="#956752" d="M8 10h2v1h-2Z" />
+        <path fill="#423633" d="M8 11h1v1h-1Z M8 12h2v1h-2Z" />
+      </g>
       <path fill="#F9F8F1" d="M4 8h3v1h-3Z M12 8h3v1h-3Z" />
       <path fill="#423633" d="M4 8h1v1h-1Z M12 8h1v1h-1Z" />
-      <path fill="#956752" d="M8 10h2v1h-2Z" />
-      <path fill="#423633" d="M8 11h1v1h-1Z M8 12h2v1h-2Z" />
     </g>
   </g>
   <g id="phone" transform="translate(0 104) scale(3)">
@@ -45,12 +47,10 @@
     <path fill="#293C34" d="M2 1H3V2H2Z M4 2H5V3H4Z" />
   </g>
   <defs data-home-idle="">
-    <g id="side-eye">
-      <use href="#face" />
-      <g transform="translate(2 51) scale(4)">
-        <path fill="#F9F8F1" d="M4 8h2v1H4z M12 8h2v1h-2z" />
-        <path fill="#423633" d="M6 8h1v1H6z M14 8h1v1h-1z" />
-      </g>
+    <g id="side-eye" transform="translate(2 51) scale(4)">
+      <use href="#face-base" />
+      <path fill="#F9F8F1" d="M4 8h3v1h-3Z M12 8h3v1h-3Z" />
+      <path fill="#423633" d="M6 8h1v1H6z M14 8h1v1h-1z" />
     </g>
     <g id="home-glance">
       <use href="#torso" />
@@ -58,10 +58,8 @@
     </g>
     <g id="home-droop">
       <use href="#torso" />
-      <use href="#face" y="4" />
       <g data-part="eyelids" transform="translate(2 55) scale(4)">
-        <path fill="#ebdac2" d="M4 8h3v1H4z M12 8h3v1h-3z" />
-        <path fill="#ad7855" d="M4 8h1v1h-1Z" />
+        <use href="#face-base" />
         <path fill="#ad7855" d="M4 9h3v1H4z M12 9h3v1h-3z" />
       </g>
     </g>

@@ -122,7 +122,7 @@ function WorkshopField({ options, scope, negotiationDue }) {
           id="scene"
           width={144}
           height={116}
-          aria-label="공장 앞쪽의 조립 작업대와 뒤쪽 수평 벨트에서 다가오는 변기 본체"
+          aria-label="무사고 001일 표지판이 붙은 작업장. 뒤쪽 벨트에서 변기 본체가 다가온다."
         />
         <header className="topbar">
           <GameMenu negotiationDue={negotiationDue}/>
