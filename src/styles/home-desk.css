@@ -91,7 +91,7 @@
 }
 .pov-summary button:active{background:rgb(255 255 255 / 8%)}
 @media(hover:hover){.pov-summary button:hover{background:rgb(255 255 255 / 8%)}}
-.pov-net strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pov-deposit strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pov-summary .pov-day{justify-content:flex-end}
 .pov-condition{align-items:center;padding-block:4px;pointer-events:auto;white-space:nowrap}
 .pov-condition small{margin-inline-start:2px;color:var(--scene-muted);font-size:var(--body-size)}
@@ -170,7 +170,7 @@
   color:var(--pov-ivory);border:1px solid var(--pov-line);background:var(--pov-hud);box-shadow:var(--pov-shadow)
 }
 .pov-widget-title{display:flex;align-items:center;gap:5px}
-.pov-widget-title .ico,.pov-net .ico{--is:13px;color:var(--scene-accent)}
+.pov-widget-title .ico,.pov-deposit .ico{--is:13px;color:var(--scene-accent)}
 .pov-investment-metrics{display:grid;gap:1px;text-align:start}
 .pov-investment-metrics b{overflow-wrap:anywhere}
 .pov-investment-metrics [data-pov-invest-profit="up"]{color:var(--color-rise-on-dark)}

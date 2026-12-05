@@ -121,9 +121,13 @@ test('the weekly company register carries balances, accepts offline closes and i
 
 test('51 percent records the first room victory when the holding is synced',async()=>{
   const owner=await host(),friend=await join(newGuest(),owner.room,'금고냥');
+  const claim={action:'claim'};
   await start(owner);
   await syncCompanyPosition(owner,20_399_999);
-  assert.equal((await accepted(call(companyRegister,friend))).victory,null);
+  const before=await accepted(call(companyRegister,owner));
+  assert.equal(before.victory,null);
+  assert.equal(before.chair,null);
+  assert.equal((await call(companyRegister,owner,claim)).status,409);
   await syncCompanyPosition(owner,20_400_000,now+1000);
   // Selling before anyone opens the register doesn't change the result.
   await syncCompanyPosition(owner,0,now+2000);
@@ -133,6 +137,13 @@ test('51 percent records the first room victory when the holding is synced',asyn
   assert.equal(view.victory.rule,'majority');
   assert.equal(view.victory.issued,40_000_000);
   assert.deepEqual(view.victory.winners,[{id:'member-1',name:view.members[0].nickname,shares:20_400_000}]);
+  assert.equal(view.chair,null);
+  assert.equal((await call(companyRegister,friend,claim,now+2000)).status,409);
+  assert.equal((await accepted(call(companyRegister,owner,undefined,now+2000))).chair,'available');
+  const appointments=await Promise.all([1,2].map(()=>accepted(call(companyRegister,owner,claim,now+2000))));
+  assert.ok(appointments.every(result=>result.chair==='claimed'));
+  assert.equal((await accepted(call(companyRegister,owner,undefined,now+2000))).chair,'claimed');
+  assert.equal((await accepted(call(companyRegister,friend,undefined,now+2000))).chair,null);
 });
 
 test('the entire issued float can elect a plurality, including joint winners on a tie',async()=>{
@@ -143,9 +154,11 @@ test('the entire issued float can elect a plurality, including joint winners on 
   await syncCompanyPosition(third,7_999_999);
   assert.equal((await accepted(call(companyRegister,owner))).victory,null);
   await syncCompanyPosition(third,8_000_000,now+1000);
-  const {victory}=await accepted(call(companyRegister,owner,undefined,now+1000));
+  const {victory,chair}=await accepted(call(companyRegister,owner,undefined,now+1000));
   assert.equal(victory.rule,'all-shares');
   assert.deepEqual(victory.winners.map(winner=>[winner.id,winner.shares]),[['member-1',19_600_000]]);
+  assert.equal(chair,'available');
+  assert.equal((await accepted(call(companyRegister,friend,undefined,now+1000))).chair,null);
 
   const secondRoom=await host(),secondFriend=await join(newGuest(),secondRoom.room,'텍스냥');
   await start(secondRoom);
@@ -153,6 +166,10 @@ test('the entire issued float can elect a plurality, including joint winners on 
   const joint=(await accepted(call(companyRegister,secondRoom))).victory;
   assert.equal(joint.rule,'all-shares');
   assert.deepEqual(joint.winners.map(winner=>[winner.id,winner.shares]).sort(),[['member-1',20_000_000],['member-2',20_000_000]]);
+  assert.equal((await accepted(call(companyRegister,secondRoom,{action:'claim'}))).chair,'claimed');
+  assert.equal((await accepted(call(companyRegister,secondFriend))).chair,'available');
+  assert.equal((await accepted(call(companyRegister,secondFriend,{action:'claim'}))).chair,'claimed');
+  assert.equal((await accepted(call(companyRegister,secondRoom))).chair,'claimed');
 });
 
 test('restarting a solo run clears its victory record',async()=>{
@@ -160,10 +177,12 @@ test('restarting a solo run clears its victory record',async()=>{
   const solo={...guest,room:opened.code};
   await syncCompanyPosition(solo,20_400_000);
   assert.equal((await accepted(call(companyRegister,solo))).victory?.rule,'majority');
+  assert.equal((await accepted(call(companyRegister,solo,{action:'claim'}))).chair,'claimed');
   const resetId=crypto.randomUUID();
   await accepted(call('/api/progress/reset',solo,{resetId,previousId:'',resetAt:now+1000},now+1000));
   const current=await accepted(call(companyRegister,{...solo,progressId:resetId},undefined,now+1000));
   assert.equal(current.victory,null);
+  assert.equal(current.chair,null);
   assert.equal(current.members[0].shares,0);
 });
 

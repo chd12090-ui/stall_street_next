@@ -164,7 +164,7 @@ export function SettingsPage({state,onSave}){
             <summary className="settings-command ui-disclosure"><Icon name="info"/>플레이 방법</summary>
             <ol>
               <li>오늘 운세를 뽑고 새 기사를 읽어.</li><li>장이 열리면 주문의 체결가를 확인할 수 있어.</li>
-              <li>게임 시계는 한국 표준시와 같아. 하루 정산은 매일 자정에 진행돼. 손익 순위는 게임 시작 후 7일마다 그 주의 투자 손익으로 정해져.</li>
+              <li>게임 시계는 한국 표준시와 같아. 하루 정산은 매일 자정에 진행돼.</li>
             </ol>
           </details>
           <button type="button" className="settings-command ui-control" data-act="tutorial-replay" aria-haspopup="dialog">

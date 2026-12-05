@@ -110,21 +110,6 @@ function botPosition(code,qty,average,rate){
   return {code,qty,average,costKRW:Math.round(qty*average*rate)};
 }
 
-export function botDayProfit(friend,day){
-  const {core,traded,qty,buyMinute,sellMinute}=botStrategies[friend.room];
-  const start=gameDayStart(day);
-  const worth=(code,minute,quantity)=>{
-    const i=symbolIndex[code],at=quoteClock(start+minute*60000),market=marketClock(at);
-    return quantity*quoteAt(at,i)*fxRates(market.day,market.cursor)[stocks[i].currency];
-  };
-  const held=core.reduce((sum,[code,quantity])=>sum+worth(code,1440,quantity)-worth(code,0,quantity),0);
-  const opening=botCompanyShares(friend,day,0),closing=botCompanyShares(friend,day,1439);
-  let lotProfit=closing?worth(ownershipCode,1440,closing):0;
-  if(opening)lotProfit-=worth(ownershipCode,0,opening);
-  if(closing!==opening)lotProfit-=worth(ownershipCode,rebalanceMinute,closing-opening);
-  return Math.round(held+lotProfit+worth(traded,sellMinute,qty)-worth(traded,buyMinute,qty));
-}
-
 export function botTradingSnapshot(friend,issuedAt){
   const plan=botStrategies[friend.room],{core,traded,sellMinute}=plan;
   const positions=core.map(([code,qty])=>{

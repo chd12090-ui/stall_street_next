@@ -1,7 +1,7 @@
 import React, {memo, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {dayLabel, gameClockRate, venueClockText} from '../game/clock-calendar.mjs';
 import {investmentSummary, mentalLabel, nextSettlementWait, panelMoney, panelProfit, profitSign} from '../game/home-desk.mjs';
-import {netWealth} from '../game/market.mjs';
+import {exchangeable} from '../game/market.mjs';
 import {characterPose, floorBleed, homeHandOrigin, homeHandSize, petDuration, whenHomePoseReady} from '../game/player-character.mjs';
 import {shortcutState} from '../game/election.mjs';
 import {Icon,Sheet} from './controls.jsx';
@@ -116,15 +116,15 @@ export function GameClockSheet({state}){
 
 export function HomeHud({state,workshop=false,playing=false}){
   const day=dayLabel(state),value=state.mental,investment=investmentSummary(state);
-  const net=workshop?'':panelMoney(netWealth(state,investment.value));
+  const deposit=workshop?'':panelMoney(exchangeable(state,'KRW'));
   const accounts=<div className="pov-widget-column pov-accounts">
     <HomeInvestment investment={investment} disabled={playing}/>
   </div>;
   return <div className={'pov-top'+(workshop?' workshop-hud':'')} slot={workshop?'home-hud':undefined} inert={playing}>
     {workshop?accounts:<div className="pov-bathroom-hud">
       <div className="pov-summary">
-        <button type="button" className="pov-net" data-act="tab" data-tab="assets" aria-label={'내 순자산 '+net}>
-          <Icon name="coin"/><strong data-pov-net="">{net}</strong></button>
+        <button type="button" className="pov-deposit" data-act="tab" data-tab="assets" aria-label={'예금 '+deposit}>
+          <Icon name="coin"/><strong data-pov-deposit="">{deposit}</strong></button>
         <button type="button" className="pov-day" data-act="game-clock" aria-haspopup="dialog" aria-label={'게임 시간 정보 · '+day}>
           <b data-pov-day="">{day}</b></button>
       </div>

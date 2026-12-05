@@ -20,7 +20,8 @@ test('game dates agree across the map, quote screens and report archive',()=>{
   const assetsHeader=assets.match(/<header[^>]*>(.*?)<\/header>/s)[1];
   assert.match(assetsHeader,/<h1>자산<\/h1>/);
   assert.doesNotMatch(assetsHeader,/data-act="chat-share"/);
-  assert.match(assets,/<section class="st-statement"[^>]*>.*data-act="chat-share" data-kind="assets".*갚을 돈 합계/);
+  assert.match(assets,/<section class="st-statement"[^>]*>.*data-act="chat-share" data-kind="assets".*class="st-breakdown"><span>예금<b>/);
+  assert.doesNotMatch(assets,/갚을 돈 합계/);
   assert.match(assets,/aria-label="내 순자산 설명" aria-expanded="false".*aria-label="자산 합계 설명" aria-expanded="false"/);
   assert.doesNotMatch(assetsHeader,/Day|KST|\d{2}:\d{2}/);
   assert.match(assets,/<h2>투자<\/h2>.*?<h2>소득 및 저축<\/h2>.*?<h2>계좌 잔액<\/h2>/);

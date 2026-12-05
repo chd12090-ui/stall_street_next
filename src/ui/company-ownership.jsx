@@ -17,6 +17,7 @@ const companyIndex=symbolIndex[ownershipCode];
 const botColors=['#83b8aa','#bb9dc0','#9bb6cf','#d8b374','#ce958b'];
 const firstMemberColor='#bed190';
 const number=new Intl.NumberFormat('ko-KR');
+const ownershipApi='./api/friends/ownership';
 
 function useRoomLedger(code,week,day,generation){
   const [result,setResult]=useState(null),[retry,setRetry]=useState(0);
@@ -29,21 +30,37 @@ function useRoomLedger(code,week,day,generation){
     const controller=new AbortController();
     async function load(){
       try{
-        const url='./api/friends/ownership'+(week===null?'':'?week='+week);
+        const url=ownershipApi+(week===null?'':'?week='+week);
         const response=await roomFetch(url,{cache:'no-store',signal:controller.signal});
         if(!response.ok)throw new Error();
         const data=await response.json();
-        if(active)setResult({key,scope,data,victory:data.victory});
+        if(active)setResult(previous=>({key,scope,data,victory:data.victory,
+          chair:previous?.scope===scope&&previous.chair==='claimed'?'claimed':data.chair}));
       }catch{
-        if(active)setResult(previous=>({key,scope,data:previous?.key===key?previous.data:null,
-          victory:previous?.scope===scope?previous.victory:null,error:true}));
+        if(active)setResult(previous=>({
+          ...(previous?.scope===scope?previous:null),key,scope,data:previous?.key===key?previous.data:null,error:true
+        }));
       }
       if(active)timer=setTimeout(load,30_000);
     }
     void load();
     return ()=>{active=false;clearTimeout(timer);controller.abort();};
   },[key,retry]);
-  return {response:result?.key===key?result:null,victory:result?.scope===scope?result.victory:null,reload:()=>setRetry(n=>n+1)};
+  async function claimChair(){
+    const unavailable='회장 취임을 확인하지 못했어. 다시 시도해 줘.';
+    try{
+      const response=await roomFetch(ownershipApi,{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'claim'}),
+        signal:AbortSignal.timeout(8000),
+      });
+      const data=await response.json();
+      if(!response.ok||data.chair!=='claimed')return data.error||unavailable;
+      setResult(previous=>previous?.scope===scope?{...previous,chair:'claimed'}:previous);
+      return '';
+    }catch{return unavailable;}
+  }
+  const current=result?.scope===scope?result:null;
+  return {response:current?.key===key?current:null,victory:current?.victory,chair:current?.chair,claimChair,reload:()=>setRetry(n=>n+1)};
 }
 
 function OwnershipRoster({owners,active,onSelect,week}){
@@ -64,31 +81,63 @@ function OwnershipRoster({owners,active,onSelect,week}){
 
 export function OwnershipGoalSheet({attachContent}){
   return <Sheet title="승리조건" theme="ownership-goal-sheet">
-    <div className="ownership-goal">
-      <span className="ownership-goal-icon"><Icon name="trophy"/></span>
-      <div>
-        <h3>비공식 사장</h3>
-        <ul className="ownership-goal-rules">
-          <li>한 사람이 변투지주 지분을 <strong>{ownershipControlPercent}% 이상</strong> 모으면 승리해.</li>
-          <li>발행 주식이 모두 모이면 가장 많이 가진 사람이 승리해.</li>
-        </ul>
-      </div>
-    </div>
-    <p className="ownership-goal-note">최다 지분이 같으면 공동 우승이야.</p>
-    <div ref={attachContent}/>
+    <div ref={attachContent} className="ownership-goal-content"/>
   </Sheet>;
+}
+
+function OwnershipGoalContent({victory,chair,claimChair}){
+  const [pending,setPending]=useState(false);
+  const [error,setError]=useState('');
+  const threshold=ownershipControlPercent+'%';
+  async function appoint(){
+    setPending(true);
+    setError('');
+    setError(await claimChair());
+    setPending(false);
+  }
+  return <>
+    {victory&&<OwnershipVictory victory={victory}/>}
+    <ul className="ownership-goal-rules">
+      <li className="ownership-goal-rule">
+        <h3>개인 지분</h3>
+        <p>한 사람이 지분을 {threshold} 이상 모으면 승리해.</p>
+        <div className="ownership-goal-graph ownership-goal-threshold" style={{'--ownership-threshold':threshold}}
+          role="img" aria-label={'개인 지분의 승리 기준선은 '+threshold}>
+          <div className="ownership-goal-track" aria-hidden="true"><span/><span/></div>
+          <div className="ownership-goal-scale" aria-hidden="true"><span>0%</span><strong>{threshold}</strong><span>100%</span></div>
+        </div>
+      </li>
+      <li className="ownership-goal-rule">
+        <h3>전체 지분</h3>
+        <p>발행 주식이 모두 모이면 최다 보유자가 승리해.</p>
+        <div className="ownership-goal-graph ownership-goal-shares" role="img" aria-label="지분이 40%, 35%, 25%로 모두 모인 예시에서 40% 보유자가 승리">
+          <div className="ownership-goal-track" aria-hidden="true"><span/><span/><span/></div>
+          <div className="ownership-goal-scale" aria-hidden="true"><strong>40% 최다</strong><span>35%</span><span>25%</span></div>
+        </div>
+      </li>
+    </ul>
+    <div className="ownership-goal-action" aria-live="polite">
+      <button type="button" className="ownership-goal-claim" disabled={chair!=='available'||pending} onClick={appoint}>
+        <Icon name="trophy"/>{chair==='claimed'?'회장 취임 완료':pending?'취임 중…':'회장돼서 승리하기'}
+      </button>
+      {error&&<p>{error}</p>}
+    </div>
+  </>;
 }
 
 function OwnershipVictory({victory}){
   const {rule,winners,issued}=victory;
   return <section className="ownership-goal-result" aria-label="승리 결과">
-    <h3>{winners.length>1?'공동 우승':'우승자'}</h3>
+    <header className="ownership-goal-result-heading">
+      <Icon name="trophy"/>
+      <h3>{winners.length>1?'공동 우승':'우승자'}</h3>
+      <p>{rule==='majority'?'지분 '+ownershipControlPercent+'% 이상 확보':'발행 주식 전량 확보'}</p>
+    </header>
     <ul>
       {winners.map(winner=><li key={winner.id}>
         <span>{winner.name}</span><strong>{holdingPercent(winner.shares,issued)}</strong>
       </li>)}
     </ul>
-    <p>{rule==='majority'?'지분 '+ownershipControlPercent+'% 이상 확보':'발행 주식 전량 확보'}</p>
   </section>;
 }
 
@@ -99,7 +148,7 @@ export function CompanyOwnershipPage({state,openDialog}){
   const [goalHost,setGoalHost]=useState(null);
   const elevation=useRef(null);
   const room=getRoomSession(),multiplayer=room?.mode==='multiplayer';
-  const {response,victory,reload}=useRoomLedger(room?.code,requested,state.day,state.resetId);
+  const {response,victory,chair,claimChair,reload}=useRoomLedger(room?.code,requested,state.day,state.resetId);
   const data=multiplayer?response?.data:null,ready=!multiplayer||Boolean(data);
   const opening=data?.openingDay??firstGameDay(state);
   const period=data?.period??ownershipWeek(opening,state.day,requested,state.phase==='closed');
@@ -165,6 +214,6 @@ export function CompanyOwnershipPage({state,openDialog}){
       </div>
     </footer>
     {rosterHost&&createPortal(<>{status}{ready&&<OwnershipRoster owners={owners} active={highlighted} onSelect={toggle} week={period.week}/>}</>,rosterHost)}
-    {goalHost&&victory&&createPortal(<OwnershipVictory victory={victory}/>,goalHost)}
+    {goalHost&&createPortal(<OwnershipGoalContent victory={victory} chair={chair} claimChair={claimChair}/>,goalHost)}
   </div>;
 }

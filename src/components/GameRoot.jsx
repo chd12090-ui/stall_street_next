@@ -1,7 +1,6 @@
 'use client';
 
-// Hosts the game. The server renders the static frame (loading screen included);
-// are loaded on the client and take over the DOM inside #game-viewport.
+// The server renders the frame. The lobby and game take it over in the browser.
 import { useEffect, useRef } from 'react';
 import { gameFrameMarkup } from './game-frame-markup.mjs';
 
@@ -30,9 +29,6 @@ export default function GameRoot() {
       return;
     }
     window[bootFlag] = viewport.current;
-    import('@/storage/game-api-client.mjs')
-      .then(({ warmUpGameApi }) => warmUpGameApi())
-      .catch(error => console.warn('[stall-street] local game database is not ready yet', error));
     import('@/ui/landing.jsx')
       .then(({ mountLanding }) => mountLanding())
       .catch(showLoadFailure);

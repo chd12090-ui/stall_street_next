@@ -23,9 +23,3 @@ export async function gameApiFetch(url, init) {
   const {localGameApi} = await import('./local-game-api.mjs');
   return localGameApi(url, init);
 }
-
-// Starts loading the local database while the landing screen renders.
-export function warmUpGameApi() {
-  if (gameApiMode() !== 'local') return Promise.resolve();
-  return import('./browser-db.mjs').then(module => module.warmUpLocalDb());
-}

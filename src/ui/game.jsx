@@ -4,7 +4,7 @@ import {flushSync} from 'react-dom';
 import {HomePage,HomeHud,GameClockSheet,AssetsPage,MentalBody,DayReview,DaySlip,SettlementSummary} from './home.jsx';
 import {HomeGiftSheet} from './home-gift.jsx';
 import {MarketPage,MarketSearchSheet,NewsPage,ChartSettings} from './exchange.jsx';
-import {FriendsPage,ElectionPage,FriendRanking,FriendProfileSheet,ShareBody,InviteBody} from './social.jsx';
+import {FriendsPage,ElectionPage,ShareBody,InviteBody} from './social.jsx';
 import {AvatarPurchaseSheet,SettingsPage} from './friend-settings.jsx';
 import {CompanyOwnershipPage,OwnershipGoalSheet} from './company-ownership.jsx';
 import {BankPage,DeskPage,FinanceBody} from './finance.jsx';
@@ -83,10 +83,6 @@ function Dialog(props){
   switch(kind){
     case 'fx':return <Sheet title="환전하기" theme="counter-sheet bank-service-sheet fx-sheet"><FxBody state={state} modal={modal}/></Sheet>;
     case 'chat-share':return <Sheet title="친구 채팅에 공유"><ShareBody modal={modal}/></Sheet>;
-    case 'friend-rank':return <>
-      <div className="rank-layer" inert={modal.profileKey?true:undefined}><FriendRanking state={state}/></div>
-      {modal.profileKey&&<div className="rank-profile-overlay"><FriendProfileSheet state={state} personKey={modal.profileKey}/></div>}
-    </>;
     case 'chat-invite':return <Sheet title="친구 초대"><InviteBody/></Sheet>;
     case 'ownership-goal':return <OwnershipGoalSheet attachContent={modal.attachContent}/>;
     case 'ownership-roster':return <Sheet title="주주 명부" theme="ownership-roster-sheet"><div ref={modal.attachContent}/></Sheet>;

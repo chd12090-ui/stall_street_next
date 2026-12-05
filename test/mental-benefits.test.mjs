@@ -8,7 +8,6 @@ import {workshopInvestment} from '../src/game/workshop-investment.mjs';
 import {rollDeskRate} from '../src/game/loan-desk.mjs';
 import {applyForRehabilitation,rehabilitationView,startRehabilitationRound,stopRehabilitationRound} from '../src/game/rehabilitation.mjs';
 import {closingNetAssets,reviewValues} from '../src/game/day-report.mjs';
-import {ranking} from '../src/game/league-profile.mjs';
 import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 import {householdLedger,householdLedgerTotals} from '../src/game/status.mjs';
 const {AssetsPage,SettlementSummary}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url));
@@ -92,7 +91,7 @@ test('the closing won balance earns the daily deposit rate exactly once as separ
   const firstReport=renderView(SettlementSummary,{state,detailed:true});
   assert.match(firstReport,/<dt>예금 이자 입금 예정<\/dt><dd>120,000원<\/dd>/);
   const forecast=renderView(AssetsPage,{state});
-  assert.match(forecast,/소득 및 저축.*예금 이자.*120,000원.*고정급/);
+  assert.match(forecast,/소득 및 저축.*<dt>예금<\/dt><dd>20,000,000원<\/dd>.*aria-label="이자 설명".*120,000원.*고정급/);
   assert.equal(syncLiveClock(state,midnight).rolled,true);
   assert.equal(syncLiveClock(state,midnight+1_000).rolled,false);
   const {bill}=state.history[0];
@@ -136,10 +135,11 @@ test('rehabilitation winnings fund the household and refresh its forecast withou
   for(let day=0;day<7;day++){settle(state);nextDay(state);}
   rollDeskRate(state,()=>.99);
   assert.equal(takeDeskLoan(state,50_000_000),'');
-  const {assets:previousClose,profit:previousGain}=ranking(state).find(person=>person.me);
-  assert.equal(previousClose,state.history.at(-1).netAssets);
+  const weekProfit=()=>state.history.slice(-7).reduce((sum,row)=>sum+row.gains,0);
+  const last=state.history.at(-1),previousClose=closingNetAssets(state,last);
+  assert.equal(previousClose,last.netAssets);
   assert.ok(previousClose>0);
-  assert.equal(previousGain,0);
+  assert.equal(weekProfit(),0);
   const start=actualTimestamp(gameDayStart(state.day));
   assert.ok(applyForRehabilitation(state,null,start));
   assert.equal(estimatedDepositInterest(state),0);
@@ -155,9 +155,8 @@ test('rehabilitation winnings fund the household and refresh its forecast withou
   assert.equal(new Set(receipts.map(row=>row.id)).size,2);
   assert.deepEqual(householdLedgerTotals(receipts),{income:1_000_000,living:0,byCurrency:{KRW:1_000_000}});
   assert.equal(reviewValues(state).values.rehabilitation,'+1,000,000원');
-  const self=ranking(state).find(person=>person.me);
-  assert.equal(self.profit,previousGain);
-  assert.equal(self.assets,previousClose);
+  assert.equal(weekProfit(),0);
+  assert.equal(closingNetAssets(state,state.history.at(-1)),previousClose);
   settle(state);
   assert.equal(state.history.at(-1).gains,0);
   assert.match(renderView(SettlementSummary,{state,detailed:true}),/회생 지원금<\/dt><dd>1,000,000원/);

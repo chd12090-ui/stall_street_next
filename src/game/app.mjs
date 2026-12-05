@@ -17,7 +17,6 @@ import {loanDeskInput,loanDeskPreset,refreshLoanDesk,clearLoanDeskDraft,deskLoan
 import {deskLoanBalance,deskLoanRequestError,deskRerollAdSeconds,rollDeskRate} from './loan-desk.mjs';
 import {loanContractBody,loanRepaymentBody,refreshFinancialView} from './loan-flow.mjs';
 import {characterPoses,petCharacter} from './player-character.mjs';
-import {findFriendProfile} from './league-profile.mjs';
 import {communityRoute,chatCode,refreshChat,changeChat,paintChat,setChatDraft,shareTarget,refreshPresence} from './community.mjs';
 import {bindElectionCalendar,refreshElection,useElectionReset,canRepairOldBallot,voteInElection} from './election.mjs';
 import {finishIntimidation,intimidationFee,intimidationReportNotices,markIntimidationReportsRead,queueIntimidations,reserveIntimidation} from './desk-intimidation-state.mjs';
@@ -392,7 +391,6 @@ function route(path,write=false){
   if(tab===workshopRooms.press&&section!==tab)stopWorkshopUpgradeAudio();
   if(isRitual&&state.sound&&state.mental>0&&!state.ritualPending&&!ritualUsedToday(state))prepareRitualAudio();
   if(first==='news'||isWorld||isRitual)lastFeed=isRitual?'ritual':isWorld?'world':'paper';
-  const returningFromRank=modal?.type==='friend-rank'&&section==='league'&&!item;
   const returningFromSettings=tab==='settings'&&section==='league'&&!item;
   const openedSettings=section==='settings'&&tab==='league'&&!leagueView;
   const openedOwnership=tab==='league'&&!leagueView&&section==='league'&&item==='ownership';
@@ -418,8 +416,7 @@ function route(path,write=false){
     else if(history.state?.openedArticle===articleId)articleStock=history.state.articleStock;
   }
   const pendingArticle=section==='news'&&!articleId&&/^(?:dispatch-\d+-1|ritual-[a-f0-9-]{36})$/.test(item||'')?item:null;
-  const rankEntry=section==='league'&&item==='rank';
-  leagueView=section==='league'&&!rankEntry?communityRoute(item):'';
+  leagueView=section==='league'?communityRoute(item):'';
   chatInvite=leagueView==='chat'?chatCode(third):'';
   if(assetId!==null){
     terminal.selectStock(assetId);broker.selectSymbol(assetId);
@@ -436,9 +433,9 @@ function route(path,write=false){
   if(isWorld)openAtlasRoute(item);
   const investmentSection=section==='assets'&&['investment','holdings'].includes(item);
   const paperId=articleId||pendingArticle;
-  const canonical=isRitual?'news/ritual':bankEntry?'credit':isWorld?'news/world'+atlasRouteSuffix():section==='news'?'news/paper'+(paperId?'/'+paperId:''):section==='assets'?'assets'+(investmentSection?'/investment':item==='ledger'?'/ledger':''):section==='league'?'league'+(rankEntry?'/rank':leagueView?'/'+leagueView:'')+(chatInvite?'/'+chatInvite:''):section==='election'?'election':section==='settings'?'league/settings':marketCalendar?'market/calendar':section==='market'&&assetId===null?'market':path;
+  const canonical=isRitual?'news/ritual':bankEntry?'credit':isWorld?'news/world'+atlasRouteSuffix():section==='news'?'news/paper'+(paperId?'/'+paperId:''):section==='assets'?'assets'+(investmentSection?'/investment':item==='ledger'?'/ledger':''):section==='league'?'league'+(leagueView?'/'+leagueView:'')+(chatInvite?'/'+chatInvite:''):section==='election'?'election':section==='settings'?'league/settings':marketCalendar?'market/calendar':section==='market'&&assetId===null?'market':path;
   if(location.hash.slice(1)!==canonical&&(write||location.hash||section==='election')){
-    const entry=write&&openedWorkshopRoom?{fromWorkshop:true}:write&&rankEntry?{openedRank:true}:write&&openedSettings?{openedSettings:true}:write&&openedOwnership?{openedOwnership:true}:write&&articleId?{openedArticle:articleId,articleStock}:null;
+    const entry=write&&openedWorkshopRoom?{fromWorkshop:true}:write&&openedSettings?{openedSettings:true}:write&&openedOwnership?{openedOwnership:true}:write&&articleId?{openedArticle:articleId,articleStock}:null;
     try{history[write?'pushState':'replaceState'](entry,'','#'+canonical);}catch{}
   }
   render();
@@ -450,11 +447,6 @@ function route(path,write=false){
   if(bankEntry)openModal(bankEntry==='rehabilitation'?bankEntry:'bank-'+bankEntry);
   if(returningFromSettings)screen.querySelector('[data-act="friend-settings"]')?.focus({preventScroll:true});
   if(returningFromOwnership)screen.querySelector('[data-act="friend-ownership"]')?.focus({preventScroll:true});
-  if(rankEntry||returningFromRank)screen.querySelector('[data-act="friend-rank"]')?.focus({preventScroll:true});
-  if(rankEntry){
-    openModal('friend-rank');
-    if(history.state?.rankProfileKey)showRankProfile(history.state.rankProfileKey);
-  }
   if(tab==='election')void electionPulse();
   if(tab==='ritual'||pendingArticle?.startsWith('ritual-'))void ritualPulse();
   if(viewingChat())void chatPulse();
@@ -491,25 +483,6 @@ function openLoanPaper(title,lender,body,theme){
 }
 function openRepaymentPaper(row,remaining,theme){
   openLoanPaper(remaining?'상환 확인서':'완납 확인서',row.bank,loanRepaymentBody(state,row,remaining),theme);
-}
-function showRankProfile(key,trigger){
-  if(modal?.type!=='friend-rank'||(modal.profileKey??null)===key)return;
-  if(key&&!findFriendProfile(state,key))return;
-  const previous=modal.profileKey;
-  // The profile is a second layer on the same ranking page. Back closes just this layer.
-  if(trigger){
-    try{history.pushState({...history.state,rankProfileKey:key},'');}catch{}
-  }
-  if(key)modal.profileTrigger=trigger??overlay.querySelector('[data-act="friend-profile"][data-value="'+key+'"]');
-  modal.profileKey=key;
-  updateModal();
-  if(key){
-    overlay.querySelector('.rank-profile-overlay [data-act="dismiss"]')?.focus({preventScroll:true});
-  }else{
-    const target=modal.profileTrigger?.isConnected?modal.profileTrigger:overlay.querySelector('[data-act="friend-profile"][data-value="'+previous+'"]');
-    (target??overlay.querySelector('.friend-ranking [data-act="dismiss"]'))?.focus({preventScroll:true});
-    delete modal.profileTrigger;
-  }
 }
 function openOwnershipDialog(type,trigger,attachContent){
   if(tab!=='league'||leagueView!=='ownership'||modal)return;
@@ -557,18 +530,6 @@ function dismiss(restore=true) {
     if(rehabilitationView(state).canLeave){showRehabilitationExit(true);return;}
   }
   if(modal.type==='fortune') stopFortuneAudio();
-  if(restore&&modal.type==='friend-rank'){
-    if(modal.profileKey){
-      if(history.state?.rankProfileKey)history.back();
-      else showRankProfile(null);
-    }else if(history.state?.openedRank)history.back();
-    else route('league');
-    return;
-  }
-  if(restore&&location.hash==='#league/rank'){
-    if(modal.type==='settlement-report')acknowledgeSettlement(modal);
-    openModal('friend-rank');return;
-  }
   if(restore&&modal.type==='character-test'){openModal('mental');overlay.querySelector('[data-act="character-test"]')?.focus({preventScroll:true});return;}
   if(restore&&modal.type==='fx'&&modal.returning){openModal('trade',modal.returning);return;}
   modal.stopAd?.();
@@ -881,7 +842,7 @@ function setOrderQuantity(qty,preset){
 const orderStamp=i=>[state.orders[i],state.orderPrices[i],state.orderTime?.[i],Boolean(state.orderAutoFx?.[i])].join('/');
 function showSettlementReport(onlyForNotice=false){
   if(onlyForNotice&&!intimidationReportNotices(state).length){deferredSettlementNotice=false;return;}
-  if(workshopOpen||inWorkshopRoom(tab)||modal?.type==='friend-rank'){
+  if(workshopOpen||inWorkshopRoom(tab)){
     if(onlyForNotice)deferredSettlementNotice=true;
     else deferredDayReport=true;
     return;
@@ -1044,7 +1005,7 @@ function syncAndSave(now=Date.now(),checkpoint=false){
 }
 function renderDayChange(){
   headlineIndex=0;
-  if(location.hash==='#league/rank'&&modal||inWorkshopRoom(tab)||['market-calendar-day','market-search','shop','ai-forecast-confirm','ai-forecast','home-gift','rehabilitation','trade'].includes(modal?.type)||modal?.type==='fx'&&modal.returning){
+  if(inWorkshopRoom(tab)||['market-calendar-day','market-search','shop','ai-forecast-confirm','ai-forecast','home-gift','rehabilitation','trade'].includes(modal?.type)||modal?.type==='fx'&&modal.returning){
     deferredDayReport=true;
     render();updateModal();return;
   }
@@ -1870,10 +1831,6 @@ function act(name, el) {
       break;
     }
     case 'chat-send-share':void sendChatShare();break;
-    case 'friend-rank':go('league/rank');break;
-    case 'friend-profile':
-      showRankProfile(v,el);
-      break;
     case 'friend-reaction':void sendReactionTo(el.dataset.room,v);break;
     case 'sound':void writeToday(()=>{
       state.sound=!state.sound;muteGame(!state.sound);save();beep('soundOn');
@@ -2057,7 +2014,7 @@ function act(name, el) {
   }
 }
 document.addEventListener('click', e => {
-  if(e.target===overlay||e.target.classList?.contains('rank-profile-overlay')){dismiss();return;}
+  if(e.target===overlay){dismiss();return;}
   const button=e.target.closest('button[data-act], svg [data-act]');
   if(button){if(!button.disabled)act(button.dataset.act,button);return;}
   if(e.target.closest('summary, button:not(:disabled):not([type="submit"])')&&
@@ -2067,9 +2024,6 @@ document.addEventListener('click', e => {
   }
 });
 bindFortuneLever(overlay,pullFortune);
-window.addEventListener('popstate',()=>{
-  if(location.hash==='#league/rank'&&modal?.type==='friend-rank')showRankProfile(history.state?.rankProfileKey??null);
-});
 window.addEventListener('hashchange',()=>route(location.hash.slice(1)||'home'));
 document.addEventListener('input',e=>{
   if(e.target.id==='friend-chat-input'){setChatDraft(e.target.value,leagueView);return;}

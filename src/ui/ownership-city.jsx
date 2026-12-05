@@ -2,6 +2,8 @@ import {memo,useLayoutEffect,useRef} from 'react';
 
 const sceneWidth=216;
 const streetHeight=121;
+const lightLevels=6;
+const lightFrameMs=250;
 
 function makeLayer(height){
   const canvas=document.createElement('canvas');
@@ -45,11 +47,31 @@ const districts=[
   {speed:.79,horizon:.94,depth:.64,wall:'#203845',edge:'#2e4954',light:'#b29d77'},
 ];
 
+function windowColors(darker,lighter){
+  const shadow=Number.parseInt(darker.slice(1),16);
+  const light=Number.parseInt(lighter.slice(1),16);
+  return Array.from({length:lightLevels+1},(_,step)=>{
+    const mix=.66+.12*step/lightLevels;
+    const rgb=[16,8,0].map(shift=>{
+      const from=(shadow>>shift)&255,to=(light>>shift)&255;
+      return Math.round(from+(to-from)*mix);
+    });
+    return 'rgb('+rgb.join(',')+')';
+  });
+}
+
+function windowLevel({period,phase},time){
+  return Math.round((1-Math.cos(time/period*2*Math.PI+phase))*lightLevels/2);
+}
+
 function cityDistrict(viewHeight,travel,index){
-  const {horizon,depth,wall,edge,light}=districts[index];
+  const {speed,horizon,depth,wall,edge,light}=districts[index];
   const layer=makeLayer(viewHeight+Math.ceil(travel));
   const ctx=layer.getContext('2d');
   const baseline=viewHeight*horizon+travel*depth;
+  const colors=windowColors(edge,light);
+  const animatedWindows=[];
+  const windowWidth=index===2?3:2,windowHeight=index===2?2:1;
   let x=-8-index*6;
   for(let building=0;x<sceneWidth;building++){
     const width=12+(building*11+index*7)%20;
@@ -67,12 +89,34 @@ function cityDistrict(viewHeight,travel,index){
         const lightIndex=(row*13+col*17+building*11+index)%17;
         if(lightIndex>4)continue;
         ctx.fillStyle=lightIndex<2?light:edge;
-        ctx.fillRect(x+col,y,2+Math.floor(index/2),index===2?2:1);
+        if(lightIndex===1&&(building+row+col)%3!==0){
+          const seed=row*233+col*31+building*47+index*89;
+          const pane={x:x+col,y,period:18_000+seed%14*1000,phase:seed%47/47*2*Math.PI};
+          pane.level=windowLevel(pane,0);
+          animatedWindows.push(pane);
+          ctx.fillStyle=colors[pane.level];
+        }
+        ctx.fillRect(x+col,y,windowWidth,windowHeight);
       }
     }
     x+=width+1+index;
   }
-  return layer;
+  function updateLights(time,top,output){
+    let changed=false;
+    const bottom=top+viewHeight;
+    for(const pane of animatedWindows){
+      if(pane.y+windowHeight<=top||pane.y>=bottom)continue;
+      const level=windowLevel(pane,time);
+      if(level===pane.level)continue;
+      pane.level=level;
+      ctx.fillStyle=colors[level];
+      ctx.fillRect(pane.x,pane.y,windowWidth,windowHeight);
+      output.rect(pane.x,pane.y-top,windowWidth,windowHeight);
+      changed=true;
+    }
+    return changed;
+  }
+  return {speed,surface:layer,updateLights};
 }
 
 export const OwnershipCity=memo(function OwnershipCity({scrollRef}){
@@ -82,15 +126,43 @@ export const OwnershipCity=memo(function OwnershipCity({scrollRef}){
     const ctx=canvas.getContext('2d',{alpha:false});
     if(!ctx||!scroller)return;
     const skySpeed=.23;
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    const started=performance.now();
     let scale=0,travel=0,layers=[],frame=0;
+    let lightTimer;
 
     function draw(){
       frame=0;
       const position=Math.min(travel,Math.max(0,scroller.scrollTop*scale));
-      for(const {speed,surface} of layers)ctx.drawImage(surface,0,-Math.round(position*speed));
+      const fading=!document.hidden&&!motion.matches;
+      const time=performance.now()-started;
+      let moved=false,lightsChanged=false;
+      ctx.beginPath();
+      for(const layer of layers){
+        const offset=Math.round(position*layer.speed);
+        if(layer.offset!==offset){layer.offset=offset;moved=true;}
+        if(fading&&layer.updateLights?.(time,offset,ctx))lightsChanged=true;
+      }
+      if(!moved&&!lightsChanged)return;
+      // With the camera still, repaint only the window pixels that changed.
+      if(!moved){
+        ctx.save();
+        ctx.clip();
+      }
+      const height=canvas.height;
+      for(const {surface,offset} of layers)ctx.drawImage(surface,0,offset,sceneWidth,height,0,0,sceneWidth,height);
+      if(!moved)ctx.restore();
     }
-    function onScroll(){
+    function queueDraw(){
       if(!frame)frame=requestAnimationFrame(draw);
+    }
+    function syncLightAnimation(){
+      clearInterval(lightTimer);
+      if(!document.hidden&&!motion.matches)lightTimer=setInterval(queueDraw,lightFrameMs);
+    }
+    function releaseLayers(){
+      for(const {surface} of layers)surface.width=0;
+      layers=[];
     }
     function resize(){
       if(!canvas.clientWidth||!canvas.clientHeight)return;
@@ -100,11 +172,12 @@ export const OwnershipCity=memo(function OwnershipCity({scrollRef}){
       if(canvas.height===height&&scale===nextScale&&travel===nextTravel)return;
       scale=nextScale;
       travel=nextTravel;
+      releaseLayers();
       canvas.width=sceneWidth;
       canvas.height=height;
       layers=[
         {speed:skySpeed,surface:nightSky(height,travel*skySpeed)},
-        ...districts.map(({speed},index)=>({speed,surface:cityDistrict(height,travel*speed,index)})),
+        ...districts.map(({speed},index)=>cityDistrict(height,travel*speed,index)),
       ];
       cancelAnimationFrame(frame);
       draw();
@@ -112,12 +185,19 @@ export const OwnershipCity=memo(function OwnershipCity({scrollRef}){
     const observer=new ResizeObserver(resize);
     observer.observe(canvas);
     observer.observe(scroller);
-    scroller.addEventListener('scroll',onScroll,{passive:true});
+    scroller.addEventListener('scroll',queueDraw,{passive:true});
+    document.addEventListener('visibilitychange',syncLightAnimation);
+    motion.addEventListener('change',syncLightAnimation);
     resize();
+    syncLightAnimation();
     return ()=>{
       observer.disconnect();
-      scroller.removeEventListener('scroll',onScroll);
+      scroller.removeEventListener('scroll',queueDraw);
+      document.removeEventListener('visibilitychange',syncLightAnimation);
+      motion.removeEventListener('change',syncLightAnimation);
+      clearInterval(lightTimer);
       cancelAnimationFrame(frame);
+      releaseLayers();
     };
   },[scrollRef]);
   return <canvas ref={backdrop} className="ownership-backdrop" aria-hidden="true"/>;
@@ -284,6 +364,6 @@ export function OwnershipEntrance(){
   },[]);
   return <div className="tower-entrance" aria-hidden="true">
     <canvas ref={street} width={sceneWidth} height={streetHeight}/>
-    <span className="tower-nameplate">변기지주</span>
+    <span className="tower-nameplate">변투지주</span>
   </div>;
 }

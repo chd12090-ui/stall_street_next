@@ -10,8 +10,7 @@ test('pet cues preload, keep a late clip intact and cancel on replacement, exit 
   t.mock.method(globalThis, 'fetch', async url => {
     requests.push(url.pathname);
     const bytes = await readFile(new URL('../public' + url.pathname, import.meta.url));
-    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
-    assert.equal(bytes.toString('ascii', 8, 12), 'WAVE');
+    assert.equal(bytes.toString('ascii', 0, 4), 'fLaC');
     return new Response(bytes);
   });
   const voices = [];
@@ -37,7 +36,7 @@ test('pet cues preload, keep a late clip intact and cancel on replacement, exit 
   });
 
   preparePetReactionAudio();
-  assert.deepEqual(requests, ['/audio/pet-draw.wav', '/audio/pet-sniff.wav']);
+  assert.deepEqual(requests, ['/audio/pet-draw.flac', '/audio/pet-sniff.flac']);
   assert.equal(decodes, 0);
   const interrupted = playPetReactionAudio('tail', 759, 2300);
   stopPetReactionAudio();

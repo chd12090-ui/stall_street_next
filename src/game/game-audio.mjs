@@ -108,8 +108,8 @@ export function recording(path) {
 }
 
 const petReactionSamples = {
-  tail: recording('/audio/pet-draw.wav'),
-  peek: recording('/audio/pet-sniff.wav'),
+  tail: recording('/audio/pet-draw.flac'),
+  peek: recording('/audio/pet-sniff.flac'),
 };
 let petReactionVersion = 0, petReactionVoice;
 
@@ -299,7 +299,7 @@ let patFile, patSample, patDecode, patRequest = 0;
 
 function loadPatFile() {
   if (!patFile) {
-    patFile = fetch(assetUrl('/audio/pat.wav'))
+    patFile = fetch(assetUrl('/audio/pat.flac'))
       .then(response => {
         if (!response.ok) throw new Error('Pet sample unavailable');
         return response.arrayBuffer();

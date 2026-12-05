@@ -220,15 +220,17 @@ test('retapping a seated cat keeps the shared stroke alive through the new relea
 });
 
 test('each accepted tap plays one copy of the clipped recording; mute and overlapping taps work',async t=>{
-  const sample=readFileSync(new URL('../public/audio/pat.wav',import.meta.url));
-  assert.equal(sample.toString('ascii',0,4),'RIFF');
-  const block=sample.indexOf('data'),rate=sample.readUInt32LE(24);
-  assert.equal(sample.readUInt16LE(22),1);
-  assert.ok(Math.abs(sample.readUInt32LE(block+4)/rate/2-.22)<.001);
+  const sample=readFileSync(new URL('../public/audio/pat.flac',import.meta.url));
+  assert.equal(sample.toString('ascii',0,4),'fLaC');
+  const streamInfo=sample.readBigUInt64BE(18);
+  const rate=Number(streamInfo>>44n),channels=Number((streamInfo>>41n)&7n)+1;
+  const frames=Number(streamInfo&((1n<<36n)-1n));
+  assert.equal(channels,1);
+  assert.ok(Math.abs(frames/rate-.22)<.001);
   let requests=0,decodes=0;
   const starts=[],activeVoices=new Set();
   t.mock.method(globalThis,'fetch',async url=>{
-    assert.ok(url.href.endsWith('/audio/pat.wav'));
+    assert.ok(url.href.endsWith('/audio/pat.flac'));
     requests++;
     return new Response(sample);
   });

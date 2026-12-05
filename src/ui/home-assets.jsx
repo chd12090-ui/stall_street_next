@@ -21,6 +21,7 @@ function Detail({label,children,className}) {
 function AssetOverview({state}) {
   const snap=householdSnapshot(state);
   const {credit,desk,balances,securities}=snap;
+  const deposit=won(snap.available);
   const loan=credit.loan;
   const investment=investmentReturn(state,securities);
   const {total,deposited}=workshopPayroll(state);
@@ -34,9 +35,11 @@ function AssetOverview({state}) {
       <strong className="st-wealth-head"><TermHelp label="내 순자산">자산 합계에서 은행과 대부 창구에 갚을 돈을 뺀 금액이야. 갚을 돈에는 원금과 이자가 포함돼.</TermHelp></strong>
       <strong className="st-balance" data-status-net="">{won(snap.net)}</strong>
       <ShareButton kind="assets"/>
-      <div className="st-breakdown"><span><TermHelp label="자산 합계">원화 잔액, 원화로 환산한 외화 잔액, 보유 종목의 현재 평가액을 더한 금액이야.</TermHelp>
-        <b data-status-assets="">{won(snap.assetsTotal)}</b></span>
-        <span>갚을 돈 합계 <b>{won(snap.loanTotal)}</b></span></div>
+      <div className="st-breakdown">
+        <span>예금<b>{deposit}</b></span>
+        <span><TermHelp label="자산 합계">원화 잔액, 원화로 환산한 외화 잔액, 보유 종목의 현재 평가액을 더한 금액이야.</TermHelp>
+          <b data-status-assets="">{won(snap.assetsTotal)}</b></span>
+      </div>
     </section>
     <nav className="st-offices" aria-label="대출 창구">
       <button className="st-bank" data-act="tab" data-tab="credit" aria-label="은행 창구 열기">
@@ -57,7 +60,8 @@ function AssetOverview({state}) {
     </section>
     <section className="st-detail-group"><h2>소득 및 저축</h2>
       <dl className="st-data">
-        <Detail label={<TermHelp label="예금 이자">기본 일 {benefitPercent.format(baseDepositRate)}에 정신력 버프를 더해. 현재 일 {benefitPercent.format(dailyDepositRate(state.mental))}이고, 자정 직전 원화 잔액을 기준으로 입금돼.</TermHelp>}>{won(interest)}</Detail>
+        <Detail label="예금">{deposit}</Detail>
+        <Detail label={<TermHelp label="이자">기본 일 {benefitPercent.format(baseDepositRate)}에 정신력 버프를 더해. 현재 일 {benefitPercent.format(dailyDepositRate(state.mental))}이고, 자정 직전 원화 잔액을 기준으로 입금돼.</TermHelp>}>{won(interest)}</Detail>
         <Detail label="고정급">{won(recordedFixedPay(closedBill)??dailySalary(state))}</Detail>
         <Detail label="성과급">{won(performancePay)}</Detail>
         <Detail label="누적 소득">{won(earned)}</Detail>

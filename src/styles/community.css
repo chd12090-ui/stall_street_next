@@ -1,6 +1,4 @@
 .community-page{min-height:100%;background:var(--page);padding:var(--page-top) var(--page-gutter) var(--page-bottom);color:var(--px-ink);line-height:1.5}
-.community-person-icon{grid-column:1;display:block;flex:none;width:27px;height:27px}
-.community-person-icon .pixel-art{display:block}
 .community-avatar{width:27px;height:27px;border:1px solid var(--px-line);background:var(--px-soft)}
 
 #frame[data-chat-keyboard]{max-height:var(--chat-keyboard-height);align-self:start}
@@ -38,9 +36,9 @@ button.friend-chat-row:active{background:var(--px-hover)}
 .friend-presence[data-online=true]{background:#3b8150}
 .friend-chat-row>.friend-presence{align-self:start;margin:7px 3px 0 0}
 .friend-chat-group-icon .ico{--is:22px}
-.friend-chat-row :is(.community-person-icon,.community-avatar){width:40px;height:40px}
+.friend-chat-row .community-avatar{width:40px;height:40px}
 .friend-chat-thread-title{flex:1}
-.friend-chat-thread-title :is(.friend-chat-group-icon,.community-person-icon,.community-avatar){width:32px;height:32px}
+.friend-chat-thread-title :is(.friend-chat-group-icon,.community-avatar){width:32px;height:32px}
 .friend-chat-thread-title .friend-chat-group-icon .ico{--is:18px}
 .friend-chat-thread-name{display:grid;grid-template-columns:minmax(0,max-content) auto;align-items:center;column-gap:8px;min-width:0;line-height:1.25}
 #frame .friend-chat-thread-name h1{font:750 var(--section-title)/1.25 var(--ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

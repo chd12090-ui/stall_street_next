@@ -6,6 +6,7 @@ import {stocks,symbolIndex} from '../game/securities-data.mjs';
 import {botCompanyShares} from '../game/spy-snapshot.mjs';
 import {testFriends} from '../game/test-friends.mjs';
 import {progressSql} from './room-progress.mjs';
+import {readChatBody} from './friend-chat.mjs';
 
 export const companyOwnershipPath='/api/friends/ownership';
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}});
@@ -45,8 +46,28 @@ export function recordCompanyVictory(db,member,capturedAt,{sync=false}={}){
     member.id,sync?capturedAt:null,member.progressId??'');
 }
 
+async function claimCompanyChair(request,db,member){
+  if(request.headers.get('sec-fetch-site')==='cross-site'||!request.headers.get('content-type')?.startsWith('application/json'))
+    return reply({error:'게임 안에서 다시 시도해 줘.'},403);
+  const body=await readChatBody(request);
+  if(body?.action!=='claim')return reply({error:'회장 취임 요청을 확인해 줘.'},400);
+  // Store the appointment in the same record that established eligibility.
+  const {meta}=await db.prepare(`
+    WITH eligible AS (
+      SELECT '$['||winner.key||'].claimed' AS path
+      FROM friend_company_victories, json_each(winners) AS winner
+      WHERE room_code=?1 AND json_extract(winner.value,'$.number')=?2
+    )
+    UPDATE friend_company_victories
+    SET winners=json_set(winners,(SELECT path FROM eligible),1)
+    WHERE room_code=?1 AND EXISTS (SELECT 1 FROM eligible) AND ${progressSql('?3')}=?4
+  `).bind(member.code,member.number,member.id,member.progressId).run();
+  return meta.changes?reply({chair:'claimed'}):reply({error:'회장이 될 수 있는 조건을 아직 충족하지 못했어.'},409);
+}
+
 export async function serveCompanyOwnership(request,db,now,member){
   if(!member)return reply({error:'게임 방에서 지분을 확인해 줘.'},403);
+  if(request.method==='POST')return claimCompanyChair(request,db,member);
   if(request.method!=='GET')return reply({error:'지원하지 않는 요청이야.'},405);
   const raw=new URL(request.url).searchParams.get('week');
   if(raw!==null&&(!/^[1-9]\d*$/.test(raw)||!Number.isSafeInteger(Number(raw))))return reply({error:'주차를 확인해 줘.'},400);
@@ -64,6 +85,9 @@ export async function serveCompanyOwnership(request,db,now,member){
     db.prepare('SELECT day,issued,rule,winners FROM friend_company_victories WHERE room_code=?').bind(member.code),
   ]);
   const result=outcome.results[0];
-  const victory=result?{...result,winners:JSON.parse(result.winners).map(({number,name,...winner})=>({...winner,name:displayNickname(name,number)}))}:null;
-  return reply({openingDay,period,victory,members:register.results.map(m=>({...m,own:Boolean(m.own),nickname:displayNickname(m.nickname,m.number)}))});
+  const winners=result?JSON.parse(result.winners):[];
+  const eligible=winners.find(winner=>winner.number===member.number);
+  const chair=eligible?(eligible.claimed?'claimed':'available'):null;
+  const victory=result?{...result,winners:winners.map(({id,number,name,shares})=>({id,name:displayNickname(name,number),shares}))}:null;
+  return reply({openingDay,period,victory,chair,members:register.results.map(m=>({...m,own:Boolean(m.own),nickname:displayNickname(m.nickname,m.number)}))});
 }

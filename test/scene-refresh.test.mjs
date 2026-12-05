@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ECON,estimatedDepositInterest,grossAssets,initial,netWealth,reconcileFinancialMood,takeDeskLoan} from '../src/game/market.mjs';
+import {ECON,estimatedDepositInterest,exchangeable,grossAssets,initial,netWealth,placeOrder,reconcileFinancialMood,takeDeskLoan} from '../src/game/market.mjs';
 import {rollDeskRate} from '../src/game/loan-desk.mjs';
 import {characterPoses,homeHandOrigin,whenHomePoseReady,petDuration} from '../src/game/player-character.mjs';
 import {setBankDesk} from '../src/game/credit-view.mjs';
@@ -8,7 +8,7 @@ import {gameTime} from '../src/game/clock-calendar.mjs';
 import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 const {BankPage,DeskPage,FinanceBody}=await loadJsx(new URL('../src/ui/finance.jsx',import.meta.url));
 const {HomePage,HomeHud,HomeCharacter,GameClockSheet,AssetsPage,MentalBody,DayReview}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url));
-import {fmtMoney} from '../src/game/world.mjs';
+import {fmtMoney,symbolIndex} from '../src/game/world.mjs';
 
 test('home updates headlines, day and fortune while keeping the same artwork and pet target',()=>{
   const state={...initial(),day:0,openingDay:0,mental:75}, options={latest:{id:'old',title:'이전 기사',category:'stock'}};
@@ -38,19 +38,25 @@ test('home updates headlines, day and fortune while keeping the same artwork and
   assert.doesNotMatch(after,/analysis-archive|분석 메모/);
 });
 
-test('the bathroom places net assets before the day shortcut and the workshop has no clock',()=>{
+test('the bathroom and asset screen show spendable won after reservations and the workshop has no clock',()=>{
   const state=initial();
   assert.equal(rollDeskRate(state,()=>0),'');
   assert.equal(takeDeskLoan(state,1_000_000),'');
+  assert.equal(placeOrder(state,symbolIndex.MOON,40,20_000),'');
+  state.wallets.USD=100;
   assert.ok(netWealth(state)<grossAssets(state));
+  const available=exchangeable(state,'KRW');
+  assert.ok(available<state.cash&&available!==netWealth(state));
   const home=renderView(HomePage,{state,options:{}});
   const assets=renderView(AssetsPage,{state,view:'overview'});
-  const amount=fmtMoney(netWealth(state));
-  const netCard=home.match(/data-tab="assets" aria-label="내 순자산 ([^"]+)">(.+?)<\/button>/);
-  assert.equal(netCard?.[1],amount);
-  assert.match(netCard[2],/i-coin[^>]*><\/i><strong/);
-  assert.ok(netCard[2].includes('data-pov-net="">'+amount));
-  assert.ok(assets.includes('data-status-net="">'+amount));
+  const amount=fmtMoney(available);
+  const depositCard=home.match(/data-tab="assets" aria-label="예금 ([^"]+)">(.+?)<\/button>/);
+  assert.equal(depositCard?.[1],amount);
+  assert.match(depositCard[2],/i-coin[^>]*><\/i><strong/);
+  assert.ok(depositCard[2].includes('data-pov-deposit="">'+amount));
+  assert.ok(assets.includes('<span>예금<b>'+amount+'</b></span><span>'));
+  assert.ok(assets.includes('<dt>예금</dt><dd>'+amount+'</dd>'));
+  assert.ok(assets.includes('data-status-net="">'+fmtMoney(netWealth(state))));
   assert.match(assets,/<h1>자산<\/h1><nav class="section-switch" aria-label="자산 메뉴"><button[^>]*data-value="overview" aria-current="page"><i[^>]*class="ico i-coin"><\/i>자산<\/button>/);
   const summary=home.match(/<div class="pov-summary">(.+?)<\/div>/)?.[1];
   assert.match(summary,/data-tab="assets".*?data-act="game-clock" aria-haspopup="dialog"/);
@@ -63,7 +69,7 @@ test('the bathroom places net assets before the day shortcut and the workshop ha
   assert.match(bathroom,/aria-label="게임 시간 정보 · Day 1"><b data-pov-day="">Day 1<\/b>/);
   assert.doesNotMatch(bathroom,/<time\b/);
   const workshop=renderView(HomeHud,{state:live,workshop:true});
-  assert.doesNotMatch(workshop,/pov-summary|data-pov-net|data-pov-day|<time\b|data-act="(?:mental|spending|game-clock)"/);
+  assert.doesNotMatch(workshop,/pov-summary|data-pov-deposit|data-pov-day|<time\b|data-act="(?:mental|spending|game-clock)"/);
   assert.match(workshop,/data-pov-investment=""/);
   const {day}=gameTime(Date.UTC(2026,11,4,14,40));
   const clock=renderView(GameClockSheet,{state:{...live,day,openingDay:day-1,cursor:284,wallMinute:23*60+40}});

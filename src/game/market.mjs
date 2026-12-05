@@ -6,8 +6,6 @@ import {borrowAtDesk,clearDeskLoan,closeLoanDeskDay,deskLoanBalance,loadableLoan
 import {accountTick,civilDate,continuousTradingDay,gameDayStart,gameTimestamp,marketClock,marketElapsed,tradeKey,usesKst,weekdayIndex} from './clock-calendar.mjs';
 import {marketPrints} from './market-ticks.mjs';
 import {previousListingCounts,tapePrice,nyangUnitsPerLegacyCoin} from './securities-data.mjs';
-import {testFriends} from './test-friends.mjs';
-import {botDayProfit} from './spy-snapshot.mjs';
 import {dailySalary,startingDailySalary,validSalaryRecord} from './salary-negotiation.mjs';
 import {validRehabilitationSave} from './rehabilitation-record.mjs';
 import {validHomePetRecovery} from './home-pet-recovery.mjs';
@@ -887,11 +885,6 @@ export function nextDay(s){
       if(!s.credit.loan)s.credit.used=false;
     }
   }
-}
-export function rivals(count,settledDays=null){
-  const dates=settledDays??Array.from({length:count},(_,i)=>i);
-  return testFriends.map(friend=>({key:friend.room,name:friend.name,avatar:friend.avatar,
-    profit:dates.reduce((sum,day)=>sum+botDayProfit(friend,day),0)}));
 }
 export function loadable(s){
   const live=s?.version===3&&usesKst(s);

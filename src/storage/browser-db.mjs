@@ -85,9 +85,6 @@ export function withLocalDb(task) {
   });
 }
 
-// Loads sql.js and opens the database ahead of the first API call.
-export const warmUpLocalDb = () => withLocalDb(() => {});
-
 // Downloads-ready copy of the SQLite file (open it with any SQLite viewer).
 export const exportLocalDb = () => withLocalDb(async () => current.engine.export());
 

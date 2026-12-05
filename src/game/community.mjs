@@ -17,7 +17,7 @@ export const chatCode=input=>{
 };
 
 export function communityRoute(id){
-  return id==='rank'||id==='chat'||id==='ownership'||testFriend(id)?id:'';
+  return id==='chat'||id==='ownership'||testFriend(id)?id:'';
 }
 
 async function requestChat(code='',body=null,before=null){
@@ -134,14 +134,6 @@ export function groupFallback(){
 
 function otherRoomMembers() {
   return (snapshot?.members??[]).filter(member=>!member.own);
-}
-
-export function roomObservers() {
-  const room=getRoomSession();
-  if(room?.mode!=='multiplayer'||room.code!==snapshot?.code)return [];
-  return otherRoomMembers().map(member=>({
-    key:'member-'+member.number,name:member.nickname,avatar:member.avatar??0,roomMember:true,rank:null,
-  }));
 }
 
 // The transport and React views share the same room snapshot and storage keys.
