@@ -137,6 +137,12 @@ test('both desks keep their stable scene separate from bank navigation and chang
   assert.match(intimidation,/친구의 정신력을 25점 낮춰\. 친구는 다음 날 알게 돼\./);
   assert.match(intimidation,/<div class="desk-service-quote"><div class="desk-service-target">.*<\/div><dl class="desk-service-cost"><div><dt>이용 비용<\/dt><dd>3,000,000원<\/dd><\/div><\/dl><\/div><dl class="desk-service-available"><div><dt>사용 가능한 돈<\/dt><dd>20,000,000원<\/dd>/);
   assert.doesNotMatch(intimidation,/정산보고서|비용은 기본|게임 시간 기준 4일/);
+  const spy=renderView(FinanceBody,{state,kind:'desk-spy',modal:{stage:'form',archive:[]}});
+  assert.match(spy,/desk-service-quote.*desk-service-target.*desk-service-cost.*desk-service-available/);
+  assert.doesNotMatch(spy,/spy-archive|보관한 보고서|아직 발급한/);
+  const archive=renderView(FinanceBody,{state,kind:'desk-spy',modal:{stage:'archive',archive:[]}});
+  assert.match(archive,/아직 발급한 보고서가 없어/);
+  assert.doesNotMatch(archive,/대상 친구|결제하고 보고서 발급/);
 });
 
 test('the mental sheet updates its scoring, calculation popup, perks and recovery availability',()=>{

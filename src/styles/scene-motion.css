@@ -87,6 +87,71 @@
 .workshop-pet-hand{position:absolute;z-index:1;width:0;pointer-events:none}
 .workshop-pet-hand svg{display:block;width:100%;height:auto;overflow:visible}
 .pov-pet-hand{opacity:0}
+[data-home-pet-coat="1"]{
+  --pet-fur:#8a98a0;--pet-shade:#5b6d7d;--pet-muzzle:#babcad;--pet-highlight:#70828d;
+  --pet-tabby:none;--pet-smoke:#5b6d7d
+}
+[data-home-pet-coat="2"]{
+  --pet-fur:#ebdac2;--pet-shade:#ad7855;--pet-muzzle:#f4e7d3;--pet-highlight:#c4ae96;
+  --pet-tabby:none;--pet-calico:#ad7855;--pet-calico-dark:#57515d;--pet-tail-shade:var(--pet-calico-dark)
+}
+[data-home-pet-coat="3"]{
+  --pet-fur:#424a50;--pet-shade:#30383e;--pet-muzzle:#eee5d0;--pet-highlight:#b6aa96;
+  --pet-tabby:none;--pet-tuxedo:var(--pet-muzzle);--pet-eye:#262b2e;--pet-eye-glint:#d7bb82
+}
+.pov-pet-sprite[data-pet-reaction="tail"]{--home-idle-tail:0}
+.pov-pet-sprite[data-pet-reaction="tail"] .home-cat-frames{animation-play-state:paused}
+.pov-pet-sprite[data-pet-reaction="tail"] .pov-pet-body{animation:none}
+.home-pet-tail-strip{transform-box:view-box;animation:home-pet-tail-draw var(--tail-time) step-end both}
+@keyframes home-pet-tail-draw{
+  0%,10%,19.5%,28%,97.5%,100%{transform:translateX(0)}
+  5%,24%{transform:translateX(-100%)}
+  14.5%,31%{transform:translateX(-200%)}
+  33%,95%{transform:translateX(-300%)}
+  38%,92.5%{transform:translateX(-400%)}
+  41.5%,89%{transform:translateX(-500%)}
+  46%,84%{transform:translateX(-600%)}
+  51%{transform:translateX(-700%)}
+}
+:is([data-pet-reaction="notice"],[data-pet-reaction="recover"]) .pov-pet-body>svg{
+  transform-origin:var(--cat-support);animation:home-pet-gather-weight var(--shift-time) ease-in both
+}
+[data-pet-reaction="recover"] .pov-pet-body>svg{animation-direction:reverse}
+:is([data-character-pose="3"],[data-character-pose="5"]){--gather-height:1.12}
+@keyframes home-pet-gather-weight{0%,38%{transform:none}100%{transform:scale(1.04,var(--gather-height,.85))}}
+.home-pet-strides{animation:home-pet-stride var(--stride-time) steps(4,end) infinite}
+.home-pet-walk-body{animation:home-pet-step var(--stride-time) step-end infinite}
+@keyframes home-pet-stride{to{transform:translateX(-108px)}}
+@keyframes home-pet-step{0%,50%{transform:none}25%,75%{transform:translateY(1px)}}
+.home-pet-travel{--stride-time:410ms;transform-origin:0 0;animation:home-pet-walk-out var(--travel-time) linear both}
+.home-pet-travel[data-return]{animation-direction:reverse}
+@keyframes home-pet-walk-out{
+  0%{transform:translate(0,0) scale(1,.86)}
+  9%{transform:translate(calc(var(--walk-x) * .045),var(--hop)) scale(1)}
+  23%{transform:translate(calc(var(--walk-x) * .16),calc(var(--floor) + var(--walk-y) * .04)) scale(1.03)}
+  57%{transform:translate(calc(var(--walk-x) * .51),calc(var(--floor) * .5 + var(--walk-y) * .40)) scale(1.13)}
+  100%{transform:translate(var(--walk-x),var(--walk-y)) scale(1.3)}
+}
+.home-pet-peek{
+  position:absolute;z-index:1;inset:0 0 var(--home-nav-overlap);overflow:hidden;pointer-events:none
+}
+.home-pet-peek-rise{
+  position:absolute;inset:0;--offscreen:calc(100% - var(--face-top) + 4px);
+  animation:home-pet-lean-in var(--peek-time) both
+}
+.home-pet-peek-rise svg{position:absolute;inset-inline:0;top:var(--face-top);display:block;width:100%;height:auto;overflow:visible}
+@keyframes home-pet-lean-in{
+  0%,5%{transform:translateY(var(--offscreen));animation-timing-function:cubic-bezier(.32,0,.28,1)}
+  20%,32%{transform:translateY(var(--ear-peek));animation-timing-function:cubic-bezier(.38,0,.26,1)}
+  64%,83%{transform:translateY(0);animation-timing-function:cubic-bezier(.48,0,.66,1)}
+  100%{transform:translateY(var(--offscreen))}
+}
+@media(prefers-reduced-motion:reduce){
+  .home-pet-peek-rise,[data-pet-reaction] .pov-pet-body>svg{animation:none}
+  /* Two still frames keep the reveal in sync with its sound in reduced motion. */
+  .home-pet-tail-strip{animation-name:home-pet-tail-still;animation-duration:var(--tail-time)!important}
+}
+@keyframes home-pet-tail-still{0%{transform:none}21.5%,100%{transform:translateX(-700%)}}
 .pov-pet-hand .pet-open{opacity:calc(1 - var(--fingers-closed,0))}
 .pov-pet-hand .pet-contact{opacity:var(--fingers-closed,0)}
 .petting .pov-pet-hand{animation:pet-hand-pass var(--pet-duration) ease-in-out both,pet-fingers var(--pet-duration) step-end both}

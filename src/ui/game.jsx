@@ -87,7 +87,12 @@ function Dialog(props){
       {modal.profileKey&&<div className="rank-profile-overlay"><FriendProfileSheet state={state} personKey={modal.profileKey}/></div>}
     </>;
     case 'chat-invite':return <Sheet title="친구 초대"><InviteBody/></Sheet>;
-    case 'desk-spy':return <Sheet title={modal.report?'염탐 보고서':'염탐하기'} theme="counter-sheet desk-service-sheet spy-sheet">{finance}</Sheet>;
+    case 'desk-spy':{
+      const archive=modal.stage==='archive';
+      return <Sheet title={modal.report?'염탐 보고서':archive?'염탐한 보고서':'염탐하기'} theme="counter-sheet desk-service-sheet spy-sheet"
+        actions={!modal.report&&<button type="button" className="ui-control ui-compact spy-view-button" data-act={archive?'spy-form':'spy-archive'}>
+          {archive?'염탐하기':'염탐한 보고서'}</button>}>{finance}</Sheet>;
+    }
     case 'desk-intimidation':return <>
       <img className="desk-intimidation-art" src="/art/pixel/loan-office-intimidation.webp" width="88" height="49" alt="" draggable="false"/>
       <Sheet title="협박하기" theme="counter-sheet desk-service-sheet intimidation-sheet">{finance}</Sheet>

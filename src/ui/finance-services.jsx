@@ -6,14 +6,13 @@ import {spyWindowMs} from '../game/desk-charges.mjs';
 import {spyOffer,reportName,reportTime} from '../game/desk-reports.mjs';
 import {intimidationOffer} from '../game/desk-intimidation.mjs';
 import {CompanyMark,Select} from './exchange-controls.jsx';
+import {TermHelp} from './controls.jsx';
 
 const quantity=n=>Math.abs(n).toLocaleString('ko-KR',{maximumFractionDigits:8});
 
 function ServiceForm({offer}){
   const {id,description,targets,selected,cost,available,terms,status,success,action,disabled,quoted}=offer;
   const targetId=id+'-target';
-  const isIntimidation=id==='intimidation';
-  const balanceLine=<div><dt>사용 가능한 돈</dt><dd>{fmtMoney(available)}</dd></div>;
   return <form id={id+'-form'} className="desk-service-form">
     <p className="desk-service-description">{description}</p>
     <div className="desk-service-quote">
@@ -21,11 +20,10 @@ function ServiceForm({offer}){
         <Select aria-label="대상 친구" id={targetId} name="target" value={selected}>{targets.map(({value,label})=><option key={value} value={value}>{label}</option>)}</Select>
       </div>
       <dl className="desk-service-cost">
-        <div><dt>이용 비용</dt><dd>{fmtMoney(cost)}</dd></div>
-        {!isIntimidation&&balanceLine}
+        <div><dt>{terms?<TermHelp label="이용 비용">{terms}</TermHelp>:'이용 비용'}</dt><dd>{fmtMoney(cost)}</dd></div>
       </dl>
     </div>
-    {isIntimidation?<dl className="desk-service-available">{balanceLine}</dl>:<p className="desk-service-terms">{terms}</p>}
+    <dl className="desk-service-available"><div><dt>사용 가능한 돈</dt><dd>{fmtMoney(available)}</dd></div></dl>
     {status&&<p className="desk-service-status" role="status">{status}</p>}
     {success&&<p className="desk-service-description" role="status">{success}</p>}
     <button type="submit" className="btn primary full" data-cost={quoted?cost:undefined} disabled={disabled}>{action}</button>
@@ -34,11 +32,12 @@ function ServiceForm({offer}){
 
 function SpyArchive({state,modal}){
   const reports=[...(state.botSpyReports??[]),...modal.archive].sort((a,b)=>b.issuedAt-a.issuedAt);
-  return <section className="spy-archive"><h3>보관한 보고서</h3>
+  return <section className="spy-archive" aria-label="보고서 목록">
     {reports.map(report=><button key={report.id} type="button" className="spy-file" data-act="spy-read" data-value={report.id}>
       <i className="ico i-receipt" aria-hidden="true"/><span><b>{reportName(report)}</b><small>{reportTime(state,report.issuedAt)}</small></span><span className="spy-file-read">열기</span></button>)}
     {!reports.length&&!modal.loadingArchive&&!modal.archiveError&&<p className="spy-empty">아직 발급한 보고서가 없어.</p>}
     {modal.loadingArchive&&<p className="spy-empty" role="status">보관함을 불러오는 중…</p>}
+    {modal.readError&&<p className="spy-empty" role="status">{modal.readError}</p>}
     {modal.archiveError&&<button type="button" className="btn light full" data-act="spy-load">보관함 다시 불러오기</button>}
     {modal.more&&!modal.loadingArchive&&!modal.archiveError&&<button type="button" className="btn light full" data-act="spy-load">이전 보고서 더 보기</button>}
   </section>;
@@ -70,7 +69,7 @@ function SpyReport({state,report}){
           <span className="spy-asset"><strong>{stock.name}</strong><small>{reportTime(state,row.at)}</small></span>
           <span className="spy-amount"><b>{quantity(row.qty)}{quantityUnit(i)}</b><small>{price}</small></span></li>;
       })}</ul>:<p className="spy-empty">이 기간에 체결된 거래가 없어.</p>}
-    </ReportSection></article><button type="button" className="btn light full spy-back" data-act="spy-back">보관함으로</button></>;
+    </ReportSection></article><button type="button" className="btn light full spy-back" data-act="spy-archive">보고서 목록으로</button></>;
 }
 const useCommittedOffer=typeof document==='undefined'?useEffect:useLayoutEffect;
 function SpyService({state,modal,view}){
@@ -80,10 +79,11 @@ function SpyService({state,modal,view}){
     modal.target=offer.selected;
     modal.offer={target:offer.selected,assets:offer.assets,cost:offer.cost};
   },[modal,offer.selected,offer.assets,offer.cost]);
-  return <><ServiceForm offer={offer}/><SpyArchive state={state} modal={modal}/></>;
+  return <ServiceForm offer={offer}/>;
 }
 export function DeskServices({state,modal,view,kind}){
   if(kind==='desk-intimidation')return <ServiceForm offer={intimidationOffer(view,state,netWealth(state),exchangeable(state,'KRW'),modal)}/>;
   if(modal.report)return <SpyReport state={state} report={modal.report}/>;
+  if(modal.stage==='archive')return <SpyArchive state={state} modal={modal}/>;
   return <SpyService state={state} modal={modal} view={view}/>;
 }

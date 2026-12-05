@@ -10,17 +10,20 @@ const poseFrames={
   6:['cat','home-bristle','home-hiss'],
 };
 
-export function HomePoseArt({pose,avatar,children}){
+export function HomePoseArt({pose,avatar,tail,children}){
   const url=playerPoseSrc(pose.id,avatar);
+  const tailCrossesLegs=pose.id==='6';
   return <>
     <use href={url+'#'+(pose.fixture??'fixture')}/>
     <g className="pov-pet-body" style={{'--cat-support':`${pose.support[0]}px ${pose.support[1]}px`}}>
+      {!tailCrossesLegs&&tail}
       {/* Held props share the cat's frames. The fixture has its own layer. */}
       <svg width={pose.width} height={pose.height} viewBox={`0 0 ${pose.width} ${pose.height}`}
         overflow="hidden" shapeRendering="crispEdges" aria-hidden="true">
         <g className="home-cat-frames">{poseFrames[pose.id].map((id,index)=>
           <use key={id} x={index*pose.width} href={url+'#'+id}/>)}</g>
       </svg>
+      {tailCrossesLegs&&tail}
       {children}
     </g>
     {pose.phoneOnSeat&&<use href={url+'#phone'}/>}

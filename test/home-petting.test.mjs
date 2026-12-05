@@ -1,16 +1,53 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createElement} from 'react';
 import {initial} from '../src/game/market.mjs';
 import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 const {BankPage,DeskPage}=await loadJsx(new URL('../src/ui/finance.jsx',import.meta.url));
 const {HomeCharacter}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url));
-const {StallIllustration}=await loadJsx(new URL('../src/ui/home-art.jsx',import.meta.url));
+const {HomePetScene,HomePetTail}=await loadJsx(new URL('../src/ui/home-pet.jsx',import.meta.url));
+const {HomePoseArt,StallIllustration}=await loadJsx(new URL('../src/ui/home-art.jsx',import.meta.url));
 const {CharacterPreviewDialog}=await loadJsx(new URL('../src/ui/extras.jsx',import.meta.url));
 const {ShopSheet}=await loadJsx(new URL('../src/ui/shop.jsx',import.meta.url));
 import {characterPose,characterPoses,homeHandOrigin,petCharacter,petDuration} from '../src/game/player-character.mjs';
 
 const frames=html=>html.match(/<g class="home-cat-frames">(.+?)<\/g>/)?.[1];
+
+test('every coat and pose keep their expression for the tail and use the shared visit sprites',()=>{
+  const art=path=>readFileSync(new URL('../public'+path,import.meta.url),'utf8');
+  const sprite=art('/art/player/home-pet.svg');
+  for(const [,id] of sprite.matchAll(/href="#([^"]+)"/g))assert.ok(sprite.includes('id="'+id+'"'));
+  for(const pose of characterPoses){
+    const tail=createElement(HomePetTail,{pose,duration:2300});
+    const tailArt=renderView(HomePetTail,{pose,duration:2300});
+    for(const [,id] of tailArt.matchAll(/home-pet\.svg#([^"]+)"/g))assert.ok(sprite.includes('id="'+id+'"'),id);
+    assert.match(tailArt,/#tail-rest.*#tail-in.*#tail-out.*#tail-tuck.*#tail-pistol.*#tail-tip.*#tail-hold/);
+    for(const [avatar,coat] of ['','smoke/','calico/','tuxedo/'].entries()){
+      const poseArt='/art/player/'+coat+'pose-'+pose.id+'.svg';
+      const idle=frames(renderView(HomePoseArt,{pose,avatar}));
+      const sceneWithTail=renderView(HomePoseArt,{pose,avatar,tail});
+      assert.equal(frames(sceneWithTail),idle);
+      assert.equal(sceneWithTail.indexOf('class="home-pet-tail"')>sceneWithTail.indexOf('class="home-cat-frames"'),pose.id==='6');
+      assert.ok(art(poseArt).includes('var(--home-idle-tail,1)'));
+      for(const phase of ['notice','gather','leave','peek','return','settle','recover']){
+        const scene=renderView(HomePetScene,{pose,avatar,phase});
+        for(const [,url,id] of scene.matchAll(/href="([^"#]+)#([^"]+)"/g))assert.ok(art(url).includes('id="'+id+'"'),url+'#'+id);
+        assert.ok(!scene.includes('#tail-pistol'));
+        if(phase==='notice'||phase==='recover')assert.equal(frames(scene),idle);
+        if(phase==='leave'||phase==='return'){
+          assert.equal((scene.match(/#feet-[a-d]/g)??[]).length,4);
+          assert.equal((scene.match(phase==='leave'?/#front-cat/g:/#back-cat/g)??[]).length,1);
+        }
+        if(phase==='peek'){
+          assert.match(scene,/#porcelain/);
+          assert.ok(scene.includes(poseArt+(pose.seated?'#phone"':'#dropped-phone"')));
+          assert.doesNotMatch(scene,/#cat|#feet-|#fixture/);
+        }
+      }
+    }
+  }
+});
 
 test('anger sits between weeping and exhaustion in automatic and manual previews',()=>{
   const samples=[[100,'1'],[80,'1'],[79,'2'],[60,'2'],[59,'3'],[40,'3'],[39,'4'],[20,'4'],

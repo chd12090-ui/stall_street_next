@@ -1,12 +1,12 @@
 <svg shape-rendering="crispEdges" width="220" height="172" viewBox="0 0 220 172" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g id="fixture">
 <g data-part="floor-shadow" fill="#36493D" opacity=".34">
-  <path data-part="pedestal-cast" transform="translate(80 0)" d="M24 131H31V128H76V126H88V125H98V123H112V122H121V124H124V127H120V130H111V132H102V135H100V140H95V142H89V145H38V144H30V142H26V139H23V136H24Z"/>
+  <path id="pedestal-cast" data-part="pedestal-cast" transform="translate(80 0)" d="M24 131H31V128H76V126H88V125H98V123H112V122H121V124H124V127H120V130H111V132H102V135H100V140H95V142H89V145H38V144H30V142H26V139H23V136H24Z"/>
   <path data-part="cat-cast" d="M72 132H104V134H110V136H112V138H120V136H118V134H122V136H136V138H178V140H172V142H174V144H168V146H154V148H136V146H126V148H128V150H132V154H130V156H126V158H106V154H108V152H110V150H112V148H104V152H102V154H88V152H86V150H88V148H94V146H96V144H80V146H74V148H72V150H76V154H74V156H70V158H50V154H36V152H34V150H36V148H46V146H48V144H40V146H34V148H20V150H10V146H14V144H18V142H24V140H34V138H52V136H62V134H72Z"/>
-  <path data-part="phone-shadow" transform="translate(136 145)" d="M2 5H24V4H29V6H33V8H35V11H37V15H36V17H33V18H11V17H7V15H4V12H2Z"/>
+  <path id="phone-shadow" data-part="phone-shadow" transform="translate(136 145)" d="M2 5H24V4H29V6H33V8H35V11H37V15H36V17H33V18H11V17H7V15H4V12H2Z"/>
 </g>
 <!-- Porcelain revealed when the cat narrows. -->
-<g data-part="porcelain" transform="translate(80 0)">
+<g id="porcelain" data-part="porcelain" transform="translate(80 0)">
   <!-- Porcelain uses the same four-unit pixel steps as the cat. -->
   <path fill="#CED2BA" d="M64 0H132V4H136V12H132V48H128V74H60V12H56V4H64Z"/>
   <path fill="#E6E2C5" d="M64 12H124V48H120V68H64Z M64 0H132V4H136V8H60V4H64Z"/>
@@ -16,7 +16,7 @@
   <path fill="#E6E2C5" d="M0 72H4V68H96V64H128V68H132V76H124V80H112V84H16V80H8V76H0Z M28 132H92V136H28Z"/>
   <path fill="#CED2BA" d="M16 72H88V76H16Z"/>
 </g>
-<g data-part="dropped-phone" transform="translate(136 145)">
+<g id="dropped-phone" data-part="dropped-phone" transform="translate(136 145)">
 <path fill="#3F4D47" d="M0 0H26V2H29V4H31V7H34V15H7V13H4V11H2V8H0Z"/>
 <path fill="#697D71" d="M0 0H26V2H29V4H31V7H34V12H7V10H4V8H2V5H0Z"/>
 <path fill="#293C34" d="M4 2H8V5H4Z M9 4H12V7H9Z"/>
@@ -26,7 +26,7 @@
 <g id="hindlegs" data-part="body">
 <path fill="#C3986B" d="M7 33H8V31H9V24H13V27H12V34H11V35H7Z M20 33H21V24H25V27H24V31H23V33H24V35H20Z"/>
 </g>
-<g data-part="body">
+<g data-part="body" opacity="var(--home-idle-tail,1)">
 <path fill="#DBB27E" d="M0 24H1V22H2V21H1V20H2V18H3V17H4V16H5V15H6V14H7V13H10V16H9V19H8V23H7V27H6V29H5V30H4V31H3V32H2V33H0V28H1V25H0Z"/>
 <path fill="#AC8059" d="M0 30H4V31H3V32H2V33H0Z M1 23H4V24H5V26H2V25H1Z"/>
 </g>
@@ -46,7 +46,7 @@
 </g>
 </g>
 <defs data-home-idle="">
-  <g id="tail-swish" data-part="body">
+  <g id="tail-swish" data-part="body" opacity="var(--home-idle-tail,1)">
     <path fill="#DBB27E" d="M7 13h3v5H9v3H7v3H5v2H2v1H0v-4h2v-3h2v-3h1v-2h2z"/>
     <path fill="#AC8059" d="M0 24h3v2H2v1H0z M4 19h2v2H4z"/>
   </g>

@@ -107,6 +107,55 @@ export function recording(path) {
   };
 }
 
+const petReactionSamples = {
+  tail: recording('/audio/pet-draw.wav'),
+  peek: recording('/audio/pet-sniff.wav'),
+};
+let petReactionVersion = 0, petReactionVoice;
+
+export function preparePetReactionAudio() {
+  if (muted || globalThis.document?.hidden) return;
+  for (const sample of Object.values(petReactionSamples)) {
+    void sample(context).catch(() => {});
+  }
+}
+
+export function stopPetReactionAudio() {
+  petReactionVersion++;
+  if (!petReactionVoice) return;
+  petReactionVoice.onended = null;
+  petReactionVoice.stop();
+  petReactionVoice.disconnect();
+  petReactionVoice = null;
+}
+
+export async function playPetReactionAudio(phase, delayMs, phaseMs) {
+  stopPetReactionAudio();
+  if (muted || globalThis.document?.hidden) return;
+  const version = petReactionVersion;
+  const phaseStart = performance.now();
+  try {
+    const ctx = gameAudioContext();
+    if (!ctx) return;
+    const ready = ctx.state === 'running' ? undefined : resumeAudio(ctx);
+    const [sample] = await Promise.all([petReactionSamples[phase](ctx), ready]);
+    if (version !== petReactionVersion || muted || globalThis.document?.hidden || ctx.state !== 'running') return;
+    // Preserve the first transient after a late load, while the clip still fits the gesture.
+    const elapsed = performance.now() - phaseStart;
+    const start = Math.max(delayMs, elapsed);
+    if (start + sample.duration * 1000 > phaseMs) return;
+    const source = ctx.createBufferSource();
+    source.buffer = sample;
+    source.connect(master);
+    source.onended = () => {
+      source.disconnect();
+      if (petReactionVoice === source) petReactionVoice = null;
+    };
+    source.start(ctx.currentTime + (start - elapsed) / 1000);
+    petReactionVoice = source;
+  } catch { /* Petting still works when audio is unavailable. */ }
+}
+
 export const feverSample = recording('/rhythm/fever.mp3');
 export const workshopMuteKey = 'stall-rhythm:muted';
 let workshopUpgradeVoices;
@@ -580,6 +629,7 @@ export function muteGame(value) {
     if (muted) {
       patRequest++;
       for (const source of patVoices) stopPat(source);
+      stopPetReactionAudio();
       stopWorkshopUpgradeAudio();
       stopPaperAudio();
       stopRitualAudio();

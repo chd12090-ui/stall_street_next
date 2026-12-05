@@ -38,7 +38,7 @@ import {watchGameAd} from './recovery-ad.mjs';
 import {mentalBenefits,recoverByFocusing} from './mental-rules.mjs';
 import {assemblyPay,negotiateSalary,negotiationAdSeconds,salaryQuote,todaysNegotiation} from './salary-negotiation.mjs';
 import {applyForRehabilitation,leaveRehabilitationSession,rehabilitationView,startRehabilitationRound,stopRehabilitationRound} from './rehabilitation.mjs';
-import {afterHomePat} from './home-pet-recovery.mjs';
+import {afterHomePat,homePatReaction} from './home-pet-recovery.mjs';
 import {claimHomeGift} from './home-gift.mjs';
 import {recordWorkshopShift} from './workshop-wages.mjs';
 import {workshopInvestment} from './workshop-investment.mjs';
@@ -1116,8 +1116,9 @@ function patHomeCat(button){
     if(state.day!==day)return;
     const next=afterHomePat(state);
     if(!next||!save(next,{syncPortfolio:false}))return;
-    const gained=next.mental>state.mental;
+    const gained=next.mental>state.mental,reaction=homePatReaction(state,next);
     state=next;
+    if(reaction&&button.isConnected)button.dispatchEvent(new CustomEvent('home-pet-reaction',{bubbles:true,detail:reaction}));
     if(gained){
       beep('petRecovery');
       if(tab==='home')renderScreen();
@@ -1367,38 +1368,50 @@ function redrawSpy(active,toTop=false){
     overlay.querySelector('#dialog-title').focus({preventScroll:true});
   }
 }
-async function loadSpyArchive(active){
+async function loadSpyArchive(active,older=false){
   if(active?.type!=='desk-spy'||active.loadingArchive)return;
   active.loadingArchive=true;active.archiveError=false;redrawSpy(active);
-  const {status,value}=await spyRequest(null,active.more?{before:active.more}:null);
+  const {status,value}=await spyRequest(null,older&&active.more?{before:active.more}:null);
   active.loadingArchive=false;
   if(status===200&&Array.isArray(value?.reports)){
     const byId=new Map([...active.archive,...value.reports].map(r=>[r.id,r]));
     active.archive=[...byId.values()];active.more=value.next;
-  }else active.archiveError=status!==401;
-  if(!active.report)redrawSpy(active);
+    active.archiveLoaded=true;
+  }else{
+    active.archiveError=status!==401;
+    active.archiveLoaded=status===401;
+  }
+  if(active.stage==='archive'&&!active.report)redrawSpy(active);
 }
 
 function openSpyDesk(){
   const target=intimidationView?.spyReady?.[0]??testFriends[0].room;
-  openModal('desk-spy',{target:String(target),archive:[],more:null});
-  void loadSpyArchive(modal);void intimidationPulse();
+  openModal('desk-spy',{target:String(target),stage:'form',archive:[],more:null});
+  void intimidationPulse();
 }
 
+function switchSpyView(stage){
+  const active=modal;
+  if(active?.type!=='desk-spy')return;
+  active.stage=stage;active.report=null;active.reading=null;active.readError='';
+  if(stage==='archive'&&!active.archiveLoaded)void loadSpyArchive(active);
+  redrawSpy(active,true);
+}
 function showSpyReport(active,report){
   active.reading=null;active.report=report;active.error='';
   redrawSpy(active,true);
 }
 async function readSpyFile(id){
   const active=modal;
-  if(active?.type!=='desk-spy')return;
+  if(active?.type!=='desk-spy'||active.stage!=='archive')return;
+  active.readError='';
   active.reading=id;
   const sample=state.botSpyReports?.find(report=>report.id===id);
   if(sample){showSpyReport(active,sample);return;}
   const {status,value}=await spyRequest(null,{id});
   if(modal!==active||active.reading!==id)return;
   if(status===200&&value?.id===id&&validSpyReport(value))showSpyReport(active,value);
-  else{active.reading=null;active.error='보고서를 불러오지 못했어. 다시 열어 줘.';redrawSpy(active);}
+  else{active.reading=null;active.readError='보고서를 불러오지 못했어. 다시 열어 줘.';redrawSpy(active);}
 }
 
 async function retrySpyPurchase(){
@@ -1426,7 +1439,8 @@ async function retrySpyPurchase(){
         beep('money');
         if(modal?.type==='desk-spy'){
           modal.archive=[value,...modal.archive.filter(report=>report.id!==id)];
-          if(!modal.report)showSpyReport(modal,value);
+          if(modal.stage==='form'&&!modal.report)showSpyReport(modal,value);
+          else if(!modal.report)redrawSpy(modal);
         }
         feedback('염탐 보고서를 보관했어.');
       }else{
@@ -1443,13 +1457,13 @@ async function retrySpyPurchase(){
 
 async function submitSpy(form){
   const active=modal,selected=form.elements.target.value;
-  if(active?.type!=='desk-spy'||active.pending||active.report)return;
+  if(active?.type!=='desk-spy'||active.stage!=='form'||active.pending||active.report)return;
   const offer=active.offer;
   if(!offer||offer.target!==selected||offer.cost!==Number(form.querySelector('[type="submit"]').dataset.cost))return;
   active.pending=true;active.error='';
   try{
     await writeToday(()=>{
-      if(modal!==active||active.target!==selected||state.spyPending)return;
+      if(modal!==active||active.stage!=='form'||active.target!==selected||state.spyPending)return;
       const quote=spyQuote(state,intimidationView,selected);
       if(state.roomProgressResets?.length&&!testFriend(selected)){active.error='방 기록을 동기화한 뒤 이용할 수 있어.';return;}
       if(!quote.ready||state.phase!=='open'||quote.available<offer.cost){
@@ -1513,7 +1527,7 @@ async function intimidationPulse(){
       const oldSpyTargets=JSON.stringify([intimidationView?.room,intimidationView?.targets,intimidationView?.spyReady]);
       intimidationView=view;
       paintSpyNotice();void syncSpyProfile();
-      if(modal?.type==='desk-spy'&&!modal.report&&oldSpyTargets!==JSON.stringify([view.room,view.targets,view.spyReady]))redrawSpy(modal);
+      if(modal?.type==='desk-spy'&&modal.stage==='form'&&!modal.report&&oldSpyTargets!==JSON.stringify([view.room,view.targets,view.spyReady]))redrawSpy(modal);
       await withSaveLock(()=>{
         if(!stillCurrentGame(game))return;
         const day=state.day;
@@ -1757,8 +1771,8 @@ function act(name, el) {
   if(name==='desk-spy'){openSpyDesk();return;}
   if(name==='spy-notice-ack'){void acknowledgeSpyNotice();return;}
   if(name==='spy-read'){void readSpyFile(v);return;}
-  if(name==='spy-load'){void loadSpyArchive(modal);return;}
-  if(name==='spy-back'&&modal?.type==='desk-spy'){modal.report=null;redrawSpy(modal,true);return;}
+  if(name==='spy-load'){void loadSpyArchive(modal,true);return;}
+  if(name==='spy-archive'||name==='spy-form'){switchSpyView(name==='spy-archive'?'archive':'form');return;}
   if(name==='desk-intimidation'){
     const target=intimidationView?.targets[0]?.slot??testFriends[0].room;
     openModal(name,{target:String(target)});void intimidationPulse();return;
@@ -2115,7 +2129,10 @@ window.addEventListener('storage', e => {
   if(modal?.type==='desk-spy'&&!modal.report&&
     (previous.spyPending?.id!==state.spyPending?.id||previous.spyCharges?.length!==state.spyCharges?.length)){
     redrawSpy(modal);
-    if(previous.spyPending&&!state.spyPending)void loadSpyArchive(modal);
+    if(previous.spyPending&&!state.spyPending){
+      modal.archiveLoaded=false;
+      if(modal.stage==='archive')void loadSpyArchive(modal);
+    }
   }
   const mentalChanged=state.mental!==previous.mental;
   if(!newDay&&modal?.type==='game-clock'&&state.wallMinute!==previous.wallMinute)updateModal();

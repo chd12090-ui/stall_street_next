@@ -135,6 +135,16 @@ def markings(number, part, coat):
     return [], (0,0)
 
 
+def fur_paths(part):
+    for child in part:
+        if child.tag == SVG+'path':
+            yield part, child
+        elif child.get('opacity') == 'var(--home-idle-tail,1)' and not child.get('data-part'):
+            # The tail is hidden during the reaction. Its patches must stay in the same group.
+            for path in child.findall(SVG+'path'):
+                yield child, path
+
+
 def draw_pose(number, coat):
     root = ET.parse(ART/f'pose-{number}.svg')
     calico, tuxedo = coat.pattern == 'calico', coat.pattern == 'tuxedo'
@@ -143,14 +153,14 @@ def draw_pose(number, coat):
         name = part.get('data-part')
         if name not in ('head', 'body', 'gripping-paw', 'wiping-paw', 'eyelids', 'brow', 'teeth'):
             continue
-        paths = part.findall(SVG+'path')
-        muzzle = next((path for path in paths if path.get('fill') == '#F1D4A2'),None)
-        eyes = next((path for path in paths if path.get('fill') == '#423633'),None)
-        for path in paths:
+        paths = list(fur_paths(part))
+        muzzle = next((path for _, path in paths if path.get('fill') == '#F1D4A2'),None)
+        eyes = next((path for _, path in paths if path.get('fill') == '#423633'),None)
+        for layer, path in paths:
             fill = path.get('fill')
             if fill == '#AC8059':
                 if name == 'head':
-                    part.remove(path)  # Cheeks and ears have coat-specific markings.
+                    layer.remove(path)  # Cheeks and ears have coat-specific markings.
                 else:
                     path.set('fill', coat.shade)
             elif name == 'brow' and fill == '#956752':
@@ -172,11 +182,11 @@ def draw_pose(number, coat):
                 marks, origin = markings(number, part, coat)
                 if marks:
                     shape = silhouette(path.get('d'))
-                    at = list(part).index(path)+1
+                    at = list(layer).index(path)+1
                     for rects, color in marks:
                         mark = patches(shape, rects, origin, color)
                         if mark is not None:
-                            part.insert(at,mark)
+                            layer.insert(at,mark)
                             at += 1
     return root
 
@@ -188,5 +198,6 @@ if __name__ == '__main__':
         out.mkdir(exist_ok=True)
         for number in range(1,7):
             root = draw_pose(number,coat)
-            ET.indent(root)
+            # Keep one element per line without indentation in the served sprite.
+            ET.indent(root, space='')
             root.write(out/f'pose-{number}.svg', encoding='utf-8')

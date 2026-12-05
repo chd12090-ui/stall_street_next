@@ -6,6 +6,7 @@ import {characterPose, floorBleed, homeHandOrigin, homeHandSize, petDuration, wh
 import {shortcutState} from '../game/election.mjs';
 import {Icon,Sheet} from './controls.jsx';
 import {HomePoseArt, MentalBrain, PixelArt, StallMouse} from './home-art.jsx';
+import {HomePetCloseUp,HomePetScene,HomePetTail,useHomePetReaction} from './home-pet.jsx';
 import {HomeGift} from './home-gift.jsx';
 import {newsCategories} from '../game/news-category.mjs';
 
@@ -15,9 +16,12 @@ export {DayReview, DaySlip, MentalBody, SettlementSummary} from './home-reports.
 export const HomeCharacter=memo(function HomeCharacter({pose,avatar=0}) {
   const sprite=useRef(null);
   const [drawing,setDrawing]=useState(pose);
+  const reaction=useHomePetReaction(sprite);
+  const phase=reaction?.phase;
+  const visiting=Boolean(phase&&phase!=='tail');
   useEffect(()=>{
     if(drawing===pose)return;
-    return whenHomePoseReady(pose,()=>sprite.current?.classList.contains('petting'),setDrawing,avatar);
+    return whenHomePoseReady(pose,()=>sprite.current?.classList.contains('petting')||sprite.current?.dataset.petReaction,setDrawing,avatar);
   },[drawing,pose,avatar]);
   const [handX,handY]=homeHandOrigin(drawing);
   const [left,top,width,height]=drawing.petBounds;
@@ -25,17 +29,21 @@ export const HomeCharacter=memo(function HomeCharacter({pose,avatar=0}) {
     left:`${left/drawing.width*100}%`, top:`${top/drawing.height*100}%`,
     width:`${width/drawing.width*100}%`, height:`${height/drawing.height*100}%`,
   };
+  const hand=<g transform={`translate(${handX} ${handY})`}><g className="pov-pet-hand">
+    <use className="pet-open" href="/art/player/petting-hand.svg#open" {...homeHandSize}/>
+    <use className="pet-contact" href="/art/player/petting-hand.svg#contact" {...homeHandSize}/>
+  </g></g>;
   return <span ref={sprite} className="character-art pov-pet-sprite" data-pet-stage="" data-character-pose={drawing.id}
+    data-home-pet-coat={avatar} data-pet-reaction={phase}
     style={{'--pet-duration':petDuration+'ms',transform:`translateY(${100*floorBleed/drawing.height}%)`}}>
     <svg aria-hidden="true" viewBox={`0 0 ${drawing.width} ${drawing.height}`} shapeRendering="crispEdges">
-      <HomePoseArt pose={drawing} avatar={avatar}>
-        <g transform={`translate(${handX} ${handY})`}><g className="pov-pet-hand">
-          <use className="pet-open" href="/art/player/petting-hand.svg#open" {...homeHandSize}/>
-          <use className="pet-contact" href="/art/player/petting-hand.svg#contact" {...homeHandSize}/>
-        </g></g>
-      </HomePoseArt>
+      {visiting?<HomePetScene pose={drawing} avatar={avatar} phase={phase}>{hand}</HomePetScene>:
+        <HomePoseArt pose={drawing} avatar={avatar}
+          tail={phase==='tail'&&<HomePetTail key={reaction.id} pose={drawing} duration={reaction.duration}/>}>{hand}</HomePoseArt>}
     </svg>
-    <button className="pov-pet-target" style={hitArea} type="button" data-act="pet-cat" aria-label="고양이 쓰다듬기" aria-description={drawing.alt}/>
+    <button className="pov-pet-target" style={hitArea} type="button" data-act="pet-cat" disabled={visiting}
+      aria-label="고양이 쓰다듬기" aria-description={phase==='tail'?'고양이가 꼬리를 살랑이다가 꼬리 끝으로 작은 권총을 꺼낸다.':drawing.alt}/>
+    {phase==='peek'&&<HomePetCloseUp stage={sprite.current?.closest('.pov-stage')} avatar={avatar}/>}
   </span>;
 });
 
@@ -145,7 +153,7 @@ export function HomePage({state,options,avatar=0}) {
     <div className="pov-art-plane">
       <PixelArt id="room-stall" className="pov-art" width={160} height={320} eager/>
       <StallMouse/>
-      <figure className="pov-character-stage"><HomeCharacter pose={characterPose(value,characterPreview)} avatar={avatar}/></figure>
+      <figure className="pov-character-stage"><HomeCharacter key={state.resetId+':'+avatar} pose={characterPose(value,characterPreview)} avatar={avatar}/></figure>
     </div>
     <HomeHud state={state}/>
     <div className="pov-dock">{latest && <Headline latest={latest}/>}

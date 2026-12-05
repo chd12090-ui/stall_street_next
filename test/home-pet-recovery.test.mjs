@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {afterHomePat} from '../src/game/home-pet-recovery.mjs';
+import {afterHomePat,homePatReaction,validHomePetRecovery} from '../src/game/home-pet-recovery.mjs';
 import {initial,loadable,upgrade} from '../src/game/market.mjs';
 import {startLive,syncLiveClock} from '../src/game/live-clock.mjs';
 
@@ -21,8 +21,45 @@ test('every hundredth home pat earns one point, up to five, including after a sa
   const capped=pats(restored,900);
   assert.equal(capped.mental,80);
   assert.deepEqual(capped.petRecovery,{day:state.day,pats:0,points:5});
-  assert.equal(afterHomePat(capped),null);
+  const extra=afterHomePat(capped);
+  assert.equal(extra.mental,capped.mental);
+  assert.deepEqual(extra.petRecovery,capped.petRecovery);
+  assert.equal(extra.homeReactionPats,capped.homeReactionPats+1);
+  assert.deepEqual(afterHomePat({...capped,playerAvatar:3}),{...extra,playerAvatar:3});
   assert.equal(pats(initial(),1).petRecovery.pats,1);
+});
+
+test('all coats share the 15-pat and 50-pat progress across saves and days',()=>{
+  const beforeMidnight=Date.UTC(2026,10,18,14,59,59);
+  let state=startLive(null,beforeMidnight);
+  const seen=[];
+  for(let i=1;i<=165;i++){
+    if(i===8)state={...state,playerAvatar:3};
+    if(i===50)state={...state,playerAvatar:0};
+    if(i===49||i===87){
+      assert.ok(loadable(state));
+      state=upgrade(JSON.parse(JSON.stringify(state)));
+      if(i===49)assert.ok(syncLiveClock(state,beforeMidnight+2000).rolled);
+    }
+    const next=afterHomePat(state),reaction=homePatReaction(state,next);
+    if(reaction)seen.push([i,reaction]);
+    state=next;
+  }
+  assert.deepEqual(seen,[
+    [15,'tail'],[30,'tail'],[45,'tail'],[50,'visit'],[60,'tail'],[75,'tail'],[90,'tail'],
+    [100,'visit'],[105,'tail'],[120,'tail'],[135,'tail'],[150,'visit'],[165,'tail'],
+  ]);
+  for(const avatar of [1,2,3]){
+    const saved={...initial(),playerAvatar:avatar,cheesePats:14};
+    const next=afterHomePat(saved);
+    assert.equal(homePatReaction(saved,next),'tail');
+    assert.equal(next.homeReactionPats,15);
+    assert.equal(next.cheesePats,undefined);
+  }
+  for(const value of [-1,150,1.5,null]){
+    assert.equal(validHomePetRecovery({...state,homeReactionPats:value}),false);
+    assert.equal(validHomePetRecovery({...initial(),cheesePats:value}),false);
+  }
 });
 
 test('game midnight resets the daily allowance and preserves an unfinished 100-pat streak',()=>{
