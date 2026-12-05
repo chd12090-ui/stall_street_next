@@ -8,3 +8,4 @@ export function channel() {
 }
 export const marketQuotes=channel(), newspaperUpdates=channel(), chartReadouts=channel();
 export const subcontractClockUpdates=channel();
+export const ownershipLedgerUpdates=channel();

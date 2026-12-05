@@ -15,6 +15,7 @@ const rooms = '/api/rooms';
 const elections = '/api/elections';
 const desk = '/api/intimidations';
 const reports = '/api/desk-reports';
+const companyRegister = '/api/friends/ownership';
 const newGuest = () => ({guest:crypto.randomUUID()});
 const create = () => ({action:'create', requestId:crypto.randomUUID()});
 const start = session => accepted(call(rooms, session, {action:'start'}));
@@ -49,6 +50,11 @@ async function join(session, code, nickname) {
   return {...session, room:membership.code};
 }
 
+const syncCompanyPosition=(session,shares,when=now)=>accepted(call(reports,session,{
+  action:'sync',capturedAt:gameTimestamp(when),trades:[],
+  positions:shares?[{code:'BTJH',qty:shares,average:25000,costKRW:shares*25000}]:[],
+},when));
+
 test('friend activity returns only the selected symbol’s anonymous weekly ratio, including legacy snapshots',async()=>{
   const reader=await host(),writer=await join(newGuest(),reader.room,'분할냥');
   const legacy=await join(newGuest(),reader.room,'기존냥');
@@ -77,6 +83,88 @@ test('friend activity returns only the selected symbol’s anonymous weekly rati
   assert.equal((await call(path,{...newGuest(),room:reader.room},undefined,when)).status,403);
   const tomorrow=actualTimestamp(gameDayStart(day+1));
   assert.deepEqual(await accepted(call(path,reader,undefined,tomorrow)),{buyPercent:33});
+});
+
+test('the weekly company register carries balances, accepts offline closes and isolates progress and rooms',async()=>{
+  const owner=await host(),friend=await join(newGuest(),owner.room,'금고냥'),other=await host();
+  await start(owner);
+  const opening=gameTime(now).day,path='/api/friends/ownership';
+  const at=day=>actualTimestamp(gameDayStart(opening+day)+3_600_000);
+  const sync=(member,day,qty,rows,when=at(day))=>call(reports,member,{
+    action:'sync',capturedAt:gameTimestamp(when),positions:qty?[{code:'BTJH',qty,average:25000,costKRW:qty*25000}]:[],
+    trades:[],...(rows&&{ownership:rows.map(([d,n])=>[opening+d,n])}),
+  },when);
+  const load=async(day,week)=>accepted(call(path+(week?'?week='+week:''),owner,undefined,at(day)));
+  const shares=view=>view.members.find(m=>m.nickname==='금고냥').shares;
+  await accepted(sync(friend,5,13)); // previous client supplied a single provisional holding
+  let view=await load(7,1);
+  assert.equal(shares(view),13);
+  assert.equal(view.members.find(m=>m.own).shares,null);
+  await accepted(sync(friend,8,12,[[0,0],[3,15],[8,12]]));
+  view=await load(8,1);
+  assert.deepEqual(view.period,{week:1,latest:2,day:opening+6,complete:true});
+  assert.equal(shares(view),15);
+  assert.equal(shares(await load(8)),12);
+  await accepted(sync(friend,8,99,undefined,at(8)-1000)); // delayed, older upload
+  assert.equal(shares(await load(8)),12);
+  assert.equal((await sync(friend,8,12,[[8,9]])).status,400);
+  assert.equal((await call(path,{...other,room:owner.room},undefined,at(8))).status,403);
+  const resetId=crypto.randomUUID();
+  await accepted(call('/api/progress/reset',friend,{resetId,previousId:'',resetAt:at(9)},at(9)));
+  assert.equal(shares(await load(9)),0);
+  assert.equal(shares(await load(9,1)),15);
+  assert.equal((await sync(friend,9,12)).status,409);
+  await accepted(sync({...friend,progressId:resetId},10,3,[[9,0],[10,3]]));
+  assert.equal(shares(await load(10)),3);
+  assert.equal(shares(await load(10,1)),15);
+});
+
+test('51 percent records the first room victory when the holding is synced',async()=>{
+  const owner=await host(),friend=await join(newGuest(),owner.room,'금고냥');
+  await start(owner);
+  await syncCompanyPosition(owner,20_399_999);
+  assert.equal((await accepted(call(companyRegister,friend))).victory,null);
+  await syncCompanyPosition(owner,20_400_000,now+1000);
+  // Selling before anyone opens the register doesn't change the result.
+  await syncCompanyPosition(owner,0,now+2000);
+  await syncCompanyPosition(friend,21_000_000,now+2000);
+  const view=await accepted(call(companyRegister,friend,undefined,now+2000));
+  assert.equal(view.members.find(member=>member.number===1).shares,0);
+  assert.equal(view.victory.rule,'majority');
+  assert.equal(view.victory.issued,40_000_000);
+  assert.deepEqual(view.victory.winners,[{id:'member-1',name:view.members[0].nickname,shares:20_400_000}]);
+});
+
+test('the entire issued float can elect a plurality, including joint winners on a tie',async()=>{
+  const owner=await host(),friend=await join(newGuest(),owner.room,'금고냥'),third=await join(newGuest(),owner.room,'소액냥');
+  await start(owner);
+  await syncCompanyPosition(owner,19_600_000);
+  await syncCompanyPosition(friend,12_400_000);
+  await syncCompanyPosition(third,7_999_999);
+  assert.equal((await accepted(call(companyRegister,owner))).victory,null);
+  await syncCompanyPosition(third,8_000_000,now+1000);
+  const {victory}=await accepted(call(companyRegister,owner,undefined,now+1000));
+  assert.equal(victory.rule,'all-shares');
+  assert.deepEqual(victory.winners.map(winner=>[winner.id,winner.shares]),[['member-1',19_600_000]]);
+
+  const secondRoom=await host(),secondFriend=await join(newGuest(),secondRoom.room,'텍스냥');
+  await start(secondRoom);
+  await Promise.all([syncCompanyPosition(secondRoom,20_000_000),syncCompanyPosition(secondFriend,20_000_000)]);
+  const joint=(await accepted(call(companyRegister,secondRoom))).victory;
+  assert.equal(joint.rule,'all-shares');
+  assert.deepEqual(joint.winners.map(winner=>[winner.id,winner.shares]).sort(),[['member-1',20_000_000],['member-2',20_000_000]]);
+});
+
+test('restarting a solo run clears its victory record',async()=>{
+  const guest=newGuest(),opened=await accepted(call(rooms,guest,{action:'guest',requestId:crypto.randomUUID()}));
+  const solo={...guest,room:opened.code};
+  await syncCompanyPosition(solo,20_400_000);
+  assert.equal((await accepted(call(companyRegister,solo))).victory?.rule,'majority');
+  const resetId=crypto.randomUUID();
+  await accepted(call('/api/progress/reset',solo,{resetId,previousId:'',resetAt:now+1000},now+1000));
+  const current=await accepted(call(companyRegister,{...solo,progressId:resetId},undefined,now+1000));
+  assert.equal(current.victory,null);
+  assert.equal(current.members[0].shares,0);
 });
 
 test('guest room creation can be retried, invites can be pasted, and restoration checks membership', async () => {

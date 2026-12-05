@@ -1,6 +1,7 @@
 import {paintDialog,paintFeedback,paintNavigation,paintNotice,paintScreen} from '../ui/game.jsx';
 import {activityNames} from './investment-activity.mjs';
 import {householdSnapshot} from './status.mjs';
+import {ownershipCode} from './company-ownership.mjs';
 import {stocks,roll,projected,limit,orderAmounts,orderFeeRate,orderPriceStep,localRates,placeOrder,leveragedPurchaseLock,loadable,upgrade,exchangeable,exchange,netWealth,takeDeskLoan,repayDeskLoan,mentalDecayRate,mentalConnectionReduction,buyAvatar,equipAvatar,buyWorkshopInvestment} from './market.mjs';
 import {quoteAt} from './tape.mjs';
 import * as terminal from './terminal.mjs';
@@ -50,7 +51,7 @@ import {readRoomRituals,mergeRoomRituals,sendRoomRitual,sharedRituals} from './r
 import {getRoomSession,migrateLegacyGame,resetRoomProgress,setRoomProgressId,getConfirmedRoomProgressId,repairRoomRitual,roomFetch,gameSaveBase,saveRoomProfile} from './room-session.mjs';
 import {acknowledgeProgressReset,adoptRoomProgress,legacyRitualOrphan,repairGuestRitual,restartProgress,sharedRitualRepairDue} from './game-progress.mjs';
 import {bindPersonalRecords} from './personal-records.mjs';
-import {newspaperUpdates,subcontractClockUpdates} from './exchange-events.mjs';
+import {newspaperUpdates,ownershipLedgerUpdates,subcontractClockUpdates} from './exchange-events.mjs';
 import {trackGameAlerts} from './game-alerts.mjs';
 
 
@@ -194,7 +195,7 @@ function renderScreen(rebuildHeadlines=false){
   }:null;
   const articleView=articleId?{...articleViews.get(articleViewKey()),impactCode:articleStock}:undefined;
   paintScreen(screen,{tab,state,options,workshop,assetsView,articleId,articleView,
-    assetId,marketCalendar,leagueView,chatInvite,saveFriendSettings});
+    assetId,marketCalendar,leagueView,chatInvite,saveFriendSettings,openOwnershipDialog});
 }
 function render(){
   chartRenderPending=false;
@@ -394,6 +395,8 @@ function route(path,write=false){
   const returningFromRank=modal?.type==='friend-rank'&&section==='league'&&!item;
   const returningFromSettings=tab==='settings'&&section==='league'&&!item;
   const openedSettings=section==='settings'&&tab==='league'&&!leagueView;
+  const openedOwnership=tab==='league'&&!leagueView&&section==='league'&&item==='ownership';
+  const returningFromOwnership=tab==='league'&&leagueView==='ownership'&&section==='league'&&!item;
   const fromMarket=tab==='market';
   const previousStock=stocks[assetId]?.code;
   const viewingList=(fromMarket&&assetId===null&&!marketCalendar)||(tab==='news'&&articleId===null);
@@ -435,7 +438,7 @@ function route(path,write=false){
   const paperId=articleId||pendingArticle;
   const canonical=isRitual?'news/ritual':bankEntry?'credit':isWorld?'news/world'+atlasRouteSuffix():section==='news'?'news/paper'+(paperId?'/'+paperId:''):section==='assets'?'assets'+(investmentSection?'/investment':item==='ledger'?'/ledger':''):section==='league'?'league'+(rankEntry?'/rank':leagueView?'/'+leagueView:'')+(chatInvite?'/'+chatInvite:''):section==='election'?'election':section==='settings'?'league/settings':marketCalendar?'market/calendar':section==='market'&&assetId===null?'market':path;
   if(location.hash.slice(1)!==canonical&&(write||location.hash||section==='election')){
-    const entry=write&&openedWorkshopRoom?{fromWorkshop:true}:write&&rankEntry?{openedRank:true}:write&&openedSettings?{openedSettings:true}:write&&articleId?{openedArticle:articleId,articleStock}:null;
+    const entry=write&&openedWorkshopRoom?{fromWorkshop:true}:write&&rankEntry?{openedRank:true}:write&&openedSettings?{openedSettings:true}:write&&openedOwnership?{openedOwnership:true}:write&&articleId?{openedArticle:articleId,articleStock}:null;
     try{history[write?'pushState':'replaceState'](entry,'','#'+canonical);}catch{}
   }
   render();
@@ -446,6 +449,7 @@ function route(path,write=false){
   if(investmentSection)screen.querySelector('[data-status-investment]')?.scrollIntoView({block:'start'});
   if(bankEntry)openModal(bankEntry==='rehabilitation'?bankEntry:'bank-'+bankEntry);
   if(returningFromSettings)screen.querySelector('[data-act="friend-settings"]')?.focus({preventScroll:true});
+  if(returningFromOwnership)screen.querySelector('[data-act="friend-ownership"]')?.focus({preventScroll:true});
   if(rankEntry||returningFromRank)screen.querySelector('[data-act="friend-rank"]')?.focus({preventScroll:true});
   if(rankEntry){
     openModal('friend-rank');
@@ -506,6 +510,11 @@ function showRankProfile(key,trigger){
     (target??overlay.querySelector('.friend-ranking [data-act="dismiss"]'))?.focus({preventScroll:true});
     delete modal.profileTrigger;
   }
+}
+function openOwnershipDialog(type,trigger,attachContent){
+  if(tab!=='league'||leagueView!=='ownership'||modal)return;
+  trigger.focus({preventScroll:true});
+  openModal(type,{attachContent});
 }
 function openModal(type, data={}) {
   const bankContract=type==='bank-loan'?bankLoanContract(state):null;
@@ -1359,6 +1368,7 @@ async function syncSpyProfile(){
     const {status}=await spyRequest({action:'sync',...tradingSnapshot(state,now)});
     if(status===200){
       spyUploadKey=key;
+      ownershipLedgerUpdates.publish();
       // A fill or reset may have been saved while this snapshot was travelling.
       queueMicrotask(syncSpyProfile);
     }
@@ -1821,6 +1831,11 @@ function act(name, el) {
     case 'election-repair':void repairOldBallot();break;
     case 'chat-invite':openModal(name);break;
     case 'friend-settings':go('league/settings');break;
+    case 'friend-ownership':go('league/ownership');break;
+    case 'ownership-back':
+      if(history.state?.openedOwnership)history.back();
+      else route('league');
+      break;
     case 'avatar-purchase':{
       if(tab!=='settings'||modal)break;
       const avatar=Number(v);
@@ -2166,6 +2181,9 @@ window.addEventListener('storage', e => {
   else if(equippedAvatar(previous)!==equippedAvatar(state)||
     tab==='settings'&&(soundChanged||previous.avatarPurchases?.length!==state.avatarPurchases?.length)){
     render();if(modal)updateModal();
+  }
+  else if(tab==='league'&&leagueView==='ownership'&&previous.holdings[symbolIndex[ownershipCode]]!==state.holdings[symbolIndex[ownershipCode]]){
+    renderScreen();
   }
   else if(inWorkshopRoom(tab)){
     if(mentalChanged||previous.workshopPurchases?.length!==state.workshopPurchases?.length||previous.cash!==state.cash||

@@ -59,5 +59,13 @@ export const migrations = Object.freeze([
   {
     "name": "0014_friend_trade_activity",
     "sql": "ALTER TABLE friend_trading_snapshots ADD COLUMN activity TEXT;\n"
+  },
+  {
+    "name": "0015_company_holdings",
+    "sql": "CREATE TABLE friend_company_holdings (\n  member_id TEXT NOT NULL,\n  day INTEGER NOT NULL,\n  shares INTEGER NOT NULL CHECK(shares >= 0),\n  PRIMARY KEY(member_id, day)\n) WITHOUT ROWID;\n--> statement-breakpoint\nINSERT INTO friend_company_holdings(member_id, day, shares)\nSELECT s.member_id, (s.captured_at + 32400000) / 86400000 - unixepoch('2026-11-16') / 86400,\n  COALESCE((SELECT CAST(json_extract(p.value, '$.qty') AS INTEGER) FROM json_each(s.positions) p\n    WHERE json_extract(p.value, '$.code') = 'BTJH'), 0)\nFROM friend_trading_snapshots s;\n"
+  },
+  {
+    "name": "0016_company_victories",
+    "sql": "CREATE TABLE friend_company_victories (\n  room_code TEXT PRIMARY KEY NOT NULL REFERENCES friend_rooms(code) ON DELETE CASCADE,\n  day INTEGER NOT NULL,\n  issued INTEGER NOT NULL CHECK (issued > 0),\n  rule TEXT NOT NULL CHECK (rule IN ('majority','all-shares')),\n  winners TEXT NOT NULL\n) WITHOUT ROWID;\n"
   }
 ]);

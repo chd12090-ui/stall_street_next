@@ -1,0 +1,289 @@
+import {memo,useLayoutEffect,useRef} from 'react';
+
+const sceneWidth=216;
+const streetHeight=121;
+
+function makeLayer(height){
+  const canvas=document.createElement('canvas');
+  canvas.width=sceneWidth;
+  canvas.height=height;
+  return canvas;
+}
+
+function nightSky(viewHeight,travel){
+  const sky=makeLayer(viewHeight+Math.ceil(travel));
+  const ctx=sky.getContext('2d');
+  const gradient=ctx.createLinearGradient(0,0,0,sky.height);
+  gradient.addColorStop(0,'#111b2c');
+  gradient.addColorStop(.45,'#263d53');
+  gradient.addColorStop(.78,'#516b77');
+  gradient.addColorStop(1,'#374e59');
+  ctx.fillStyle=gradient;
+  ctx.fillRect(0,0,sceneWidth,sky.height);
+
+  const starHeight=Math.max(1,Math.round(viewHeight*.64));
+  for(let i=0;i<54;i++){
+    const x=(i*83+11)%sceneWidth,y=(i*i*19+i*7+13)%starHeight;
+    ctx.fillStyle=['#647b88','#899c9e','#4f6679'][i%3];
+    ctx.fillRect(x,y,1,1);
+    if(i%17===0){ctx.fillRect(x-1,y,3,1);ctx.fillRect(x,y-1,1,3);}
+  }
+  const moonY=Math.min(62,Math.round(viewHeight*.17));
+  for(let y=-7;y<=7;y++)for(let x=-7;x<=7;x++){
+    const radius=x*x+y*y;
+    if(radius<=49&&(x-3)*(x-3)+(y+3)*(y+3)>36){
+      ctx.fillStyle=radius>38?'#c7c5a5':'#e8e0bb';
+      ctx.fillRect(32+x,moonY+y,1,1);
+    }
+  }
+  return sky;
+}
+
+const districts=[
+  {speed:.29,horizon:.69,depth:.02,wall:'#486172',edge:'#536d77',light:'#81938e'},
+  {speed:.53,horizon:.86,depth:.33,wall:'#324c5a',edge:'#3d5662',light:'#86998f'},
+  {speed:.79,horizon:.94,depth:.64,wall:'#203845',edge:'#2e4954',light:'#b29d77'},
+];
+
+function cityDistrict(viewHeight,travel,index){
+  const {horizon,depth,wall,edge,light}=districts[index];
+  const layer=makeLayer(viewHeight+Math.ceil(travel));
+  const ctx=layer.getContext('2d');
+  const baseline=viewHeight*horizon+travel*depth;
+  let x=-8-index*6;
+  for(let building=0;x<sceneWidth;building++){
+    const width=12+(building*11+index*7)%20;
+    const roof=Math.floor(baseline-viewHeight*(.07+(building*7+index*5)%13*.012));
+    ctx.fillStyle=wall;
+    ctx.fillRect(x,roof+3,width,layer.height-roof);
+    ctx.fillRect(x+2,roof,width-4,4);
+    if((building+index)%3===0)ctx.fillRect(x+width-7,roof-6,2,7);
+    ctx.fillStyle=edge;
+    ctx.fillRect(x,roof+3,2,layer.height-roof);
+    ctx.fillRect(x+2,roof+3,width-2,1);
+    const pitch=5+index;
+    for(let y=roof+8,row=0;y<layer.height;y+=pitch,row++){
+      for(let col=4;col<width-3;col+=pitch){
+        const lightIndex=(row*13+col*17+building*11+index)%17;
+        if(lightIndex>4)continue;
+        ctx.fillStyle=lightIndex<2?light:edge;
+        ctx.fillRect(x+col,y,2+Math.floor(index/2),index===2?2:1);
+      }
+    }
+    x+=width+1+index;
+  }
+  return layer;
+}
+
+export const OwnershipCity=memo(function OwnershipCity({scrollRef}){
+  const backdrop=useRef(null);
+  useLayoutEffect(()=>{
+    const canvas=backdrop.current,scroller=scrollRef.current;
+    const ctx=canvas.getContext('2d',{alpha:false});
+    if(!ctx||!scroller)return;
+    const skySpeed=.23;
+    let scale=0,travel=0,layers=[],frame=0;
+
+    function draw(){
+      frame=0;
+      const position=Math.min(travel,Math.max(0,scroller.scrollTop*scale));
+      for(const {speed,surface} of layers)ctx.drawImage(surface,0,-Math.round(position*speed));
+    }
+    function onScroll(){
+      if(!frame)frame=requestAnimationFrame(draw);
+    }
+    function resize(){
+      if(!canvas.clientWidth||!canvas.clientHeight)return;
+      const nextScale=sceneWidth/canvas.clientWidth;
+      const height=Math.max(1,Math.round(canvas.clientHeight*nextScale));
+      const nextTravel=(scroller.scrollHeight-scroller.clientHeight)*nextScale;
+      if(canvas.height===height&&scale===nextScale&&travel===nextTravel)return;
+      scale=nextScale;
+      travel=nextTravel;
+      canvas.width=sceneWidth;
+      canvas.height=height;
+      layers=[
+        {speed:skySpeed,surface:nightSky(height,travel*skySpeed)},
+        ...districts.map(({speed},index)=>({speed,surface:cityDistrict(height,travel*speed,index)})),
+      ];
+      cancelAnimationFrame(frame);
+      draw();
+    }
+    const observer=new ResizeObserver(resize);
+    observer.observe(canvas);
+    observer.observe(scroller);
+    scroller.addEventListener('scroll',onScroll,{passive:true});
+    resize();
+    return ()=>{
+      observer.disconnect();
+      scroller.removeEventListener('scroll',onScroll);
+      cancelAnimationFrame(frame);
+    };
+  },[scrollRef]);
+  return <canvas ref={backdrop} className="ownership-backdrop" aria-hidden="true"/>;
+});
+
+function paintStreet(ctx){
+  const paint=(color,...shapes)=>{
+    ctx.fillStyle=color;
+    for(const [x,y,w,h] of shapes)ctx.fillRect(x,y,w,h);
+  };
+  function lightPool(x,y,radiusX,radiusY,strength){
+    ctx.fillStyle='#8fa4a5';
+    const bands=[1,.86,.72,.58,.44,.3];
+    ctx.globalAlpha=strength/bands.length;
+    for(const scale of bands){
+      const height=Math.floor(radiusY*scale);
+      for(let row=-height;row<=height;row++){
+        const halfWidth=Math.round(radiusX*scale*Math.sqrt(1-(row/height)**2));
+        ctx.fillRect(x-halfWidth,y+row,halfWidth*2,1);
+      }
+    }
+    ctx.globalAlpha=1;
+  }
+  function castShadow(x,y,direction,width,length){
+    ctx.fillStyle='#142934';
+    for(let row=0;row<length;row++){
+      const depth=1-row/length;
+      const halfWidth=Math.ceil(width*depth);
+      const offset=Math.round(row*.85)*direction;
+      ctx.globalAlpha=.38*depth;
+      ctx.fillRect(x+offset-halfWidth,y+row,halfWidth*2,1);
+    }
+    ctx.globalAlpha=1;
+  }
+
+  // The pavement catches the same blue-grey light as the tower glazing.
+  paint('#354a55',[0,59,216,40]);
+  paint('#2d434f',[0,59,216,6],[0,72,216,1],[0,84,216,1]);
+  paint('#3d515a',[0,73,216,1],[0,85,216,1]);
+  for(let y=63;y<96;y+=2){
+    const spread=(y-63)/2;
+    for(const x of [44-spread,82-spread/2,134+spread/2,173+spread]){
+      paint('#2b424e',[Math.floor(x),y,1,2]);
+    }
+  }
+  for(const x of [13,203])lightPool(x,78,19,12,.14);
+  paint('#233641',[0,99,216,22]);
+  paint('#647473',[0,95,216,1]);
+  paint('#506467',[0,96,216,3]);
+  paint('#192e3b',[0,99,216,3]);
+  paint('#485c62',[0,114,21,1],[47,114,25,1],[97,114,25,1],[147,114,25,1],[197,114,19,1]);
+
+  // The lobby sits behind the pillars. The edge and canopy cast onto that recess.
+  paint('#233843',[22,3,176,58],[194,6,6,53]);
+  paint('#344c56',[24,2,168,60]);
+  paint('#4b646b',[19,0,181,2]);
+  paint('#263d48',[21,2,177,4],[26,9,166,6]);
+  paint('#344b54',[25,6,7,56],[184,6,7,56]);
+  paint('#4c6266',[27,8,3,52],[186,8,3,52]);
+  paint('#283f4b',[25,8,2,52],[189,8,2,52]);
+  paint('#223642',[32,13,152,48]);
+  for(const x of [35,154]){
+    paint('#445a62',[x,15,27,41]);
+    paint('#2b424e',[x+2,17,23,37]);
+    paint('#233743',[x+2,17,23,5]);
+    paint('#354f5a',[x+2,40,23,13]);
+    paint('#415963',[x+4,42,5,1],[x+6,44,7,1],[x+8,46,8,1],[x+11,48,7,1]);
+    paint('#293f4b',[x+12,18,2,36]);
+    paint('#526468',[x+14,23,1,27],[x+2,54,23,1]);
+  }
+  paint('#192e39',[61,9,94,52]);
+  paint('#3b5059',[66,19,84,42]);
+  paint('#586d72',[67,20,82,4]);
+  paint('#344b55',[68,25,14,28],[134,25,14,28]);
+  paint('#435d67',[70,26,10,17],[136,26,10,17]);
+  paint('#536d76',[70,28,3,10],[143,28,3,10]);
+  paint('#2d444e',[69,44,13,8],[134,44,13,8]);
+  paint('#53696f',[69,52,13,2],[134,52,13,2],[70,56,76,1]);
+  paint('#667d81',[67,23,1,32],[148,23,1,32],[70,58,76,1]);
+
+  paint('#182e37',[83,21,50,40]);
+  paint('#536a71',[85,23,46,36]);
+  paint('#70878b',[85,23,46,1],[86,24,1,34],[109,25,1,33]);
+  for(const [x,reflection] of [[88,0],[110,2]]){
+    paint('#344e59',[x,25,18,32]);
+    paint('#3d5660',[x+1,27,16,20]);
+    paint('#4b6570',[x+1,28,16,5],[x+2,47,14,4]);
+    paint('#5b7680',[x+2,29+reflection,7,1],[x+4,31+reflection,9,1],[x+7,33+reflection,9,1]);
+    paint('#6b8589',[x+3,48,12,1]);
+    paint('#273f48',[x,54,18,2]);
+  }
+  paint('#91a39a',[104,41,1,5],[111,41,1,5]);
+
+  paint('#394f57',[64,5,88,3],[61,7,94,3],[58,9,100,3]);
+  paint('#52656a',[64,5,88,1],[61,7,9,1],[146,7,9,1],[58,9,7,1],[151,9,7,1]);
+  paint('#314953',[56,11,104,4]);
+  paint('#192f3a',[56,14,104,5]);
+  paint('#455b62',[59,18,98,2]);
+  paint('#a0b1a8',[68,19,7,1],[104,19,8,1],[140,19,8,1]);
+
+  paint('#172b35',[72,5,74,14]);
+  paint('#536b72',[73,4,70,13]);
+  paint('#788e90',[74,4,68,1]);
+  paint('#203641',[74,5,68,11]);
+  paint('#384e53',[75,5,66,1],[75,15,66,1]);
+  paint('#677e80',[77,10,2,1],[137,10,2,1]);
+
+  // The light catches the treads and falls off across the risers.
+  paint('#283e49',[20,60,177,4]);
+  paint('#2e444e',[24,64,168,2]);
+  paint('#263d47',[62,70,92,2]);
+  const stairHighlights=['#6c8385','#59727a','#516a73'];
+  for(let step=0;step<stairHighlights.length;step++){
+    const x=70-step*4,y=62+step*3,width=76+step*8;
+    paint('#495c60',[x,y,width,2]);
+    paint('#2a414a',[x,y+2,width,1]);
+    paint(stairHighlights[step],[87-step,y,42+step*2,1]);
+  }
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0,60,sceneWidth,35);
+  ctx.clip();
+  lightPool(108,59,39,34,.25);
+  ctx.restore();
+
+  // Each stone plinth casts a shadow away from the light at the entrance.
+  for(const [x,direction] of [[49,-1],[167,1]]){
+    castShadow(x,80,direction,11,14);
+    paint('#263c46',[x-12,83,24,2]);
+    ctx.save();
+    ctx.translate(x,55);
+    ctx.scale(direction,1);
+    paint('#3d5057',[-10,23,21,5],[-12,27,24,2]);
+    paint('#667b80',[-10,23,21,1],[-10,24,2,3],[-12,27,22,1]);
+    paint('#2e464f',[8,24,3,3],[9,28,3,1]);
+    paint('#60777d',[1,1,11,10]);
+    paint('#738a8d',[1,2,5,8]);
+    paint('#4c626b',[9,2,3,9],[7,4,3,1]);
+    paint('#849b9c',[0,0,13,2]);
+    paint('#9bafab',[1,0,8,1]);
+    paint('#667d82',[-8,12,20,3],[-6,15,15,2],[-4,17,11,2],[-2,19,8,3],[-4,22,12,2]);
+    paint('#4e656d',[9,13,3,2],[7,15,2,2],[5,17,2,4],[6,22,2,2]);
+    paint('#7f989a',[-9,10,21,3],[-7,13,15,1],[-6,14,4,1],[-3,22,8,1]);
+    paint('#3e5861',[-6,11,12,1],[-4,12,8,1]);
+    paint('#9bafab',[-8,10,16,1],[-8,13,6,1],[-5,15,3,1],[-2,20,1,2]);
+    ctx.restore();
+  }
+  for(const [x,direction] of [[12,-1],[202,1]]){
+    castShadow(x+1,78,direction,4,11);
+    paint('#263c46',[x-3,78,7,2],[x,45,2,33]);
+    paint('#5c7273',[x,49,1,27],[x-4,42,10,1]);
+    paint('#2b434e',[x-4,41,10,2],[x-6,43,14,2]);
+    paint('#647777',[x-5,45,12,1]);
+    paint('#96a99f',[x-4,46,10,1]);
+    paint('#b1bdb0',[x-2,46,6,1]);
+  }
+}
+
+export function OwnershipEntrance(){
+  const street=useRef(null);
+  useLayoutEffect(()=>{
+    const ctx=street.current.getContext('2d');
+    if(ctx)paintStreet(ctx);
+  },[]);
+  return <div className="tower-entrance" aria-hidden="true">
+    <canvas ref={street} width={sceneWidth} height={streetHeight}/>
+    <span className="tower-nameplate">변기지주</span>
+  </div>;
+}

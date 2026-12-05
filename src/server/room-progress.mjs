@@ -22,10 +22,17 @@ export async function serveRoomProgress(request,db,now,member){
     return reply({error:'초기화 기록을 확인해 줘.'},400);
   const user=member.id, matches=progressSql('?1')+'=?2';
   const changes=[db.prepare('DELETE FROM friend_trading_snapshots WHERE member_id=?1 AND '+matches).bind(user,previousId)];
+  const resetDay=gameTime(resetAt).day;
+  changes.push(
+    db.prepare('DELETE FROM friend_company_holdings WHERE member_id=?1 AND day>=?3 AND '+matches).bind(user,previousId,resetDay),
+    db.prepare('INSERT INTO friend_company_holdings(member_id,day,shares) SELECT ?1,?3,0 WHERE '+matches).bind(user,previousId,resetDay),
+  );
   // A solo room is reused by the start screen. Move its first election along with the new game.
-  if(member.mode==='guest')changes.push(db.prepare(
-    'UPDATE friend_rooms SET started_at=MAX(COALESCE(started_at,created_at),?4) WHERE host_id=?1 AND code=?3 AND '+matches
-  ).bind(user,previousId,member.code,resetAt));
+  if(member.mode==='guest')changes.push(
+    db.prepare('DELETE FROM friend_company_victories WHERE room_code=?3 AND '+matches).bind(user,previousId,member.code),
+    db.prepare('UPDATE friend_rooms SET started_at=MAX(COALESCE(started_at,created_at),?4) WHERE host_id=?1 AND code=?3 AND '+matches)
+      .bind(user,previousId,member.code,resetAt),
+  );
   const election=electionSchedule(now,member.openedAt).active?.id;
   if(election!==undefined&&electionSchedule(resetAt,member.openedAt).active?.id===election){
     changes.push(

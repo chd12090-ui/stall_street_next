@@ -17,7 +17,7 @@ export const chatCode=input=>{
 };
 
 export function communityRoute(id){
-  return id==='rank'||id==='chat'||testFriend(id)?id:'';
+  return id==='rank'||id==='chat'||id==='ownership'||testFriend(id)?id:'';
 }
 
 async function requestChat(code='',body=null,before=null){

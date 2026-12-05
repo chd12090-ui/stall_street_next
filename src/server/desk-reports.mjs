@@ -1,5 +1,7 @@
 import {deskRequestId,spyFee,spyWindowMs} from '../game/desk-charges.mjs';
-import {gameTimestamp} from '../game/clock-calendar.mjs';
+import {gameTimestamp,realTime} from '../game/clock-calendar.mjs';
+import {ownershipCode} from '../game/company-ownership.mjs';
+import {recordCompanyVictory} from './company-ownership.mjs';
 import {readChatBody} from './friend-chat.mjs';
 import {progressChanged,progressSql} from './room-progress.mjs';
 import {validateFriendActivity} from './friend-activity.mjs';
@@ -12,7 +14,7 @@ const spyCode=code=>typeof code==='string'&&/^[A-Z0-9]{1,12}$/.test(code);
 const moneyInteger=n=>Number.isSafeInteger(n)&&n>=0;
 const spySummaryCols='id, target_number AS friendNumber, issued_at AS issuedAt, cost';
 
-async function storeTradingSnapshot(db,user,body,now,progressId){
+async function storeTradingSnapshot(db,user,body,now,progressId,member){
   const {capturedAt,positions,trades}=body;
   const gameNow=gameTimestamp(now);
   if(!Number.isSafeInteger(capturedAt)||Math.abs(capturedAt-gameNow)>300_000||
@@ -34,12 +36,36 @@ async function storeTradingSnapshot(db,user,body,now,progressId){
       return spyError('체결 기록을 확인해 줘.');
     fills.push({at:row.at,code:row.code,qty:row.qty,price:row.price,currency:row.currency,forced:row.forced===true});
   }
-  const stored=await db.prepare(`
+  const today=realTime(capturedAt).day;
+  const held=holdings.find(row=>row.code===ownershipCode)?.qty??0;
+  const ownership=body.ownership??[[today,held]];
+  if(!Array.isArray(ownership)||!ownership.length||ownership.some((row,i)=>!Array.isArray(row)||row.length!==2||
+    !Number.isSafeInteger(row[0])||row[0]>today||i>0&&row[0]<=ownership[i-1][0]||!moneyInteger(row[1]))||
+    ownership.at(-1)[0]!==today||ownership.at(-1)[1]!==held)return spyError('변투지주 보유 기록을 확인해 줘.');
+  const snapshot=db.prepare(`
     INSERT INTO friend_trading_snapshots (member_id,captured_at,positions,trades,activity)
     SELECT ?1,?2,?3,?4,?5 WHERE EXISTS (SELECT 1 FROM friend_room_members WHERE member_id=?1) AND ${progressSql('?1')}=?6
     ON CONFLICT(member_id) DO UPDATE SET captured_at=excluded.captured_at,positions=excluded.positions,trades=excluded.trades,activity=excluded.activity
     WHERE excluded.captured_at>=friend_trading_snapshots.captured_at
-  `).bind(user,capturedAt,JSON.stringify(holdings),JSON.stringify(fills),activity===null?null:JSON.stringify(activity),progressId).run();
+  `).bind(user,capturedAt,JSON.stringify(holdings),JSON.stringify(fills),activity===null?null:JSON.stringify(activity),progressId);
+  const serialized=JSON.stringify(ownership);
+  const currentSnapshot=`EXISTS (SELECT 1 FROM friend_trading_snapshots WHERE member_id=?1 AND captured_at=?3)
+    AND ${progressSql('?1')}=?4`;
+  const ledger=db.prepare(`
+    INSERT INTO friend_company_holdings(member_id,day,shares)
+    SELECT ?1,json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?2)
+    WHERE ${currentSnapshot}
+    ON CONFLICT(member_id,day) DO UPDATE SET shares=excluded.shares WHERE friend_company_holdings.shares<>excluded.shares
+  `).bind(user,serialized,capturedAt,progressId);
+  const updates=[snapshot,ledger];
+  // A full history replaces provisional daily positions within this save's lifetime.
+  // Older clients send only today's balance, which cannot supersede earlier closes.
+  if(body.ownership)updates.push(db.prepare(`
+    DELETE FROM friend_company_holdings WHERE member_id=?1 AND day BETWEEN ?5 AND ?6
+      AND day NOT IN (SELECT json_extract(value,'$[0]') FROM json_each(?2)) AND ${currentSnapshot}
+  `).bind(user,serialized,capturedAt,progressId,ownership[0][0],today));
+  if(member)updates.push(recordCompanyVictory(db,member,capturedAt,{sync:true}));
+  const [stored]=await db.batch(updates);
   if(!stored.meta.changes){
     const current=await db.prepare('SELECT '+progressSql('?1')+' AS id').bind(user).first();
     if(current.id!==progressId)return progressChanged(current.id);
@@ -121,7 +147,7 @@ export async function serveDeskReports(request,db,now=Date.now(),member=null){
   if(request.headers.get('sec-fetch-site')==='cross-site'||!request.headers.get('content-type')?.startsWith('application/json'))
     return spyError('게임에서 다시 선택해 줘.',403);
   const body=await readChatBody(request,1_500_000);
-  if(body?.action==='sync')return storeTradingSnapshot(db,user,body,now,progressId);
+  if(body?.action==='sync')return storeTradingSnapshot(db,user,body,now,progressId,member);
   if(body?.action==='buy')return issueSpyReport(db,user,body,now,floor,progressId);
   if(body?.action==='ack'&&Array.isArray(body.ids)&&body.ids.length<=100&&body.ids.every(deskRequestId)){
     if(body.ids.length)await db.prepare(`UPDATE friend_spy_reports SET acknowledged_at=?1

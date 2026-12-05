@@ -19,6 +19,178 @@
   background:var(--office-paper);color:var(--office-ink)
 }
 .friend-lobby .view-heading{margin-bottom:8px}
+
+#frame[data-section="league"]:has(#screen>.ownership-page){
+  --ownership-ground:#152532;--ownership-recess:#101e29;--ownership-panel:#233945;
+  --ownership-raised:#344b55;--ownership-rule:#435b65;--ownership-brass:#9c8664;
+  --ownership-gold:#efcf91;--ownership-ink:#eef1e7;--ownership-muted:#b3c6c8;
+  --focus-ring:#d5e9df;background:var(--ownership-ground)
+}
+#frame[data-section="league"] #screen:has(>.ownership-page){
+  grid-area:1/1/3/2;overflow:hidden;padding-block-start:0;background:var(--ownership-ground)
+}
+#frame[data-section="league"]:has(#screen>.ownership-page)>#tabbar{display:none}
+.ownership-page{
+  --ownership-toolbar-height:36px;
+  --ownership-heading-height:calc(var(--screen-safe-top) + var(--ownership-toolbar-height) + 5px);
+  position:relative;isolation:isolate;display:grid;grid-template-rows:minmax(0,1fr) auto;
+  height:100%;min-height:0;overflow:hidden;color:var(--ownership-ink);
+  font:normal var(--body-size)/1.4 var(--ui);font-variant-numeric:tabular-nums
+}
+.ownership-backdrop{
+  position:absolute;z-index:-1;inset:0;display:block;width:100%;height:100%;
+  image-rendering:pixelated;pointer-events:none
+}
+.ownership-heading{
+  position:absolute;z-index:1;inset:0 0 auto;display:flex;align-items:center;gap:6px;
+  padding:var(--screen-safe-top) var(--page-gutter) 5px;pointer-events:none;
+  background:linear-gradient(to bottom,#131e2dc7,#131e2d73 62%,#131e2d00)
+}
+.ownership-heading .detail-back,.ownership-roster-open,.ownership-goal-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--ownership-toolbar-height);
+  padding:5px 10px;border:1px solid var(--ownership-rule);background:#192b37ed;
+  color:var(--ownership-ink);font:normal var(--body-size)/1.25 var(--pixel);white-space:nowrap;pointer-events:auto;
+  box-shadow:inset 0 -2px var(--ownership-recess),1px 2px #0d1821
+}
+.ownership-heading .detail-back{width:var(--ownership-toolbar-height);height:var(--ownership-toolbar-height);padding:0;margin:0}
+.ownership-roster-open{margin-inline-start:auto}
+.ownership-goal-button{color:var(--ownership-gold);border-color:var(--ownership-brass)}
+.ownership-roster-open .ico,.ownership-goal-button .ico{--is:15px}
+.ownership-heading button:enabled:is(:hover,:focus-visible){background:var(--ownership-raised)}
+.ownership-heading button:active{transform:translateY(1px)}
+.ownership-roster-open:disabled{color:var(--ownership-muted)}
+.ownership-elevation{
+  position:relative;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;
+  padding-top:var(--ownership-heading-height);scroll-padding-top:var(--ownership-heading-height);scrollbar-width:none
+}
+.ownership-elevation::-webkit-scrollbar{display:none}
+.ownership-elevation:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
+.ownership-tower{position:relative;margin-top:clamp(22px,8cqw,32px)}
+.tower-crown,.tower-shell{width:76%;margin-inline:auto}
+.tower-crown{position:relative;height:48px}
+.tower-crown::after{
+  content:"";position:absolute;bottom:0;left:-3px;right:-6px;height:8px;
+  background:linear-gradient(to bottom,#94a6a1 0 1px,#566b70 1px 4px,#293f49 4px 7px,#121f29 7px)
+}
+.tower-service-roof{
+  position:absolute;bottom:6px;left:24%;width:54%;height:16px;
+  background:linear-gradient(to right,#334b56 0 76%,#2a404b 76%);border-top:2px solid #678188
+}
+.tower-service-roof::before{
+  content:"";position:absolute;left:21%;bottom:100%;width:46%;height:7px;
+  background:#384e58;border-top:2px solid #60767b
+}
+.tower-service-roof::after{
+  content:"";position:absolute;inset:5px 12% 2px 12%;
+  background:repeating-linear-gradient(to right,#162d38 0 4px,transparent 4px 7px)
+}
+.tower-aerial{position:absolute;bottom:8px;right:14%;width:2px;height:34px;background:#879896}
+.tower-aerial::before{content:"";position:absolute;inset:-3px -1px auto;height:3px;background:#ef967d;box-shadow:0 0 5px #e981694d}
+.tower-aerial::after{content:"";position:absolute;inset:12px -3px auto;height:2px;background:#758c91}
+.tower-shell{
+  position:relative;border-inline:3px solid #435a64;background:#182d38;
+  box-shadow:-2px 0 #71878b,2px 0 #172c36
+}
+.tower-shell::after{
+  content:"";position:absolute;top:0;bottom:0;left:100%;width:9px;pointer-events:none;
+  background:linear-gradient(to right,#324953 0 3px,#293e49 3px 7px,#203541 7px);
+  clip-path:polygon(0 0,100% 5px,100% 100%,0 calc(100% - 3px))
+}
+.tower-entrance{position:relative}
+.tower-entrance canvas,.tower-windows{display:block;width:100%;height:auto;image-rendering:pixelated}
+.tower-nameplate{
+  position:absolute;inset:8.7% auto auto 50%;transform:translate(-50%,-50%);
+  color:#d4e1dc;font:normal clamp(11px,3.7cqw,15px)/1 var(--pixel);letter-spacing:.14em;
+  padding-inline-start:.14em;white-space:nowrap;text-shadow:1px 1px #172a33
+}
+.tower-cornice{
+  height:13px;display:flex;align-items:center;justify-content:flex-end;padding-inline:7px;
+  color:#d6d6ba;background:#364b50;border-block:2px solid #6d7d79;border-bottom-color:#192d39
+}
+.tower-cornice span{font:normal 10px/1 var(--pixel)}
+.tower-glazing{position:relative}
+.tower-floor-mark{
+  position:absolute;right:calc(100% + 5px);min-width:2.6em;padding:1px 2px;
+  color:#c1ced0;background:#1b2e3be6;text-align:end;font:normal 10px/1.2 var(--pixel);white-space:nowrap
+}
+.ownership-dock{
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 14px;
+  padding:9px var(--page-gutter) max(10px,var(--safe-bottom));border-top:1px solid #546e77;
+  background:linear-gradient(110deg,#203541f7,#182b37fa);box-shadow:0 -3px 12px #15253280
+}
+.ownership-stake{min-width:0;display:grid;justify-items:start;gap:2px;padding:3px 0;text-align:left}
+.ownership-stake>span{
+  display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;
+  color:var(--ownership-muted);font-size:var(--type-note);overflow-wrap:anywhere
+}
+.ownership-stake i,.ownership-portrait i{display:inline-block;width:8px;height:8px;flex:none}
+.ownership-stake b{color:var(--ownership-ink);font:normal clamp(15px,4.5cqw,19px)/1.2 var(--pixel);white-space:nowrap}
+.ownership-stake[aria-pressed=true] b{color:var(--ownership-gold)}
+.ownership-weeks{grid-column:2;justify-self:end;display:flex;align-items:center;gap:2px}
+.ownership-weeks strong{min-width:3.2em;text-align:center;color:var(--ownership-ink);font:normal 15px/1.3 var(--pixel)}
+.ownership-weeks button{
+  display:grid;place-items:center;width:30px;height:28px;padding:0;
+  background:var(--ownership-raised);color:var(--ownership-ink)
+}
+.ownership-weeks button:disabled{background:transparent;color:#78909a}
+.ownership-weeks button:enabled:is(:hover,:focus-visible){background:#47616b}
+.ownership-weeks .ico{--is:13px;transform:rotate(90deg)}
+.ownership-weeks button:last-child .ico{transform:rotate(-90deg)}
+.ownership-load{grid-column:1/-1;color:var(--ownership-muted)}
+.ownership-load button{color:var(--ownership-gold);text-decoration:underline}
+.ownership-columns{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:0 2px 7px;border-bottom:1px solid var(--ownership-rule);color:var(--ownership-muted);font-size:var(--type-note)
+}
+.ownership-roster{padding:0;margin:0;list-style:none}
+.ownership-roster li+li{border-top:1px solid var(--ownership-rule)}
+.ownership-roster button{
+  display:grid;grid-template-columns:1.5em 26px minmax(0,1fr) auto;align-items:center;
+  width:100%;min-height:46px;gap:8px;padding:5px 2px;text-align:start;color:var(--ownership-ink)
+}
+.ownership-roster button[aria-pressed=true]{background:var(--ownership-raised);box-shadow:inset 2px 0 var(--ownership-gold)}
+@media(hover:hover){.ownership-roster button:enabled:hover{background:var(--ownership-panel)}}
+.ownership-rank{font-family:var(--pixel);color:var(--ownership-muted);text-align:center}
+.ownership-rank[data-first]{color:var(--ownership-gold)}
+.ownership-portrait{position:relative;display:grid;place-items:center}
+.ownership-portrait img{display:block;image-rendering:pixelated}
+.ownership-portrait i{position:absolute;right:0;bottom:0;box-shadow:0 0 0 1px var(--ownership-ground)}
+.ownership-member{font-weight:600;overflow-wrap:anywhere}
+.ownership-member small{margin-left:5px;color:var(--ownership-gold);font-size:var(--type-caption);font-weight:500}
+.ownership-amount{display:grid;justify-items:end}
+.ownership-amount b{font-weight:600}
+.ownership-amount small{color:var(--ownership-muted);font-size:var(--type-caption)}
+#overlay:is([data-dialog="ownership-goal"],[data-dialog="ownership-roster"]){background:#0c1823bd}
+#overlay :is(.ownership-goal-sheet,.ownership-roster-sheet){
+  --control-paper:var(--ownership-panel);--control-border:var(--ownership-rule);
+  --control-subtle:var(--ownership-raised);--control-ink:var(--ownership-ink);
+  color:var(--ownership-ink);background:linear-gradient(var(--ownership-panel),var(--ownership-ground) 115px);
+  border:1px solid var(--ownership-rule);border-top:2px solid var(--ownership-brass);
+  box-shadow:2px 3px var(--ownership-recess),0 12px 25px #101b26aa
+}
+.ownership-goal-sheet h2,.ownership-roster-sheet h2{color:var(--ownership-gold)}
+.ownership-goal{
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;
+  padding:12px;background:var(--ownership-recess);border:1px solid var(--ownership-rule);word-break:keep-all
+}
+.ownership-goal-icon{
+  display:grid;place-items:center;width:40px;height:40px;
+  background:var(--ownership-panel);border:1px solid var(--ownership-brass);color:var(--ownership-gold)
+}
+.ownership-goal-icon .ico{--is:23px}
+.ownership-goal h3{margin-bottom:3px;color:var(--ownership-gold);font:normal var(--section-title)/1.25 var(--pixel)}
+.ownership-goal-rules{display:grid;gap:7px;padding-inline-start:1.15em;margin-top:7px;line-height:1.45}
+.ownership-goal-note{margin-top:10px;color:var(--ownership-muted);word-break:keep-all}
+.ownership-winner{
+  grid-column:1/-1;display:flex;align-items:center;gap:7px;padding-bottom:6px;
+  border-bottom:1px solid var(--ownership-rule);color:var(--ownership-gold);font-weight:600
+}
+.ownership-winner .ico{--is:14px}
+.ownership-goal-result{margin-top:14px;padding:10px 12px;border:1px solid var(--ownership-rule)}
+.ownership-goal-result h3{color:var(--ownership-gold);font:normal var(--section-title)/1.25 var(--pixel)}
+.ownership-goal-result ul{margin:6px 0 4px;padding:0;list-style:none}
+.ownership-goal-result li{display:flex;justify-content:space-between;gap:12px;padding-block:4px}
+.ownership-goal-result p{color:var(--ownership-muted)}
 .friend-chat-actions .ico{--is:16px}
 .friend-chat img.community-avatar,.friend-card .member-avatar img{image-rendering:pixelated}
 .friend-card .member-avatar img{display:block;width:100%;height:100%;object-fit:contain}

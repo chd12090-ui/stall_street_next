@@ -6,6 +6,7 @@ import {HomeGiftSheet} from './home-gift.jsx';
 import {MarketPage,MarketSearchSheet,NewsPage,ChartSettings} from './exchange.jsx';
 import {FriendsPage,ElectionPage,FriendRanking,FriendProfileSheet,ShareBody,InviteBody} from './social.jsx';
 import {AvatarPurchaseSheet,SettingsPage} from './friend-settings.jsx';
+import {CompanyOwnershipPage,OwnershipGoalSheet} from './company-ownership.jsx';
 import {BankPage,DeskPage,FinanceBody} from './finance.jsx';
 import {FortuneBody,AdBody,CharacterPreviewDialog,ResetBody} from './extras.jsx';
 import {FxBody,WalletBody,ActivityBody} from './accounts.jsx';
@@ -57,7 +58,7 @@ function WorkshopHome({state,workshop,avatar}){
     </RhythmWorkshop>
   </Suspense>;
 }
-function GamePage({tab,state,options,workshop,assetsView,articleId,articleView,assetId,marketCalendar,leagueView,chatInvite,saveFriendSettings}){
+function GamePage({tab,state,options,workshop,assetsView,articleId,articleView,assetId,marketCalendar,leagueView,chatInvite,saveFriendSettings,openOwnershipDialog}){
   switch(tab){
     case 'home':return workshop
       ? <WorkshopHome key={workshop.scope} workshop={workshop} state={state} avatar={equippedAvatar(state)}/>
@@ -69,7 +70,7 @@ function GamePage({tab,state,options,workshop,assetsView,articleId,articleView,a
     case 'news':case 'international':case 'ritual':return <NewsPage ritual={tab==='ritual'} state={state} world={tab==='international'} articleId={articleId} articleView={articleView}/>;
     case 'credit':return <BankPage state={state}/>;
     case 'loan-desk':return <DeskPage state={state}/>;
-    case 'league':return <FriendsPage state={state} view={leagueView} invite={chatInvite}/>;
+    case 'league':return leagueView==='ownership'?<CompanyOwnershipPage state={state} openDialog={openOwnershipDialog}/>:<FriendsPage state={state} view={leagueView} invite={chatInvite}/>;
     case 'settings':return <SettingsPage state={state} onSave={saveFriendSettings}/>;
     case 'election':return <ElectionPage state={state}/>;
   }
@@ -87,6 +88,8 @@ function Dialog(props){
       {modal.profileKey&&<div className="rank-profile-overlay"><FriendProfileSheet state={state} personKey={modal.profileKey}/></div>}
     </>;
     case 'chat-invite':return <Sheet title="친구 초대"><InviteBody/></Sheet>;
+    case 'ownership-goal':return <OwnershipGoalSheet attachContent={modal.attachContent}/>;
+    case 'ownership-roster':return <Sheet title="주주 명부" theme="ownership-roster-sheet"><div ref={modal.attachContent}/></Sheet>;
     case 'desk-spy':{
       const archive=modal.stage==='archive';
       return <Sheet title={modal.report?'염탐 보고서':archive?'염탐한 보고서':'염탐하기'} theme="counter-sheet desk-service-sheet spy-sheet"
