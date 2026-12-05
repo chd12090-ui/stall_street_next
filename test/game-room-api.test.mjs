@@ -465,9 +465,9 @@ test('room rituals draw once, publish only successes to members of that room and
   const randoms=[roll,0xffffffff];
   t.mock.method(crypto,'getRandomValues',array=>{assert.ok(randoms.length);array.fill(randoms.shift());return array;});
   const max=await accepted(call(path,friend,offer(midnight),midnight));
-  assert.equal(max.result.bps,1000);
+  assert.equal(max.result.bps,500);
   const nextFeed=await accepted(call(path+'?after='+feed.events[0].sequence,friend));
-  assert.equal(nextFeed.events[0].bps,1000);
+  assert.equal(nextFeed.events[0].bps,500);
 });
 
 test('two simultaneous offerings on different stocks share one daily slot for a room member',async()=>{

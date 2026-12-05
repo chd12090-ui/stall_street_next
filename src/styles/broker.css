@@ -165,12 +165,14 @@
   gap:4px;min-block-size:56px;padding:6px 3px;border:0;background:var(--control-subtle);
   color:var(--px-ink);scroll-snap-align:start;white-space:nowrap;font-size:13px;font-weight:700;line-height:1.15}
 .bk-category-strip .ico{--is:21px}
-.bk-category-strip :is(.i-market-globe,.i-market-fund,.i-coin){-webkit-mask-size:18px;mask-size:18px}
+.bk-category-strip :is(.i-market-globe,.i-market-fund,.i-coin,.i-star){-webkit-mask-size:18px;mask-size:18px}
 .broker .bk-category-strip button[aria-pressed=true]{color:var(--control-on-active);background:var(--control-active)}
 @media(hover:hover){.broker .bk-category-strip button[aria-pressed=false]:hover{background:var(--px-hover)}}
 .bk-investment-controls .bk-currency{min-height:var(--control-compact)}
 .bk-listcap{min-height:37px;color:var(--bk-dim);font-size:var(--body-size)}.bk-listcap b{font-weight:660;color:#c8cdd4}
 #bk-results>.bk-listcap{min-height:25px;margin-block-start:8px}
+.bk-own-listing{margin-block-start:8px;border-block-end:1px solid var(--bk-line)}
+.bk-own-listing .bk-listcap{min-height:25px;margin:0;color:var(--bk-dim);font-weight:400;letter-spacing:inherit}
 .broker .bk-show-more{
   display:flex;align-items:center;gap:5px;min-block-size:var(--control-regular);margin:4px auto 0;
   padding:4px 8px;font-size:var(--body-size);font-weight:650
@@ -230,13 +232,15 @@
   color:#646464;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
 }
 .bk-last{align-items:flex-end;gap:3px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.bk-last small{font-weight:630}
-.broker .bk-fave{
+.broker :is(.bk-fave,.bk-ai-glasses){
   display:grid;place-items:center;flex:none;inline-size:var(--control-regular);block-size:var(--control-regular);
   padding:0;color:var(--px-ink)
 }
 .broker .bk-fave[aria-pressed=true]{color:var(--control-active)}
-.broker .bk-fave:active{background:var(--px-hover)}
-.bk-fave .ico{--is:18px}
+.broker .bk-ai-glasses{color:var(--color-rise)}
+.broker :is(.bk-fave,.bk-ai-glasses):active{background:var(--px-hover)}
+:is(.bk-fave,.bk-ai-glasses) .ico{--is:18px}
+@media(hover:hover){.broker :is(.bk-fave,.bk-ai-glasses):hover{background:var(--px-hover)}}
 .broker .bk-closed{width:100%;display:flex;justify-content:center;align-items:center;text-align:center;gap:8px;background:#24282d;border-radius:10px;min-height:42px;font-size:var(--body-size);font-weight:650;margin:11px 0 0}
 .bk-empty{color:var(--bk-sub);text-align:center;padding:23px 4px;font-size:var(--body-size)}
 .bk-detail{display:flex;flex-direction:column;padding-bottom:0}

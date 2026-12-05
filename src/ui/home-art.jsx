@@ -47,10 +47,19 @@ export function StallMouse() {
   useEffect(()=>{
     const image=sprite.current;
     const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-    let timer;
+    let timer,releaseTimer;
+    function release() {
+      clearTimeout(releaseTimer);
+      image.hidden=true;
+      image.removeAttribute('src');
+    }
+    function releaseAfterVisit() {
+      // Release the decoded frames after the floor visit ends.
+      clearTimeout(releaseTimer);
+      releaseTimer=setTimeout(release,5_000);
+    }
     function visit() {
-      // Assigning src again restarts the one-shot WebP. Its last frame is transparent.
-      image.src='/art/pixel/stall-mouse.webp';
+      image.src='/art/pixel/stall-mouse.webp?floor';
       image.hidden=false;
       nextMouseVisitAt=performance.now()+90_000;
       schedule();
@@ -58,21 +67,26 @@ export function StallMouse() {
     function schedule() {
       clearTimeout(timer);
       if(document.hidden || motion.matches){
-        image.hidden=true;
+        release();
         return;
       }
       timer=setTimeout(visit,Math.max(5_000,nextMouseVisitAt-performance.now()));
     }
+    image.addEventListener('load',releaseAfterVisit);
+    image.addEventListener('error',release);
     schedule();
     document.addEventListener('visibilitychange',schedule);
     motion.addEventListener('change',schedule);
     return ()=>{
       clearTimeout(timer);
+      clearTimeout(releaseTimer);
+      image.removeEventListener('load',releaseAfterVisit);
+      image.removeEventListener('error',release);
       document.removeEventListener('visibilitychange',schedule);
       motion.removeEventListener('change',schedule);
     };
   },[]);
-  return <img ref={sprite} className="pov-stall-mouse" width="56" height="224" alt="" draggable={false} hidden/>;
+  return <img ref={sprite} className="pov-stall-mouse" width="72" height="36" alt="" draggable={false} hidden/>;
 }
 
 export function MentalBrain({value}) {

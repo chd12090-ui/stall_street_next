@@ -5,6 +5,7 @@ const industries=[
   ['insurance','보험','보험'],
   ['credit-finance','여신금융','금융·캐피탈'],
   ['payments','전자결제','결제망'],
+  ['holding-companies','지주회사','지주회사'],
   ['logistics','물류','종합물류'],
   ['rail-transport','철도운송','철도운송','화물 철도'],
   ['shipping','해운','컨테이너 해운','도서 간 화물운송'],

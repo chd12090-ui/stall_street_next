@@ -4,10 +4,11 @@ import {existsSync} from 'node:fs';
 import {selectSymbol,handleBroker,matchingInstruments,searchInstruments,currentPositions,reg,
   instrumentSectors,sectorOptions,findRows,brokerChange,detailTabs,historyData} from '../src/game/broker.mjs';
 import {selectStock} from '../src/game/terminal.mjs';
+import {toggleWatch,watch} from '../src/game/discovery.mjs';
 import {sentimentBands,sentimentHistory,sentimentIndex,shortValue} from '../src/game/broker-data.mjs';
 import {plotChart} from '../src/game/plot.mjs';
 import {calculate,defaultStudies} from '../src/game/studies.mjs';
-import {chartBars,fundHistoryReady,investorActivity,loadFundHistory,quoteInfo,quoteTrend,sessionBars} from '../src/game/tape.mjs';
+import {chartBars,fundHistoryReady,investorActivity,loadFundHistory,prepareMarketQuotes,quoteInfo,quoteTrend,releaseChartSeries,sessionBars,sourceSessionBars} from '../src/game/tape.mjs';
 import {packHistory,unpackHistory,historySignature} from '../src/game/chart-archive-codec.mjs';
 import {fundHistoryLoaders} from '../src/game/fund-history/index.mjs';
 import {dollarQuote,initial,leveragedPurchaseLock,localRates,placeOrder,position} from '../src/game/market.mjs';
@@ -18,20 +19,26 @@ const {MarketPage,MarketSearchSheet}=await loadJsx(new URL('../src/ui/exchange.j
 const detail=(state,assetId)=>renderView(MarketPage,{state,assetId});
 const {ActivityBody,FxBody}=await loadJsx(new URL('../src/ui/accounts.jsx', import.meta.url));
 const activityBody=(state,kind)=>renderView(ActivityBody,{state,modal:{kind}});
-import {actualTimestamp,continuousTradingDay,gameDayStart,marketClock} from '../src/game/clock-calendar.mjs';
+import {actualTimestamp,civilDate,continuousTradingDay,gameDayStart,marketClock} from '../src/game/clock-calendar.mjs';
 import {startLive,syncLiveClock} from '../src/game/live-clock.mjs';
 import {fmtMoney,stocks,markets,symbolIndex,previousSession} from '../src/game/world.mjs';
 import {instrumentIndustryIds,isSpot} from '../src/game/securities-data.mjs';
 import {industryLabels} from '../src/game/industries.mjs';
 
-test('the exchange starts with twelve active listings and keeps all listings searchable',()=>{
+test('the exchange shows the company stock above twelve ranked listings',()=>{
   const state=initial(),market=detail(state,null);
   const active=stocks.filter(asset=>!asset.archiveOnly);
   const listed=stocks.filter(asset=>!asset.archiveOnly&&asset.kind==='주식');
-  const quoted=findRows(state).slice(0,12).filter(({i})=>!leveragedPurchaseLock(state,i)).length;
-  assert.equal(listed.length,16);
-  assert.equal(market.match(/data-live-symbol="\d+"/g).length,12);
-  assert.equal(market.match(/class="bk-spark"/g).length,quoted);
+  const ranked=findRows(state).filter(({a})=>!a.companyStock).slice(0,12);
+  const quoted=ranked.filter(({i})=>!leveragedPurchaseLock(state,i)).length;
+  const own=market.match(/<section class="bk-own-listing"[^>]*>(.*?)<\/section>/)?.[1];
+  assert.equal(listed.length,17);
+  assert.match(market,/aria-label="탐색 필터".*id="bk-own-listing-title">자사주<.*종목 <b>29<\/b>/);
+  assert.deepEqual([...own.matchAll(/data-live-symbol="(\d+)"/g)].map(([,id])=>Number(id)),[symbolIndex.BTJH]);
+  assert.match(own,/class="bk-rank" aria-hidden="true">1<\/span><span class="bk-symbol-art"[^>]*>.*art\/companies\/btjh\.webp.*title="변투지주"/);
+  const rankedList=market.match(/id="bk-explore-list">(.*?)<\/div><button type="button" class="bk-show-more"/)?.[1];
+  assert.deepEqual([...rankedList.matchAll(/data-live-symbol="(\d+)"/g)].map(([,id])=>Number(id)),ranked.map(row=>row.i));
+  assert.equal(rankedList.match(/class="bk-spark"/g).length,quoted);
   assert.match(market,/class="bk-show-more" aria-controls="bk-explore-list" aria-expanded="false">펼치기<\/button>/);
   assert.equal(findRows(state).length,active.length);
   for(const fund of active.filter(asset=>asset.reference)){
@@ -52,7 +59,7 @@ test('the exchange starts with twelve active listings and keeps all listings sea
   assert.match(calendar,/data-act="calendar-day"[^>]*aria-current="date"[^>]*><strong class="bk-calendar-day-label">Day1<\/strong>.*?<strong class="bk-calendar-day-label">Day2<\/strong>/);
   assert.match(calendar,/이후 일정/);
   assert.doesNotMatch(calendar,/이전 달|다음 달|\d+년 \d+월|bk-search|bk-results|data-act="chat-share"/);
-  const firstRow=market.slice(market.indexOf('class="bk-listrow"'));
+  const firstRow=rankedList;
   const changes=[...firstRow.matchAll(/<small data-live-change=""><span class="bk-quote-move (bk-\w+)">([^]*?)<\/small>/g)];
   assert.equal(changes.length,quoted);
   for(const [,tone,content] of changes){
@@ -69,7 +76,7 @@ test('the exchange starts with twelve active listings and keeps all listings sea
   assert.doesNotMatch(market,/계좌 상세|종목 더 보기|일본|중국|JPY|CNY/);
   assert.ok(listed.every(asset=>asset.formerNames));
   assert.match(market,/클릭파인드 종목 상세[^>]*>.*?art\/companies\/altq\.webp/);
-  for(const {a} of findRows(state).slice(0,12)){
+  for(const {a} of ranked){
     if(a.kind!=='주식')continue;
     const label=a.market==='arden'?a.ticker:a.name;
     assert.ok(market.includes('class="bk-instrument-name" title="'+a.name+'"><b>'+label+'</b>'));
@@ -101,6 +108,20 @@ test('the exchange starts with twelve active listings and keeps all listings sea
   const converted=fxQuote(localRates(state),'KRW','USD',100_000,exchangeSpread(state.mental));
   assert.ok(preset.includes('value="'+converted.received.toFixed(2)+'"'));
   assert.ok(preset.includes('예상 차감액 </span>100,000원'));
+});
+
+test('the company stock has ten years of lower-volatility market history',()=>{
+  const state=startLive(null,Date.parse('2026-12-05T16:00:00+09:00'));
+  const index=symbolIndex.BTJH;
+  const days=chartBars(state,index,'D'),months=chartBars(state,index,'M'),years=chartBars(state,index,'Y');
+  assert.equal(civilDate(days[0].day),'2016-12-16');
+  assert.equal(civilDate(days.at(-1).day),'2026-12-19');
+  assert.equal(months.length,121);
+  assert.deepEqual(years.map(bar=>civilDate(bar.day).slice(0,4)),Array.from({length:11},(_,i)=>String(2016+i)));
+  assert.equal(days.at(-1).c,quoteInfo(state,index).price);
+  const averageRange=bars=>bars.reduce((sum,{h,l,o})=>sum+(h-l)/o,0)/bars.length;
+  assert.ok(averageRange(days.filter(bar=>bar.day<0))<.035);
+  assert.ok(averageRange(days.filter(bar=>bar.day>=0&&!bar.partial))<.045);
 });
 
 test('the USD reading reflects the exchange midpoint and change since the preceding game day',()=>{
@@ -154,6 +175,7 @@ test('search opens as its own dialog and finds listings by their new or former n
     ['AMIDX',['메리디언 미국 ETF','MAMX']],
     ['HRIDX',['한강 코리아 ETF','482260']],
     ['WFBK',['필드라인','필드라인 뱅크']],
+    ['BTJH',['변투지주','009680']],
     ['ARCI2',['노스스타 인버스 2X','노스스타칩스인버스2x']],
     ['ARCL3',['노스스타 3X','노스스타 칩스 레버리지 3X']],
     ['BIT',['냥이코인']],
@@ -170,10 +192,10 @@ test('search opens as its own dialog and finds listings by their new or former n
   assert.match(detail(initial(),symbolIndex.ARCI2),/<h1 class="bk-symbol-name">노스스타 인버스 2X<\/h1>/);
 });
 
-test('the exchange uses the five icon categories and separates stock venues and ETF types',()=>{
+test('the exchange uses icon filters and separates stock venues and ETF types',()=>{
   const state=initial();
   const market=detail(state,null);
-  assert.match(market,/aria-label="상품 종류">.*i-market-grid.*>전체<.*>국내주식<.*>해외주식<.*>ETF<.*>코인</);
+  assert.match(market,/aria-label="탐색 필터">.*i-market-grid.*>전체<.*>국내주식<.*>해외주식<.*>ETF<.*>코인<.*class="ico i-star"><\/i><span>즐겨찾기</);
   assert.match(market,/data-value="domestic"[^>]*><i[^>]*class="ico i-market-domestic"><\/i><span>국내주식<\/span>/);
   assert.match(market,/<h2>탐색<\/h2><div class="bk-selects">.*id="bk-sector".*id="bk-sort"/);
   assert.doesNotMatch(market,/aria-label="ETF 종류"|모든 시장|>관심<|>채권<|>옵션</);
@@ -277,12 +299,54 @@ test('ETF archive compression preserves the previous format’s prices, volume a
   assert.throws(()=>unpackHistory(legacy.slice(0,8),start),/Incomplete candle history/);
 });
 
+test('evicting live sessions and closing a chart preserves historical fund candles and quotes',()=>{
+  const state=startLive(null,actualTimestamp(Date.UTC(2026,11,22,10,17,10)));
+  const day=marketClock(state).day,index=symbolIndex.MOR2;
+  const members=stocks[index].reference.map(code=>symbolIndex[code]);
+  prepareMarketQuotes(state,[...members,index]);
+  const quote=quoteInfo(state,index);
+  const older=sourceSessionBars(day-5,index);
+  const frames=['T','1','10','D'];
+  const before=frames.map(tf=>chartBars(state,index,tf));
+
+  for(let d=day+1;d<=day+6;d++)sourceSessionBars(d,index);
+  releaseChartSeries();
+
+  const reconstructed=sourceSessionBars(day-5,index);
+  assert.notEqual(reconstructed,older);
+  assert.deepEqual(reconstructed,older);
+  assert.deepEqual(quoteInfo(state,index),quote);
+  assert.deepEqual(frames.map(tf=>chartBars(state,index,tf)),before);
+});
+
 test('an incomplete ETF archive falls back to historical tape prices',async t=>{
   const state=initial(),index=symbolIndex.CLIDX,signature=historySignature(stocks[index],stocks,markets);
   const original=chartBars(state,index,'D');
   t.mock.method(fundHistoryLoaders,'CLIDX',async()=>({default:[signature,'v2:gA==']}));
   await loadFundHistory(index);
   assert.deepEqual(chartBars(state,index,'D'),original);
+});
+
+test('favorites lists the saved stock, ETF and coin and updates when a star is removed',()=>{
+  const state=initial(),saved=[...watch],codes=['MOON','MOR2','BIT'];
+  watch.clear();
+  try{
+    handleBroker('bk-group',{dataset:{value:'favorites'}});
+    assert.match(detail(state,null),/즐겨찾기에 추가한 종목이 없어/);
+    for(const code of codes)toggleWatch(code);
+    assert.deepEqual(new Set(matchingInstruments().map(({a})=>a.code)),new Set(codes));
+    const html=detail(state,null);
+    assert.match(html,/data-value="favorites" aria-pressed="true"/);
+    assert.doesNotMatch(html,/id="bk-sector"/);
+    const listed=[...html.matchAll(/class="bk-instrument"[^>]*data-id="(\d+)"/g)].map(([,id])=>stocks[id].code);
+    assert.deepEqual(new Set(listed),new Set(codes));
+    toggleWatch('MOR2');
+    assert.deepEqual(new Set(matchingInstruments().map(({a})=>a.code)),new Set(['MOON','BIT']));
+  }finally{
+    handleBroker('bk-group',{dataset:{value:'all'}});
+    watch.clear();
+    for(const code of saved)watch.add(code);
+  }
 });
 
 test('the chart mode shares a row with drawing and indicator controls above the plot',()=>{

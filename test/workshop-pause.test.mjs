@@ -121,6 +121,42 @@ test('a late audio output joins the current beat of the recording once, then sta
   assert.equal(context.state,'running');
 });
 
+test('settling a paused session releases both recordings and disconnects its audio sources', async t => {
+  globalThis.document=new EventTarget();
+  globalThis.window=new EventTarget();
+  const context=Object.assign(new EventTarget(),{currentTime:0,state:'running'});
+  const current=BEAT_CHARTS[4],next=BEAT_CHARTS[5];
+  const clips=new Map([current,next].map(chart=>[chart.recording,{duration:chart.duration}]));
+  const engine=new RhythmEngine({loop:true});
+  engine.desk.context=context;
+  engine.desk.master={disconnect(){}};
+  engine.desk.unlock=async()=>true;
+  engine.desk.loadRecording=async url=>clips.get(url);
+  try {
+    await engine.start(current);
+    clearInterval(engine.timer);
+    assert.equal(engine.recording,clips.get(current.recording));
+    assert.equal(engine.following.buffer,clips.get(next.recording));
+    const source={stop:t.mock.fn(),disconnect:t.mock.fn()},gain={disconnect:t.mock.fn()};
+    engine.desk.trackSource(source,gain);
+    engine.pause({keepRound:true});
+    assert.equal(source.stop.mock.callCount(),1);
+    assert.equal(source.disconnect.mock.callCount(),1);
+    assert.equal(gain.disconnect.mock.callCount(),1);
+    assert.equal(source.onended,null);
+    assert.equal(engine.recording,clips.get(current.recording));
+    assert.equal(engine.following.buffer,clips.get(next.recording));
+    engine.finish();
+    assert.equal(engine.mode,'result');
+    assert.equal(engine.recording,null);
+    assert.equal(engine.following,null);
+  } finally {
+    engine.destroy();
+    delete globalThis.document;
+    delete globalThis.window;
+  }
+});
+
 test('all seven tracks have three stick counts and a continuous handoff into the next beat', async t => {
   globalThis.document = new EventTarget();
   globalThis.window = new EventTarget();

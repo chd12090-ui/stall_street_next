@@ -586,6 +586,31 @@ const cues = {
     ]) tone(at+delay, note, duration, 'sine', level, note, attack);
   },
   order: at => melody(at, [420,613], .055, .11, 'triangle', .058),
+  forecastReady: at => {
+    const resolved = at + .37;
+    const scan = noise(), band = context.createBiquadFilter(), level = context.createGain();
+    // Sweep a narrow band of noise under two quiet rising electronic tones.
+    band.type = 'bandpass';
+    band.Q.value = 1.8;
+    band.frequency.setValueAtTime(520, at);
+    band.frequency.exponentialRampToValueAtTime(2600, resolved - .02);
+    level.gain.setValueAtTime(.0001, at);
+    level.gain.exponentialRampToValueAtTime(.17, at + .065);
+    level.gain.linearRampToValueAtTime(.092, resolved - .032);
+    level.gain.exponentialRampToValueAtTime(.0001, resolved - .005);
+    scan.connect(band);
+    band.connect(level);
+    level.connect(master);
+    scan.onended = () => { scan.disconnect(); band.disconnect(); level.disconnect(); };
+    scan.start(at);
+    scan.stop(resolved);
+    tone(at + .033, 296, .31, 'sine', .072, 744, .08);
+    tone(at + .047, 593, .242, 'triangle', .028, 1319, .065);
+    // The lock click closes the sweep before the readout settles.
+    rattle(resolved, .035, 1820, .11, {end:820,attack:.0017});
+    tone(resolved + .003, 960, .13, 'sine', .096, 960, .006);
+    tone(resolved + .007, 484, .087, 'triangle', .041, 468, .004);
+  },
   fill: at => melody(at, [587,880,1175], .051, .15),
   guideWrong: at => melody(at, [330,220], .085, .12, 'triangle', .062),
   money: at => {

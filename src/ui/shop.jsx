@@ -2,7 +2,8 @@ import {useLayoutEffect,useRef,useState} from 'react';
 import {fmtMoney,stocks} from '../game/world.mjs';
 import {aiGlassesAccuracy,aiGlassesAssetPercent,aiGlassesBasePrice,glassesCount,glassesPrice} from '../game/ai-glasses.mjs';
 import {clockText,dayLabel} from '../game/clock-calendar.mjs';
-import {Icon} from './controls.jsx';
+import {Icon,LabDialog} from './controls.jsx';
+import {CompanyMark} from './exchange-controls.jsx';
 import {PixelArt} from './home-art.jsx';
 import {PetHand,PetTarget} from './petting.jsx';
 import {petCharacter,petDuration} from '../game/player-character.mjs';
@@ -86,21 +87,49 @@ function forecastTime(state,stamp){
   return dayLabel(state,day)+' '+clockText(0,true,minute);
 }
 
-export function ForecastBody({state,index,prediction}){
-  const asset=stocks[index],{from,until,price,up}=prediction;
+function ForecastResult({state,asset,prediction}){
+  const {from,until,price,up}=prediction;
   const upPercent=up?aiGlassesAccuracy:100-aiGlassesAccuracy;
-  return <div className="ai-forecast-body">
-    <h3>{asset.name} · 1시간 뒤 가격 방향</h3>
+  return <>
+    {up===null?<p className="ai-forecast-neutral">상승·하락 신호가 뚜렷하지 않아. 안경을 다른 종목에 쓸 수 있어.</p>:
+      <div className="ai-forecast-outlook">
+        <dl className="ai-forecast-odds">
+          <div><dt>상승</dt><dd>{upPercent}%</dd></div>
+          <div><dt>하락</dt><dd>{100-upPercent}%</dd></div>
+        </dl>
+        <div className="ai-forecast-track" aria-hidden="true"><span style={{width:upPercent+'%'}}/></div>
+      </div>}
     <dl className="ai-forecast-data">
       <div><dt>기준가</dt><dd>{fmtMoney(price,asset.currency)}</dd></div>
       <div><dt>기준 시각</dt><dd>{forecastTime(state,from)}</dd></div>
       <div><dt>예측 시각</dt><dd>{forecastTime(state,until)}</dd></div>
     </dl>
-    {up===null?<p>상승·하락 신호가 뚜렷하지 않아. AI 안경을 다른 종목에 쓸 수 있어.</p>:
-      <dl className="ai-forecast-odds">
-        <div><dt>상승</dt><dd>{upPercent}%</dd></div>
-        <div><dt>하락</dt><dd>{100-upPercent}%</dd></div>
-      </dl>}
-    {up!==null&&<p className="ai-forecast-note">AI 안경을 사용했어. 예측 방향의 정답률은 {aiGlassesAccuracy}%야.</p>}
-  </div>;
+    {up!==null&&<p className="ai-forecast-note">방향 예측 적중률 {aiGlassesAccuracy}%</p>}
+  </>;
+}
+
+export function GlassesForecastSheet({state,modal}){
+  const {index,prediction,pending,problem}=modal,asset=stocks[index];
+  const confirming=modal.type==='ai-forecast-confirm',count=confirming?glassesCount(state):0;
+  return <LabDialog title={confirming?'AI 안경을 쓸까?':'AI 안경 예측 결과'} theme="ai-forecast-sheet">
+    <div className="ai-forecast-body">
+      <div className="ai-forecast-screen" data-result={!confirming||undefined}>
+        <div className="ai-forecast-subject">
+          <CompanyMark asset={asset}/>
+          <div><h3>{asset.name}</h3><p>1시간 뒤 가격 방향</p></div>
+        </div>
+        {confirming?<div className="ai-forecast-balance"><span>사용 가능</span><b>{count}회</b></div>:
+          <ForecastResult state={state} asset={asset} prediction={prediction}/>}
+      </div>
+      {confirming&&<p className="ai-forecast-note">방향을 예측하면 안경이 1회 소모돼.</p>}
+      {problem&&<p className="ai-forecast-error" role="alert">{problem}</p>}
+      <footer className="ai-forecast-actions">
+        {confirming&&<button type="button" className="ui-control" data-act="dismiss">취소</button>}
+        <button type="button" className="ui-control ui-primary" data-act={confirming?'ai-forecast-confirm':'dismiss'}
+          disabled={confirming&&(pending||count===0)} aria-busy={pending||undefined}>
+          {confirming?(pending?'예측 중…':'사용하기'):'확인'}
+        </button>
+      </footer>
+    </div>
+  </LabDialog>;
 }

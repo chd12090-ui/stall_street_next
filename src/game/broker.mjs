@@ -3,13 +3,14 @@ import {firstGameDay,marketClock,shortDayLabel} from './clock-calendar.mjs';
 import {fundTracking,instrumentIndustryIds} from './securities-data.mjs';
 import {stocks,markets,currencies,visibleStories,quantityUnit,isSpot,marketGroup,tradeNewsLinks,symbolIndex} from './world.mjs';
 import {isExchangeCurrency} from './fx.mjs';
-import {quoteInfo,chartBars,calendar,candlePeriod} from './tape.mjs';
+import {quoteInfo,chartBars,calendar,candlePeriod,prepareMarketQuotes} from './tape.mjs';
 import * as account from './market.mjs';
 import {companyProfile,publicCompanyHistory} from './company-filings.mjs';
 import {getValuation} from './analysis-metrics.mjs';
 import {refreshChart} from './terminal.mjs';
 import {allocateFlow,fundFacts,number,cash,shortValue,percent} from './broker-data.mjs';
 import {instrumentMarketCap} from './market-cap.mjs';
+import {watch} from './discovery.mjs';
 
 const app = {
   group:'all',fundType:'index',sort:'turn',sector:'all',money:'KRW',holdingSort:'value',
@@ -19,7 +20,7 @@ const app = {
 const tabs=[['chart','차트'],['sentiment','탐욕'],['flow','거래 동향'],['info','종목정보']];
 export const productFilters=[
   ['all','전체','market-grid'],['domestic','국내주식','market-domestic'],['overseas','해외주식','market-globe'],
-  ['fund','ETF','market-fund'],['coin','코인','coin'],
+  ['fund','ETF','market-fund'],['coin','코인','coin'],['favorites','즐겨찾기','star'],
 ];
 export const etfFilters=[['index','지수'],['leverage','레버리지'],['inverse','인버스']];
 const ranks=[['turn','거래대금순'],['cap','시가총액순'],['up','상승률순'],['down','하락률순']];
@@ -33,7 +34,7 @@ const sectors=[
   ['finance','금융',['banking','securities','insurance','credit-finance','payments']],
   ['health','헬스케어',['pharmaceuticals']],
   ['consumer','소비재',['retail','food-manufacturing','agriculture','household-products']],
-  ['other','기타',[]]
+  ['other','기타',['holding-companies']]
 ];
 const sectorsByIndustry=new Map(sectors.flatMap(([id,,industries])=>industries.map(industry=>[industry,id])));
 const sectorLabels=new Map(sectors.map(([id,label])=>[id,label]));
@@ -80,6 +81,7 @@ function matchingInstruments(){
     if(group==='all')return true;
     if(group==='fund')return a.reference&&etfType(a)===app.fundType;
     if(group==='coin')return isSpot(a);
+    if(group==='favorites')return watch.has(a.code);
     return a.kind==='주식'&&reg(a)===group;
   });
 }
@@ -95,7 +97,9 @@ function sectorOptions(rows){
 }
 function findRows(s,scope=matchingInstruments()){
   const rates=account.localRates(s),{sector,sort}=app;
-  const rows=scope.filter(({a})=>sector==='all'||(listingSectors.get(a)??stockSectorIds(a)).includes(sector)).map(({a,i})=>{
+  const listings=scope.filter(({a})=>sector==='all'||(listingSectors.get(a)??stockSectorIds(a)).includes(sector));
+  prepareMarketQuotes(s,listings.map(({i})=>i));
+  const rows=listings.map(({a,i})=>{
     const q=quoteInfo(s,i),rate=rates[a.currency]||1;
     const cap=sort==='cap'?instrumentMarketCap(a,s,q.price):null;
     return {a,i,q,rate,turn:q.turnover*rate,marketCap:cap===null?null:cap*rate};

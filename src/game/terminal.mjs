@@ -5,7 +5,7 @@ import {dayLabel,firstGameDay,tradeKey} from './clock-calendar.mjs';
 import {stocks,snapPrice,fmtMoney} from './world.mjs';
 import {fxRates} from './fx.mjs';
 import {averagePurchasePrice} from './market.mjs';
-import {timeframes,chartBars,calendar,candlePeriod,tapeCivilDay,money,barsPerDay,isIntraday,quoteInfo} from './tape.mjs';
+import {timeframes,chartBars,calendar,candlePeriod,tapeCivilDay,money,barsPerDay,isIntraday,quoteInfo,releaseChartSeries} from './tape.mjs';
 import {defaultStudies,readStudies,studySpecs,calculate} from './studies.mjs';
 import {plotChart,numeral,colors} from './plot.mjs';
 
@@ -101,7 +101,8 @@ function buildModel(state,currentPrice=quoteInfo(state,stock).price,average=aver
     if(!left)continue;const key=bars[left-1].key;
     if(!fills.has(key))fills.set(key,[]);fills.get(key).push(order);
   }
-  const data=view.detailed?(reuse&&model.data?model.data:calculate(bars,params)):null;
+  const hasStudies=view.detailed&&studySpecs.some(({id})=>params[id].on);
+  const data=hasStudies?(reuse&&model.data?model.data:calculate(bars,params)):null;
   model={bars,params,tf,digits:digits(),currency:stocks[stock].currency,currentPrice,average,
     fills,data,target:state.orders[stock]?state.orderPrices[stock]:null};
   view.offset=candleWindow(bars.length,view.count,view.offset).offset;
@@ -192,9 +193,18 @@ function pickMark(idx,y){
 }
 function canvasPoint(e) {const b=canvas.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top];}
 export function unmount(){
+  const previousCanvas=canvas;
   dismissInspection();
   chartListeners?.abort();chartListeners=null;
   observer?.disconnect();observer=null;if(frame)cancelAnimationFrame(frame);frame=0;gestures?.dispose();gestures=null;canvas=null;readout=null;metric=null;
+  // A timeframe or chart-mode change remounts the handlers in the same commit.
+  queueMicrotask(()=>{
+    if(previousCanvas&&!previousCanvas.isConnected)previousCanvas.width=previousCanvas.height=0;
+    if(canvas)return;
+    model=null;
+    chartQuoteKey=null;
+    releaseChartSeries();
+  });
 }
 export function mount(){
   canvas=document.getElementById('terminal-plot');if(!canvas)return;

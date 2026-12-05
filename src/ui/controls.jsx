@@ -54,8 +54,8 @@ export function TermHelp({label,children,iconOnly=false}){
     <span id={id} ref={hint} className="term-hint" role="tooltip" hidden={!open}>{children}</span>
   </span>;
 }
-export function LabDialog({title,children}) {
-  return <section className="sheet mental-lab" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+export function LabDialog({title,theme='',children}) {
+  return <section className={theme?'sheet mental-lab '+theme:'sheet mental-lab'} role="dialog" aria-modal="true" aria-labelledby="dialog-title">
     <header className="lab-lid">
       <i className="lab-pilot" aria-hidden="true"/>
       <h2 id="dialog-title">{title}</h2>

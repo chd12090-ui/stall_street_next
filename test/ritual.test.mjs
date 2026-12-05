@@ -25,7 +25,7 @@ const receipt=(s,roll)=>{
   return result;
 };
 
-test('the offering adds a millionth of market cap, rounds the sum to won and retains the impact endpoints',()=>{
+test('the offering adds a millionth of market cap, rounds the sum to won and caps the impact at five percent',()=>{
   assert.equal(ritualCost(5_000_000,1_250_000_000_000),1_500_000);
   assert.equal(ritualCost(90_000_010,1_250_000_500_000),5_750_001);
   assert.equal(ritualChance(1),.9);assert.equal(ritualChance(75),67.5);
@@ -36,9 +36,9 @@ test('the offering adds a millionth of market cap, rounds the sum to won and ret
   });
   assert.deepEqual(draw(0,0),{success:false,bps:0});
   assert.deepEqual(draw(50,.44999,0),{success:true,bps:250});
-  assert.deepEqual(draw(50,.20,.5),{success:true,bps:625});
+  assert.deepEqual(draw(50,.20,.5),{success:true,bps:375});
   assert.deepEqual(draw(50,.45),{success:false,bps:0});
-  assert.deepEqual(draw(100,.89999,1-2**-32),{success:true,bps:1000});
+  assert.deepEqual(draw(100,.89999,1-2**-32),{success:true,bps:500});
   assert.deepEqual(draw(100,.90),{success:false,bps:0});
   assert.equal(draw(50.25,.4522,.25).success,true);
 });
@@ -138,7 +138,7 @@ test('all active ritual targets publish once and affect the next open bar across
   assert.deepEqual(state,before);
   for(const asset of active){
     const i=symbolIndex[asset.code],steps=schedule(i,2).steps,tick=2*288+steps[1],next=2*288+steps[2],base=initial(),impacted=initial();
-    const row={id:crypto.randomUUID(),code:asset.code,bps:1000,tick};
+    const row={id:crypto.randomUUID(),code:asset.code,bps:500,tick};
     assert.equal(mergeRitualEvents(impacted,[row,row]),true);
     assert.equal(mergeRitualEvents(impacted,[row]),false);
     const key=ritualArticleId(row.id);
@@ -146,7 +146,7 @@ test('all active ritual targets publish once and affect the next open bar across
     assert.deepEqual(articleById(at(impacted,tick),key).related,[asset.code]);
     const early=at(impacted,tick);
     assert.deepEqual(quoteInfo(early,i),quoteInfo(at(base,tick),i));
-    const later=at(impacted,next),plain=at(base,next),expected=snapPrice(i,quoteAt(plain,i)*.9);
+    const later=at(impacted,next),plain=at(base,next),expected=snapPrice(i,quoteAt(plain,i)*.95);
     assert.equal(quoteInfo(later,i).price,expected,asset.code);
     assert.equal(quoteAt(later,i),expected,asset.code);
     assert.equal(chartBars(later,i,'5').at(-1).c,expected,asset.code);
@@ -181,7 +181,7 @@ test('the picker exposes the ritual targets and a receipt opens before its newsp
   const choices=[...html.matchAll(/<option[^>]*value="([^"]+)"/g)].map(match=>match[1]);
   assert.deepEqual([...choices].sort(),stocks.filter(a=>ritualTarget(a.code)).map(a=>a.code).sort());
   assert.ok(html.includes('<dd>'+fmtMoney(ritualQuote(s,choices[0]).cost)+'</dd>'));
-  assert.match(html,/67.5%/);assert.match(html,/최대 -10%/);
+  assert.match(html,/67.5%/);assert.match(html,/최대 -5%/);
   for(const name of ['제물 설명','정신력 설명','검은 고양이 쓰다듬기'])assert.ok(html.includes('aria-label="'+name+'"'));
   assert.equal((html.match(/role="note" hidden/g)??[]).length,2);
   const tick=4*288+15,id=crypto.randomUUID();
@@ -219,16 +219,19 @@ test('old receipts retain their historical cost and odds while the field always 
   assert.match(offer,/총자산의 5% \+ 선택한 회사 시가총액의 0\.0001%/);
   s.ritualLast={id,code:'BIT',started:1,mental:75,cost:250000,success:true,bps:175};
   const before=renderView(RitualPage,{state:s});
-  assert.match(before,/250,000원/);assert.match(before,/52.5%/);assert.match(before,/최대 -10%/);
+  assert.match(before,/250,000원/);assert.match(before,/52.5%/);assert.match(before,/최대 -5%/);
   assert.doesNotMatch(before,/1\.75%/);
   assert.match(before,/<option value="BIT" selected="">/);
   const saved={id,code:'BIT',tick:1,bps:175};
   assert.equal(mergeRitualEvents(s,[saved]),true);
+  const previousMaximum={id:'earlier-maximum',code:'MOON',tick:2,bps:1000};
+  assert.equal(mergeRitualEvents(s,[previousMaximum]),true);
+  assert.equal(s.ritualEvents.find(row=>row.id===previousMaximum.id).bps,1000);
   assert.equal(mergeRitualEvents(s,[{...saved,id:'new',bps:1001}]),false);
   s.ritualLast={...s.ritualLast,cost:2250000,chance:60,success:false,bps:0};
   const after=renderView(RitualPage,{state:s});
   assert.match(after,/2,250,000원/);
-  assert.match(after,/가격 충격<\/dt><dd>최대 -10%/);assert.match(after,/60%/);
+  assert.match(after,/가격 충격<\/dt><dd>최대 -5%/);assert.match(after,/60%/);
   assert.equal(localRitualResult(s.ritualLast,()=>.63).success,false);
   assert.equal(s.ritualEvents[0].bps,175);
 });

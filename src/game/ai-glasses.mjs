@@ -3,7 +3,7 @@ import {exchangeable,grossAssets} from './market.mjs';
 import {quoteInfo} from './tape.mjs';
 import {stocks} from './world.mjs';
 
-export const aiGlassesBasePrice=2_000_000,aiGlassesAssetPercent=2,aiGlassesAccuracy=60;
+export const aiGlassesBasePrice=2_000_000,aiGlassesAssetPercent=2,aiGlassesAccuracy=55;
 const hour=3600,daySeconds=24*hour;
 
 export const glassesPrice=state=>aiGlassesBasePrice+Math.round(grossAssets(state)*aiGlassesAssetPercent/100);

@@ -60,10 +60,17 @@ function basketFlow(code,day,slots){
 }
 const past=stocks.map(()=>null),pastFunds=stocks.map(()=>null),liveBooks=stocks.map(()=>new Map());
 const liveCloses=stocks.map(()=>({through:-1,values:[]}));
+// Quotes and orders need recent sessions. Older bars can be recreated from their exact closes.
+const retainedLiveSessions=4;
 const firstDays=stocks.map(s=>Math.floor((Date.parse((s.listed||'2022-11-16')+'T00:00:00Z')-epoch)/msDay));
 export const listingDay=i=>firstDays[i];
-const historyInfo=new Map(),dailyFundCache=new Map();
-function cacheSet(map,key,value,capacity){if(map.size>=capacity)map.delete(map.keys().next().value);map.set(key,value);return value;}
+const historyInfo=new Map(),dailySummaries=new Map();
+const dailySummaryLimit=4096;
+function cacheSet(map,key,value,capacity){
+  if(!map.delete(key)&&map.size>=capacity)map.delete(map.keys().next().value);
+  map.set(key,value);
+  return value;
+}
 const previousIndex=[];
 function makeSchedule(steps){
   const index=new Int16Array(288).fill(-1),until=new Int16Array(289);let j=0;
@@ -135,13 +142,14 @@ function historicalClose(i,day){
   }
   const book=past[i]??={cursor:0,next:base,closes:new Float64Array(Math.max(16,-firstDays[i]+16))};
   const growth=isSpot(s)?.28:.016+rand(i,0,114)*.046;
+  const noise=.05*(s.volatilityScale??1);
   while(book.cursor>day){
     const d=--book.cursor;
     if(!runsOn(s.market,d))continue;
     book.closes[-d]=book.next;
     const age=Math.max(0,(-d-365)/365.25);
     const anchor=base*Math.exp(-growth*age+.16*Math.sin(age*.72)*Math.min(1,age));
-    book.next=tapePrice(i,book.next*Math.exp((rand(i,d,1)+rand(i,d,2)-1)*.05+.012*Math.log(anchor/book.next)));
+    book.next=tapePrice(i,book.next*Math.exp((rand(i,d,1)+rand(i,d,2)-1)*noise+.012*Math.log(anchor/book.next)));
   }
   return book.closes[-day]||base;
 }
@@ -149,7 +157,7 @@ function pastInfo(i,day){
   const key=i+'/'+day,cached=historyInfo.get(key);if(cached)return cached;
   const s=stocks[i],sc=schedule(i,day),price=n=>tapePrice(i,n);
   const close=historicalClose(i,day),prior=historicalClose(i,previousSession(s.market,day));
-  const range=s.bond ? .08 : 1;
+  const range=(s.bond ? .08 : 1)*(s.volatilityScale??1);
   const o=price(prior*(1+(rand(i,day,3)-.5)*.017*range));
   const h=price(Math.max(o,close)*(1+(.005+rand(i,day,4)*.032)*range));
   const l=price(Math.min(o,close)*(1-(.005+rand(i,day,5)*.030)*range));
@@ -177,6 +185,7 @@ function rawClose(i,day){
 }
 function rawSession(day,i){
   const price=n=>tapePrice(i,n),s=stocks[i],sc=schedule(i,day),pday=previousSession(s.market,day);
+  const volatility=s.volatilityScale??1,sigma=baseVol(i)*volatility,openingNoise=.008*volatility;
   const unitVolume=dailyTurnoverUnits(i,day)/sc.steps.length/1.8;
   const flow=basketFlow(s.code,day,sc.steps.length);
   let last=rawClose(i,pday),prev=pday*288+schedule(i,pday).steps.at(-1),memory=0,momentum=0;
@@ -185,9 +194,8 @@ function rawSession(day,i){
     const tick=day*288+step;let fresh=flow&&k>=flow.start&&k<flow.end?flow.perBar:0;
     while(eidx<chronological.length&&chronological[eidx].tick<=tick)fresh+=chronological[eidx++].shock[s.code];
     const gap=tick-prev>1,openPart=gap?fresh*.53:0;
-    const o=gap?price(last*Math.exp(openPart+(rand(i,day,k+859)-.5)*.008)):last;
+    const o=gap?price(last*Math.exp(openPart+(rand(i,day,k+859)-.5)*openingNoise)):last;
     memory+=fresh-openPart;const response=memory*.26;memory-=response;
-    const sigma=baseVol(i);
     const broad=(rand(40,day,step+7)-.5)*sigma*.65;
     momentum=momentum*.21+(rand(i,day,k+151)-.5)*sigma*1.65+broad;
     const c=price(o*Math.exp(momentum+response)),h=price(Math.max(o,c)*(1+sigma*(.07+.55*rand(i,day,k+410)))),l=price(Math.min(o,c)*(1-sigma*(.06+.53*rand(i,day,k+609))));
@@ -237,9 +245,14 @@ function fundSession(day,i){
   const price=n=>nativePrice(i,n),s=stocks[i],terms=fundTracking(s,day);
   const ids=terms===s?members(i):terms.reference.map(code=>symbolIndex[code]);
   const {factor}=terms,sc=schedule(i,day),{start,anchor,close}=fundBase(day,i,ids);
+  const indices=ids.map(j=>schedule(j,day).index);
+  const sessions=day>=0?ids.map(j=>sourceSessionBars(day,j)):null;
+  const inputAt=sessions
+    ? (j,k,step)=>sessions[k][indices[k][step]]
+    : (j,k,step)=>sourceBar(j,day,indices[k][step]);
   const followsPrints=s.dailyFund||terms!==s;
   return sc.steps.map((step,k)=>{
-    const inputs=ids.map(j=>sourceBar(j,day,schedule(j,day).index[step]));
+    const inputs=ids.map((j,index)=>inputAt(j,index,step));
     const level=key=>price(start*(1+factor*inputs.reduce((sum,bar,j)=>sum+bar[key]/anchor[j]-1,0)/ids.length));
     const o=level('o'),c=k===sc.steps.length-1&&close!=null?price(close):level('c');
     const h=Math.max(o,c,level(factor>0?'h':'l')),l=Math.min(o,c,level(factor>0?'l':'h'));
@@ -278,7 +291,9 @@ function seedLive(day,i){
     if(current<firstDays[i]||!runsOn(stocks[i].market,current))continue;
     const rows=makeSession(current,i);
     book.values[current]=rows.at(-1).c;
-    cacheSet(cache,current,rows,60);
+    if(current===day)cacheSet(cache,current,rows,retainedLiveSessions);
+    // Warm the daily chart with one summary, rather than pinning every intermediate candle.
+    if(!stocks[i].tape)cacheSet(dailySummaries,i+'/'+current+'/',combine(rows),dailySummaryLimit);
   }
 }
 export function sourceSessionBars(day,i){
@@ -291,7 +306,7 @@ export function sourceSessionBars(day,i){
   }
   seedLive(day,i);
   const cache=liveBooks[i];
-  return cache.get(day)??cacheSet(cache,day,makeSession(day,i),60);
+  return cache.get(day)??cacheSet(cache,day,makeSession(day,i),retainedLiveSessions);
 }
 const convertedSessions=new WeakMap();
 const pressuredOptionSessions=new WeakMap();
@@ -335,9 +350,12 @@ export function sessionBars(day,i,pressure){
   if(!convertedSessions.has(bars))convertedSessions.set(bars,bars.map(bar=>dollarBar(i,bar)));
   return pressuredBars(convertedSessions.get(bars),i,pressure);
 }
-export function combine(bars,partial=false){
-  const first=bars[0],last=bars.at(-1);let h=first.h,l=first.l,v=0,pv=0;
-  for(const b of bars){h=Math.max(h,b.h);l=Math.min(l,b.l);v+=b.v;pv+=b.pv||0;}
+export function combine(bars,partial=false,start=0,end=bars.length){
+  const first=bars[start],last=bars[end-1];let h=first.h,l=first.l,v=0,pv=0;
+  for(let j=start;j<end;j++){
+    const bar=bars[j];
+    h=Math.max(h,bar.h);l=Math.min(l,bar.l);v+=bar.v;pv+=bar.pv||0;
+  }
   return {day:first.day,step:first.step,key:first.key,o:first.o,h,l,c:last.c,v,pv,partial};
 }
 export function fullDay(i,d,pressure){
@@ -346,8 +364,8 @@ export function fullDay(i,d,pressure){
     const bar=pastInfo(i,d).bar;
     return stocks[i].tape?dollarBar(i,{...bar,pv:(bar.h+bar.l+bar.c)*bar.v/3}):bar;
   }
-  const key=i+'/'+d+'/'+(pressure?.key??''),cached=dailyFundCache.get(key);if(cached)return cached;
-  return cacheSet(dailyFundCache,key,combine(sessionBars(d,i,pressure)),4096);
+  const key=i+'/'+d+'/'+(pressure?.key??''),cached=dailySummaries.get(key);if(cached)return cached;
+  return cacheSet(dailySummaries,key,combine(sessionBars(d,i,pressure)),dailySummaryLimit);
 }
 export function lastClose(i,day,pressure){
   if(day<firstDays[i])return null;
@@ -378,6 +396,21 @@ function obs(state,i){
   }
   const prior=previousSession(s.market,day);
   return {day:prior,n:schedule(i,prior).steps.length,open:false};
+}
+export function prepareMarketQuotes(state,indices){
+  const clock=marketClock(state),pending=[];
+  let first=Infinity,last=-Infinity;
+  for(const i of indices){
+    const day=obs(clock,i).day,through=liveCloses[i].through;
+    if(day<=through||day<firstDays[i])continue;
+    pending.push({i,day});
+    first=Math.min(first,through+1);
+    last=Math.max(last,day);
+  }
+  // A fund can use the same day's cached constituent candles while warming a list.
+  for(let day=first;day<=last;day++){
+    for(const row of pending)if(day<=row.day)seedLive(day,row.i);
+  }
 }
 function currentPrints(i,clock,second,pressure){
   if(second===null)return null;
@@ -524,38 +557,68 @@ export function quoteTrend(state,i,quote=quoteInfo(state,i)){
 }
 export function historyClosePrices(day){return stocks.map((s,i)=>lastClose(i,previousSession(s.market,day)));}
 const lastSeries=new Map();
+const chartCacheLimit=6;
+const tickBarLimit=7200;
+export function releaseChartSeries(){lastSeries.clear();}
 function grouped(input,period,partial){
   let sumV=0,sumPV=0;const out=[];
   for(let j=0;j<input.length;){
     let end=j+1;while(end<input.length&&end-j<period&&input[end].step===input[end-1].step+1)end++;
-    const b=combine(input.slice(j,end),partial&&end===input.length&&end-j<period);
+    const b=combine(input,partial&&end===input.length&&end-j<period,j,end);
     sumV+=b.v;sumPV+=b.pv;b.vwap=sumV?sumPV/sumV:null;out.push(b);j=end;
   }return out;
 }
 
 function printBars(bar,i,tf,cutoff=299){
-  const ticks=marketPrints(bar,i).filter(trade=>trade.at<=cutoff).map(trade=>{
-    const price=trade.price,fraction=trade.at/300;
-    return {day:bar.day,step:bar.step+fraction,key:bar.key+fraction,o:price,h:price,l:price,c:price,v:trade.qty,pv:price*trade.qty,partial:false,tradeTick:true};
-  });
-  if(tf==='T')return ticks;
-  const minutes=[];
-  for(let minute=0;minute<5&&minute*60<=cutoff;minute++){
-    const sample=ticks.filter(tick=>Math.floor(Math.round((tick.step-bar.step)*300)/60)===minute);
-    if(!sample.length)continue;
-    const candle=combine(sample,cutoff<(minute+1)*60-1),fraction=minute/5;
-    candle.step=bar.step+fraction;candle.key=bar.key+fraction;
-    minutes.push(candle);
+  const prints=marketPrints(bar,i),out=[];
+  if(tf==='T'){
+    for(const {at,price,qty} of prints){
+      if(at>cutoff)break;
+      const fraction=at/300;
+      out.push({day:bar.day,step:bar.step+fraction,key:bar.key+fraction,o:price,h:price,l:price,c:price,v:qty,pv:price*qty,partial:false,tradeTick:true});
+    }
+    return out;
   }
-  return minutes;
+  let minute=-1,candle;
+  for(const {at,price,qty} of prints){
+    if(at>cutoff)break;
+    const next=Math.floor(at/60);
+    if(next!==minute){
+      minute=next;
+      const fraction=minute/5;
+      candle={day:bar.day,step:bar.step+fraction,key:bar.key+fraction,o:price,h:price,l:price,c:price,v:0,pv:0,partial:cutoff<(minute+1)*60-1};
+      out.push(candle);
+    }
+    candle.h=Math.max(candle.h,price);candle.l=Math.min(candle.l,price);candle.c=price;
+    candle.v+=qty;candle.pv+=price*qty;
+  }
+  return out;
 }
 function fineGrouped(bars,i,tf){
   let volume=0,turnover=0;
-  return bars.flatMap(bar=>printBars(bar,i,tf).map(part=>{
-    volume+=part.v;turnover+=part.pv;
-    part.vwap=volume?turnover/volume:null;
-    return part;
-  }));
+  const groups=[];
+  for(const bar of bars){
+    for(const part of printBars(bar,i,tf)){
+      volume+=part.v;turnover+=part.pv;
+      part.vwap=volume?turnover/volume:null;
+      groups.push(part);
+    }
+  }
+  return groups;
+}
+function intradayGroups(bars,i,tf,partial=false){
+  if(tf==='T')return fineGrouped(bars.slice(-72),i,tf);
+  if(tf==='1')return fineGrouped(bars,i,tf);
+  return grouped(bars,Number(tf)/5,partial);
+}
+function priorIntradayBars(i,day,tf,pressure){
+  const market=stocks[i].market,rows=[];
+  let first=day;
+  for(let j=1;j<retainedSessions(tf)&&first>firstDays[i];j++)first=previousSession(market,first);
+  for(let d=Math.max(first,firstDays[i]);d<day;d++){
+    if(runsOn(market,d))rows.push(...intradayGroups(sessionBars(d,i,pressure),i,tf));
+  }
+  return tf==='T'&&rows.length>tickBarLimit?rows.slice(-tickBarLimit):rows;
 }
 const dailyArchive=new Map();
 const fundArchives=new Map();
@@ -613,7 +676,7 @@ function calendarBars(input,tf,market){
     while(end<input.length&&periodOf(input[end].day,tf)===period)end++;
     const last=input[end-1];let next=last.day+1;
     while(!runsOn(market,next))next++;
-    result.push(combine(input.slice(j,end),end===input.length&&(last.partial||periodOf(next,tf)===period)));
+    result.push(combine(input,end===input.length&&(last.partial||periodOf(next,tf)===period),j,end));
     j=end;
   }
   return result;
@@ -625,24 +688,29 @@ function fullSpan(input,market){
 function closedSeries(state,i,tf,pressure){
   const market=stocks[i].market,day=state.day,sc=schedule(i,day);
   const n=runsOn(market,day)?sc.until[state.cursor??0]:0,key=i+'/'+tf,when=day+'/'+n+'/'+pressure.key;
-  if(lastSeries.get(key)?.when===when)return lastSeries.get(key).series;
+  const cached=lastSeries.get(key);
+  if(cached?.when===when)return cached.series;
   if(day<firstDays[i])return [];
-  const intra=isIntraday(tf),rows=intra?[]:day<0?archive(i).filter(b=>b.day<day):archive(i).slice();
-  let first=Math.max(Math.min(0,day),firstDays[i]);
-  if(intra){first=day;for(let j=1;j<retainedSessions(tf)&&first>firstDays[i];j++)first=previousSession(market,first);first=Math.max(first,firstDays[i]);}
-  for(let d=first;d<=day;d++){
-    if(!runsOn(market,d)||(d===day&&!n))continue;
-    if(!intra){
-      rows.push(d<day||n===sc.steps.length?fullDay(i,d,pressure):combine(sessionBars(d,i,pressure).slice(0,n),true));
-    }else{
-      const input=sessionBars(d,i,pressure),visible=d===day?input.slice(0,n):input;
-      if(tf==='T'||tf==='1'){rows.push(...fineGrouped(tf==='T'?visible.slice(-72):visible,i,tf));continue;}
-      const partial=d===day&&n<sc.steps.length&&sc.steps[n]===visible.at(-1).step+1;
-      rows.push(...grouped(visible,Number(tf)/5,partial));
+  if(isIntraday(tf)){
+    const historyKey=day+'/'+pressure.key;
+    const prior=cached?.historyKey===historyKey?cached.prior:priorIntradayBars(i,day,tf,pressure);
+    let series=prior;
+    if(n){
+      const visible=sessionBars(day,i,pressure).slice(0,n);
+      const partial=n<sc.steps.length&&sc.steps[n]===visible.at(-1).step+1;
+      series=prior.concat(intradayGroups(visible,i,tf,partial));
+      if(tf==='T'&&series.length>tickBarLimit)series=series.slice(-tickBarLimit);
     }
+    cacheSet(lastSeries,key,{when,historyKey,prior,series},chartCacheLimit);
+    return series;
   }
-  const series=tf==='T'?rows.slice(-7200):intra?rows:tf==='A'?fullSpan(rows,market):calendarBars(rows,tf,market);
-  cacheSet(lastSeries,key,{when,series},6);return series;
+  const rows=day<0?archive(i).filter(b=>b.day<day):archive(i).slice();
+  for(let d=Math.max(Math.min(0,day),firstDays[i]);d<=day;d++){
+    if(!runsOn(market,d)||(d===day&&!n))continue;
+    rows.push(d<day||n===sc.steps.length?fullDay(i,d,pressure):combine(sessionBars(d,i,pressure),true,0,n));
+  }
+  const series=tf==='A'?fullSpan(rows,market):calendarBars(rows,tf,market);
+  cacheSet(lastSeries,key,{when,series},chartCacheLimit);return series;
 }
 
 
@@ -659,7 +727,8 @@ export function chartBars(state,i,tf){
     let {v,pv}=sums;
     const current=printBars(bar,i,tf,second);
     for(const part of current){v+=part.v;pv+=part.pv;part.vwap=v?pv/v:null;}
-    return [...base,...current].slice(tf==='T'?-7200:0);
+    const rows=base.concat(current);
+    return tf==='T'&&rows.length>tickBarLimit?rows.slice(-tickBarLimit):rows;
   }
   const last=base.at(-1);
   const same=last&&(display==='D'?last.day===bar.day:

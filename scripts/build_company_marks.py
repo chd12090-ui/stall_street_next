@@ -235,6 +235,7 @@ SIGNATURES = {
     "rail": ("이음철도", "IEUM RAIL", SANS, 30, 700, False),
     "volt": ("온빛전력", "ONBIT POWER", SANS, 30, 700, False),
     "bmem": ("BAEKSAN", "백산칩   SEMICONDUCTORS", "Nimbus Sans", 31, 700, False),
+    "btjh": ("변투지주", "BYEONTU HOLDINGS", SANS, 30, 700, False),
     "wjbt": ("한칸전지", "ONECELL BATTERY", SANS, 29, 700, False),
     "yjrx": ("맑음제약", "CLEARDAY PHARMA", SERIF, 29, 700, False),
     "dhcp": ("물결금융", "TIDEWAY FINANCE", SERIF, 29, 700, False),

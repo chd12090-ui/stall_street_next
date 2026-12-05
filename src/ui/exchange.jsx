@@ -46,18 +46,25 @@ function Results({initial,scope}){
   const keepOrder=ranking.current?.scope===scope&&(!liveRank||root.current?.contains(document.activeElement));
   const visible=keepOrder?
     ranking.current.visible.map(row=>({...row,q:quoteInfo(state,row.i),rate:rates[row.a.currency]||1})):broker.findRows(state,scope);
-  const total=visible.length;
   ranking.current={scope,visible};
+  const ownStock=view.group==='all'||view.group==='domestic'?visible.find(({a})=>a.companyStock):null;
+  const listings=ownStock?visible.filter(row=>row!==ownStock):visible;
+  const total=listings.length;
+  function renderRow({a,i,q,rate:quoteRate},rank){
+    const lock=leveragedPurchaseLock(state,i);
+    return <InstrumentListRow key={i} asset={a} index={i} rank={rank} lock={lock}
+      trend={lock?undefined:quoteTrend(state,i,q)} price={lock?undefined:cash(q.price*quoteRate/rate,view.money)} pct={q.pct}/>;
+  }
   return <div id="bk-results" ref={root}>
-    <div className="bk-listcap"><span>종목 <b>{total}</b></span></div>
-    <div id="bk-explore-list">{(expanded?visible:visible.slice(0,collapsedResultCount)).map(({a,i,q,rate:quoteRate},rank)=>{
-      const lock=leveragedPurchaseLock(state,i);
-      return <InstrumentListRow key={i} asset={a} index={i} rank={rank+1} lock={lock}
-        trend={lock?undefined:quoteTrend(state,i,q)} price={lock?undefined:cash(q.price*quoteRate/rate,view.money)} pct={q.pct}/>;
-    })}</div>
+    {ownStock&&<section className="bk-own-listing" aria-labelledby="bk-own-listing-title">
+      <h3 className="bk-listcap" id="bk-own-listing-title">자사주</h3>
+      {renderRow(ownStock,1)}
+    </section>}
+    {(total>0||!ownStock)&&<div className="bk-listcap"><span>종목 <b>{total}</b></span></div>}
+    <div id="bk-explore-list">{(expanded?listings:listings.slice(0,collapsedResultCount)).map((row,rank)=>renderRow(row,rank+1))}</div>
     {total>collapsedResultCount&&<button type="button" className="bk-show-more" aria-controls="bk-explore-list"
       aria-expanded={expanded} onClick={()=>setExpanded(open=>!open)}>{expanded?'접기':'펼치기'}</button>}
-    {!total&&<p className="bk-empty">조건에 맞는 종목이 없어.</p>}</div>;
+    {!total&&!ownStock&&<p className="bk-empty">{view.group==='favorites'?'즐겨찾기에 추가한 종목이 없어.':'조건에 맞는 종목이 없어.'}</p>}</div>;
 }
 function Account({initial}){
   const state=useViewUpdate(initial,marketQuotes);
@@ -117,7 +124,15 @@ export function MarketSearchSheet({state:initial}){
   </Sheet>;
 }
 function MarketFilters({scope}){
-  const hasSectors=view.group!=='fund'&&view.group!=='coin';
+  const strip=useRef(null),group=view.group;
+  const hasSectors=!['fund','coin','favorites'].includes(group);
+  useLayoutEffect(()=>{
+    const row=strip.current,selected=row.querySelector('[aria-pressed="true"]');
+    if(!selected)return;
+    const stripBounds=row.getBoundingClientRect(),buttonBounds=selected.getBoundingClientRect();
+    if(buttonBounds.left<stripBounds.left)row.scrollLeft+=buttonBounds.left-stripBounds.left;
+    else if(buttonBounds.right>stripBounds.right)row.scrollLeft+=buttonBounds.right-stripBounds.right;
+  },[group]);
   return <>
     <div className="bk-heading bk-explore-heading">
       <h2>탐색</h2>
@@ -130,13 +145,13 @@ function MarketFilters({scope}){
         </Select>
       </div>
     </div>
-    <div className="bk-category-strip" role="group" aria-label="상품 종류">
+    <div className="bk-category-strip" ref={strip} role="group" aria-label="탐색 필터">
       {broker.productFilters.map(([id,label,icon])=><button key={id} type="button" data-act="bk-group"
-        data-value={id} aria-pressed={id===view.group}>
+        data-value={id} aria-pressed={id===group}>
         <Icon name={icon}/><span>{label}</span>
       </button>)}
     </div>
-    {view.group==='fund'&&<div className="bk-filter bk-etf-filter" role="group" aria-label="ETF 종류">
+    {group==='fund'&&<div className="bk-filter bk-etf-filter" role="group" aria-label="ETF 종류">
       <ActionTabs items={broker.etfFilters} action="bk-fund" current={view.fundType}/>
     </div>}
   </>;
@@ -267,9 +282,9 @@ function Instrument({state,index}){
   const ready=useFundHistory(tab==='info'?null:index);
   const chart=ready&&tab==='chart'?terminal.chartView(state):null;
   return <div className="broker bk-detail"><header className="bk-detail-top view-heading"><MarketBack label="종목 목록으로 돌아가기"/>
-    <div>{hasGlasses(state)&&!a.archiveOnly&&<button type="button" className="bk-ai-glasses ui-control ui-compact"
-      data-act="ai-forecast" data-id={index} aria-label="AI 안경으로 시세 예측" aria-haspopup="dialog">
-      <img className="sprite" src="/art/shop/ai-glasses.webp" width="24" height="24" alt=""/>AI 안경
+    <div>{hasGlasses(state)&&!a.archiveOnly&&<button type="button" className="bk-ai-glasses"
+      data-act="ai-forecast" data-id={index} aria-label="AI 안경으로 시세 예측" title="AI 안경" aria-haspopup="dialog">
+      <Icon name="ai-glasses"/>
     </button>}<ShareButton kind="stock" content={a.code}/>{!a.archiveOnly&&<Favorite index={index}/>}</div></header><Quote initial={state} index={index}/>
     <InstrumentControls tab={tab} chart={chart}/>
     <section className={'bk-panel bk-panel-'+tab} aria-busy={!ready||undefined}>

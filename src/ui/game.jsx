@@ -11,7 +11,7 @@ import {FortuneBody,AdBody,CharacterPreviewDialog,ResetBody} from './extras.jsx'
 import {FxBody,WalletBody,ActivityBody} from './accounts.jsx';
 import {OrderScreen} from './order.jsx';
 import {CalendarDaySheet} from './exchange-calendar.jsx';
-import {ForecastBody,ShopSheet} from './shop.jsx';
+import {GlassesForecastSheet,ShopSheet} from './shop.jsx';
 import {RehabilitationSheet} from './rehabilitation.jsx';
 import {SalarySheet} from './salary-negotiation.jsx';
 import {FieldGuide} from './field-guide.jsx';
@@ -112,7 +112,7 @@ function Dialog(props){
     case 'day-summary':return <DaySlip title="하루 정산" date={dayLabel(state)}><DayReview state={state}/></DaySlip>;
     case 'shop':return <ShopSheet sound={state.sound} state={state} problem={modal.problem}/>;
     case 'avatar-purchase':return <AvatarPurchaseSheet state={state} modal={modal}/>;
-    case 'ai-forecast':return <Sheet title="AI 안경" theme="ai-forecast-sheet"><ForecastBody state={state} index={modal.index} prediction={modal.prediction}/></Sheet>;
+    case 'ai-forecast-confirm':case 'ai-forecast':return <GlassesForecastSheet state={state} modal={modal}/>;
     case 'settlement-report':return <SettlementSummary state={state} day={modal.day} notices={notices} detailed={modal.detailed}/>;
     case 'reset-save':return <Sheet title="게임 기록 초기화"><ResetBody modal={modal}/></Sheet>;
     case 'salary-negotiation':return <SalarySheet key={state.salaryNegotiation?.day??'first-offer'} state={state} modal={modal}/>;

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>변투지주</title>
+  <rect width="64" height="64" fill="#608977"/>
+  <g fill="#fff3d9">
+    <path d="M36 4h24v8h-4v20h4v4h-8v4h-8v4h-8v8h8v4H20v-4h8v-8h-8v-4h-8v-4H8v-8h32V12h-4z"/>
+    <path d="M44 16h8v4h-8zM12 32h28v4H12zm32 4h8v4h-8v4h-8v-4h8z" fill="#a9bcab"/>
+  </g>
+</svg>

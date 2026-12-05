@@ -8,6 +8,7 @@ import {grossAssets,initial,loadable,placeOrder} from '../src/game/market.mjs';
 import {accountTick} from '../src/game/clock-calendar.mjs';
 import {quoteInfo} from '../src/game/tape.mjs';
 import {symbolIndex} from '../src/game/world.mjs';
+import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 
 const at=(day,minute)=>({...initial(),clockMode:'kst',openingDay:13,day,
   cursor:Math.floor(minute/5),wallMinute:minute,wallSecond:37});
@@ -40,7 +41,7 @@ test('AI glasses cost the base price plus 2% of all assets and respect reserved 
   assert.deepEqual(householdLedger(state).filter(row=>row.type==='shop').map(row=>row.legs[0].amount),[-second,-price]);
 });
 
-test('exactly 60% of rolls indicate the simulated direction after one game hour',()=>{
+test('exactly 55% of rolls indicate the simulated direction after one game hour',()=>{
   const index=symbolIndex.BMEM;
   for(const [day,minutes] of [[17,1408],[17,964]]){
     let correct=0;
@@ -56,7 +57,7 @@ test('exactly 60% of rolls indicate the simulated direction after one game hour'
       assert.equal(prediction.until,prediction.from+3600);
       if(prediction.up===(price>prediction.price))correct++;
     }
-    assert.equal(correct,60);
+    assert.equal(correct,55);
   }
 });
 
@@ -67,7 +68,7 @@ test('one prediction consumes the glasses across symbols and reloads, with one u
   state.aiGlasses={day:16,step:82,seq:1,cost:250_000,equipped:false,predictions:{}};
   assert.ok(hasGlasses(state));
   assert.equal(householdLedger(state).find(row=>row.type==='shop').legs[0].amount,-250_000);
-  assert.ok(forecastWithGlasses(state,index,()=>.59));
+  assert.ok(forecastWithGlasses(state,index,()=>.54));
   const reopened=JSON.parse(JSON.stringify(state));
   assert.equal(reopened.aiGlasses,undefined);
   assert.equal(hasGlasses(reopened),false);
@@ -106,4 +107,25 @@ test('each timed home gift grants one free use that persists and can be spent in
   assert.equal(forecastWithGlasses(second,index),null);
   assert.ok(loadable(second));
   assert.equal(loadable({...reload,homeGift:{...reload.homeGift,claimedAt:now+1}}),false);
+});
+
+const {GlassesForecastSheet}=await loadJsx(new URL('../src/ui/shop.jsx',import.meta.url));
+
+test('the glasses confirmation offers one use and keeps the forecast out of the confirmation',()=>{
+  const state=at(17,723),index=symbolIndex.BMEM;
+  assert.equal(buy(state),'');
+  const modal={type:'ai-forecast-confirm',index};
+  const sheet=renderView(GlassesForecastSheet,{state,modal});
+  assert.match(sheet,/AI 안경을 쓸까\?/);
+  assert.match(sheet,/백산칩.*사용 가능<\/span><b>1회<\/b>/);
+  assert.match(sheet,/data-act="dismiss">취소<.*data-act="ai-forecast-confirm">사용하기</);
+  assert.doesNotMatch(sheet,/기준가|ai-forecast-odds/);
+  assert.equal(glassesCount(state),1);
+
+  const result=renderView(GlassesForecastSheet,{state,modal:{type:'ai-forecast',index,prediction:{
+    from:accountTick(17,144),until:accountTick(17,156),price:182_700,up:false
+  }}});
+  assert.match(result,/AI 안경 예측 결과.*상승<\/dt><dd>45%.*하락<\/dt><dd>55%/);
+  assert.match(result,/기준가<\/dt><dd>182,700원/);
+  assert.doesNotMatch(result,/data-act="ai-forecast-confirm"/);
 });

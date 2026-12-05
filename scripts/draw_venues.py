@@ -14,7 +14,7 @@ ART = Path(__file__).resolve().parents[1] / 'public/art'
 def draw_glasses():
     image = Image.new('RGBA', (24, 24))
     d = ImageDraw.Draw(image)
-    frame, edge, shadow = '#354d47', '#8ca8a0', '#203532'
+    frame, edge, shadow = '#aa3d4c', '#eb8990', '#592c37'
     glass, glow, scan = '#448783', '#caf4d9', '#83bfac'
     # Stepped temples tuck in behind the two lenses.
     slab(d, [(2, 8), (2, 6), (4, 6), (4, 5), (7, 5), (7, 6), (6, 6), (6, 7), (5, 7), (5, 9)], frame)

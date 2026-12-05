@@ -49,7 +49,7 @@ function hitAccuracy({perfect,good,miss,stray}) {
 
 class SoundDesk {
   constructor() {
-    this.sources = new Set();
+    this.sources = new Map();
     this.muted = false;
     this.context = null;
   }
@@ -180,12 +180,19 @@ class SoundDesk {
   }
 
   trackSource(source,gain) {
-    this.sources.add(source);
-    source.onended = () => {
-      this.sources.delete(source);
+    const release = () => {
+      if (!this.sources.delete(source)) return;
+      source.onended = null;
       source.disconnect();
       gain?.disconnect();
     };
+    this.sources.set(source,release);
+    source.onended = release;
+  }
+
+  cancelSource(source,release) {
+    try { source.stop(); } catch {}
+    release();
   }
 
   playRecording(buffer,at,offset,length=buffer.duration-offset) {
@@ -270,9 +277,8 @@ class SoundDesk {
   stopFeverCue() {
     const source = this.feverCue?.source;
     this.feverCue = null;
-    if (source && this.sources.has(source)) {
-      try { source.stop(); } catch {}
-    }
+    const release = this.sources.get(source);
+    if (release) this.cancelSource(source,release);
   }
 
   cadence(chart) {
@@ -283,9 +289,7 @@ class SoundDesk {
 
   silence() {
     this.feverCue = null;
-    for (const source of this.sources) {
-      try { source.stop(); } catch {}
-    }
+    for (const [source,release] of this.sources) this.cancelSource(source,release);
   }
 }
 
@@ -869,6 +873,7 @@ export class RhythmEngine {
     if (segue) { this.continueRound(segue,completed); return; }
     this.segue = null;
     this.desk.silence();
+    this.releaseRoundAudio();
     if (this.activeAudio && !early && round.pay > 0 && !this.chart.recording) this.desk.cadence(this.chart);
     this.onChange(completed);
   }
@@ -877,12 +882,14 @@ export class RhythmEngine {
     this.serial++;
     clearInterval(this.timer);
     this.desk.silence();
+    this.releaseRoundAudio();
     this.mode = 'idle';
-    this.segue = this.following = this.previousRound = null;
+    this.segue = this.previousRound = null;
     this.lineMotion = null;
     this.rearPreviewFrom = -Infinity;
     this.activeAudio = false;
     this.waitingForAudioAt = undefined;
+    this.intro = this.backing = this.releaseSteps = null;
     this.notes = [];
     this.resetSession();
     if (notify) this.onChange(this.getState());
@@ -893,9 +900,15 @@ export class RhythmEngine {
     this.onChange(this.getState());
   }
 
+  releaseRoundAudio() {
+    this.recording = this.following = this.desk.recordingRequest = null;
+    this.desk.context?.removeEventListener('statechange',this._interrupted);
+  }
+
   destroy() {
     this.stop(false);
     this.desk.recordingBytes?.controller.abort();
+    this.desk.recordingBytes = null;
     try {
       const session=window.navigator?.audioSession;
       if (session?.type==='playback' && this.desk.previousSessionType!=null)
@@ -903,9 +916,6 @@ export class RhythmEngine {
     } catch {}
     document.removeEventListener('visibilitychange', this._hidden);
     window.removeEventListener('pagehide', this._hiddenOnExit);
-    if (this.desk.context) {
-      this.desk.context.removeEventListener('statechange',this._interrupted);
-      this.desk.master.disconnect();
-    }
+    if (this.desk.context) this.desk.master.disconnect();
   }
 }

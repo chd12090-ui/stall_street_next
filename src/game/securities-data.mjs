@@ -206,8 +206,6 @@ const catalog=[...earlierCatalog,
     option:{side:'put',underlying:'ARC',strike:171,premium:9.5}
   }),
 ];
-// Older version 3 saves store arrays aligned to these exact earlier catalog sizes.
-export const previousListingCounts=[previousListings.length,listings.length,indexListings.length,earlierCatalog.length,catalog.length];
 const dailyFunds=[
   ['USL2','미국지수 레버리지 2X','US Index Daily 2X','arden',40,'AMIDX',2,'미국지수'],
   ['USI2','미국지수 인버스 2X','US Index Daily Inverse 2X','arden',40,'AMIDX',-2,'미국지수'],
@@ -221,6 +219,11 @@ const dailyFunds=[
   ...etf(code,code,name,enName,market,'2026-11-16',base,[member],factor,underlying,5_000_000,.85,0,0),
   dailyFund:true,
 }));
+// Older version 3 saves store arrays aligned to these exact earlier catalog sizes.
+export const previousListingCounts=[previousListings.length,listings.length,indexListings.length,earlierCatalog.length,
+  catalog.length,catalog.length+dailyFunds.length];
+const companyStock=share('BTJH','009680','변기투자지주','Byeontu Holdings','mora','지주회사','2016-12-16',
+  25_000,40_000_000,300,1800,17_500,{companyStock:true,volatilityScale:.45});
 // Switch the existing Korea funds at the continuous-market boundary without repricing earlier candles.
 const indexTracking={
   MOR2:{reference:['HRIDX'],factor:2,underlying:'한국지수'},
@@ -255,8 +258,9 @@ const listedCompanyNames={
   ARCL3:['노스스타 3X','Northstar Chips Daily 3X','노스스타 레버리지 3X'],
   ARCI2:['노스스타 인버스 2X','Northstar Chips Daily Inverse 2X'],
   HZMAL2:['대시 EV 2X','Dash EV Daily 2X'],
+  BTJH:['변투지주','Byeontu Holdings'],
 };
-export const stocks=[...catalog,...dailyFunds].map(stock=>{
+export const stocks=[...catalog,...dailyFunds,companyStock].map(stock=>{
   const names=listedCompanyNames[stock.code];
   const country=canonicalCountry(stock.country==='coin'?'mora':stock.country);
   const exposure=[...new Set(stock.exposure.map(canonicalCountry))].filter(id=>id&&id!==country);

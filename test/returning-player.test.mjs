@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {loadable, upgrade} from '../src/game/market.mjs';
+import {initial,loadable,upgrade} from '../src/game/market.mjs';
 import {startLive} from '../src/game/live-clock.mjs';
-import {articleById,stocks} from '../src/game/world.mjs';
+import {articleById,stocks,symbolIndex} from '../src/game/world.mjs';
 import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 
 const oldGame = readFileSync(new URL('./fixtures/v74-returning-game.json', import.meta.url), 'utf8').trim();
@@ -15,6 +15,20 @@ const scope = createHash('sha256').update(guest).digest('hex').slice(0,24);
 const scoped = key => key + ':room:' + room.code + ':' + scope;
 const savedAt = Date.parse('2026-11-19T01:35:00Z');
 const articleId = 't3-nova-power-2';
+
+test('adding the company stock extends a current save without shifting existing positions',()=>{
+  const state=initial(),added=symbolIndex.BTJH,prior=symbolIndex.HZMAI3;
+  assert.equal(prior,added-1);
+  state.holdings[prior]=3;
+  state.costs[prior]=72;
+  const saved=Object.fromEntries(Object.entries(state).map(([key,value])=>
+    [key,Array.isArray(value)&&value.length===stocks.length?value.slice(0,added):value]));
+  assert.ok(loadable(saved));
+  const reopened=upgrade(saved);
+  assert.deepEqual(reopened.holdings,[...saved.holdings,0]);
+  assert.deepEqual(reopened.costs,[...saved.costs,0]);
+  assert.deepEqual(reopened.orderPrices,[...saved.orderPrices,null]);
+});
 
 function memoryStorage(t, name, values = {}) {
   const existing = Object.getOwnPropertyDescriptor(globalThis, name);

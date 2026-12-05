@@ -1035,7 +1035,7 @@ function syncAndSave(now=Date.now(),checkpoint=false){
 }
 function renderDayChange(){
   headlineIndex=0;
-  if(location.hash==='#league/rank'&&modal||inWorkshopRoom(tab)||['market-calendar-day','market-search','shop','ai-forecast','home-gift','rehabilitation','trade'].includes(modal?.type)||modal?.type==='fx'&&modal.returning){
+  if(location.hash==='#league/rank'&&modal||inWorkshopRoom(tab)||['market-calendar-day','market-search','shop','ai-forecast-confirm','ai-forecast','home-gift','rehabilitation','trade'].includes(modal?.type)||modal?.type==='fx'&&modal.returning){
     deferredDayReport=true;
     render();updateModal();return;
   }
@@ -1107,14 +1107,14 @@ async function clockPulse(checkpoint=false){
 }
 function patHomeCat(button){
   if(!petCharacter(button))return;
+  const pattedAt=Date.now(),day=gameTime(pattedAt).day,resetId=state.resetId;
   beep('pet');
-  const day=gameTime().day,resetId=state.resetId;
   void withSaveLock(()=>{
     if(!stillCurrentGame(resetId))return;
     const tick=syncAndSave();
     if(tick.rolled||tick.advanced||tick.minuteChanged||tick.filled||tick.expired||tick.mentalChanged||tick.financeChanged)publishClock(tick);
     if(state.day!==day)return;
-    const next=afterHomePat(state);
+    const next=afterHomePat(state,pattedAt);
     if(!next||!save(next,{syncPortfolio:false}))return;
     const gained=next.mental>state.mental,reaction=homePatReaction(state,next);
     state=next;
@@ -1226,20 +1226,44 @@ function purchaseWorkshopUpgrade(kind,level,cost){
     renderScreen();
   });
 }
-function openGlassesForecast(index){
-  if(tab!=='market'||assetId!==index||modal||!hasGlasses(state))return;
-  return writeToday(()=>{
-    if(tab!=='market'||assetId!==index||modal||!hasGlasses(state))return;
-    const next={...state};
-    const prediction=forecastWithGlasses(next,index);
-    if(!prediction){feedback('지금은 이 종목의 방향을 예측할 수 없어.');return;}
-    if(prediction.up!==null){
-      if(!save(next,{syncPortfolio:false})){feedback('예측을 저장하지 못했어. 다시 시도해 줘.');return;}
-      state=next;
-    }
-    openModal('ai-forecast',{index,prediction});
-    if(prediction.up!==null)renderScreen();
-  });
+function openGlassesConfirmation(index,trigger){
+  if(tab!=='market'||assetId!==index||modal||!hasGlasses(state)||stocks[index]?.archiveOnly)return;
+  trigger.focus({preventScroll:true});
+  openModal('ai-forecast-confirm',{index});
+}
+async function confirmGlassesForecast(){
+  const confirmation=modal;
+  if(confirmation?.type!=='ai-forecast-confirm'||confirmation.pending)return;
+  const {index}=confirmation,saveProblem='예측을 저장하지 못했어. 다시 시도해 줘.';
+  confirmation.pending=true;
+  confirmation.problem='';
+  updateModal();
+  try{
+    await writeToday(()=>{
+      if(modal!==confirmation||tab!=='market'||assetId!==index)return;
+      if(!hasGlasses(state)){
+        confirmation.problem='사용할 수 있는 AI 안경이 없어.';
+        renderScreen();
+        return;
+      }
+      const next={...state},prediction=forecastWithGlasses(next,index);
+      if(!prediction){
+        confirmation.problem='지금은 이 종목의 방향을 예측할 수 없어.';
+        return;
+      }
+      if(prediction.up!==null){
+        if(!save(next,{syncPortfolio:false})){confirmation.problem=saveProblem;return;}
+        state=next;
+      }
+      openModal('ai-forecast',{index,prediction});
+      beep('forecastReady');
+      if(prediction.up!==null)renderScreen();
+    });
+  }catch{
+    confirmation.problem=saveProblem;
+  }finally{
+    if(modal===confirmation){confirmation.pending=false;updateModal();}
+  }
 }
 let ritualPosting=false,ritualReading=false,ritualRepairing=false;
 async function repairPreviousRitual(manual=false){
@@ -1891,7 +1915,8 @@ function act(name, el) {
       break;
     case 'shop-buy':void purchaseGlasses(Number(el.dataset.price));break;
     case 'workshop-buy':void purchaseWorkshopUpgrade(el.dataset.kind,Number(el.dataset.level),Number(el.dataset.cost));break;
-    case 'ai-forecast':void openGlassesForecast(i);break;
+    case 'ai-forecast':openGlassesConfirmation(i,el);break;
+    case 'ai-forecast-confirm':void confirmGlassesForecast();break;
     case 'settlement-history':
       if(modal?.type==='day-summary')openModal('settlement-report',{day:state.history.at(-1)?.day});
       break;
@@ -2176,7 +2201,7 @@ window.addEventListener('storage', e => {
   else if(['desk-loan','bank-loan','bank-repay'].includes(modal?.type))refreshFinancialView(overlay,state);
   else if(!modal||modal.type==='activity'){
     const clockOnly=Object.keys(state).every(key=>
-      ['mentalDecayAt','mentalConnectedAt','mentalConnectionFlat','mentalConnectionReduction','wallMinute','wallSecond','petRecovery'].includes(key)||JSON.stringify(state[key])===JSON.stringify(previous[key]));
+      ['mentalDecayAt','mentalConnectedAt','mentalConnectionFlat','mentalConnectionReduction','wallMinute','wallSecond','petRecovery','homeReactionPats','homeReactionPatAt'].includes(key)||JSON.stringify(state[key])===JSON.stringify(previous[key]));
     if(!clockOnly){
       if(terminal.interacting())chartRenderPending=true;
       else render();

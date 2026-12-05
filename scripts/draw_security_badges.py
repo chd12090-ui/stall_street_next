@@ -3,6 +3,9 @@
 from PIL import Image, ImageChops, ImageColor, ImageDraw
 
 
+STOCK_GRADIENT_ENDS = {"btjh": "#243e34"}
+
+
 # An underlying has one paper/ink pair across its entire product family.
 FUND_COLORS = {
     "HRIDX": ("#006653", "#EDFFF1"),
@@ -140,6 +143,16 @@ def stock_badge(issuer, master, colors):
     # ink width or height can be centred without rounding toward the top left.
     ink = ink.resize((ink.width * 2, ink.height * 2), Image.Resampling.NEAREST)
     badge = Image.new("RGB", (32, 32), field)
-    badge.paste(ink, ((32 - ink.width) // 2, (32 - ink.height) // 2))
+    stencil = None
+    if issuer in STOCK_GRADIENT_ENDS:
+        end = ImageColor.getrgb(STOCK_GRADIENT_ENDS[issuer])
+        tones = [tuple(round(a + (b - a) * step / 6) for a, b in zip(field, end))
+                 for step in range(7)]
+        tile = Image.new("RGB", (16, 16))
+        tile.putdata([tones[(x + y) // 5] for y in range(16) for x in range(16)])
+        badge = tile.resize(badge.size, Image.Resampling.NEAREST)
+        stencil = ImageChops.difference(ink, Image.new("RGB", ink.size, field))
+        stencil = stencil.convert("L").point(lambda value: 255 if value else 0)
+    badge.paste(ink, ((32 - ink.width) // 2, (32 - ink.height) // 2), stencil)
     badge.putalpha(tile_mask(32))
     return badge
