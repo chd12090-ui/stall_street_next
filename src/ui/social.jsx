@@ -5,6 +5,7 @@ import {friendAvatarSrc} from '../game/friend-avatar.mjs';
 import {threadRows, isThreadOnline, reactions} from '../game/friend-threads.mjs';
 import {testFriend, testFriends} from '../game/test-friends.mjs';
 import {fmtMoney} from '../game/world.mjs';
+import {CompanyOwnershipPage,useCompanyOwnership} from './company-ownership.jsx';
 import {Icon} from './controls.jsx';
 import {Select} from './dropdown.jsx';
 export {ElectionPage} from './social-election.jsx';
@@ -39,11 +40,16 @@ function ChatRow({person,messages,state}) {
       <time className="friend-chat-row-time" dateTime={new Date(latest.sentAt).toISOString()}>{time}</time>}
   </button></li>;
 }
-function ChatList({chat, state}) {
+function ChatList({chat,state,chance,ownershipError}) {
+  const reading=chance===null?(ownershipError?'확인 불가':'확인 중'):chance+'%';
   return <>
-    <header className="view-heading"><h1>친구</h1><div className="view-toolbar-actions">
+    <header className="view-heading"><h1 className="friend-victory-heading">
+      <button type="button" className="friend-victory" data-act="friend-ownership" title="변투지주 지분 보기"
+        aria-label={'승리확률 '+reading+', 변투지주 지분 보기'}>
+        <Icon name="trophy"/><span>승리확률</span><strong>{chance===null?(ownershipError?'–':'…'):reading}</strong><Icon name="down"/>
+      </button>
+    </h1><div className="view-toolbar-actions">
       <FriendAction action="chat-invite" label="초대하기" icon="friend-invite"/>
-      <FriendAction action="friend-ownership" label="변투지주 지분" icon="ownership" popup={false}/>
       <FriendAction action="friend-settings" label="설정" icon="gear" popup={false}/>
     </div></header>
     <p className="friend-chat-notice" role="status">{chat.notice}</p>
@@ -127,13 +133,20 @@ function ChatThread({person, chat, invite, state, update}) {
       </form></>}
   </>;
 }
-export function FriendsPage({state, view='', invite=''}) {
+function FriendChat({state,view,invite,chance,ownershipError}) {
   const update=useSyncExternalStore(subscribeChat,chatUpdate,chatUpdate);
   const person=testFriend(view), chat=readChat(view,invite);
   const lobby=!person&&view!=='chat'&&!chat.joining;
   return <div className={'community-page friend-chat friends-club'+(lobby?' friend-lobby':'')} data-joining={String(chat.joining)} data-thread={person?.room||''}>
-    {lobby?<ChatList state={state} chat={chat} />:<ChatThread key={view} state={state} chat={chat} person={person} invite={invite} update={update} />}
+    {lobby?<ChatList state={state} chat={chat} chance={chance} ownershipError={ownershipError}/>:<ChatThread key={view} state={state} chat={chat} person={person} invite={invite} update={update} />}
   </div>;
+}
+
+export function FriendsPage({state,view='',invite='',openOwnershipDialog}) {
+  const ownership=useCompanyOwnership(state,!view||view==='ownership');
+  return view==='ownership'
+    ? <CompanyOwnershipPage state={state} ownership={ownership} openDialog={openOwnershipDialog}/>
+    : <FriendChat state={state} view={view} invite={invite} chance={ownership.chance} ownershipError={ownership.error}/>;
 }
 
 export function InviteBody() {

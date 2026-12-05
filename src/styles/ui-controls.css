@@ -3,6 +3,7 @@
 :root {
   --control-regular:44px;
   --control-compact:32px;
+  --toolbar-icon-size:20px;
 }
 #frame {
   --control-paper:var(--px-paper);
@@ -35,7 +36,7 @@ button[aria-expanded=true] .help-glyph-solid{display:inline}
 .term-hint[data-side="above"]{top:auto;bottom:calc(100% + 3px)}
 .view-toolbar-actions{display:flex;flex:none;gap:2px}
 .view-toolbar-button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:transparent}
-.view-toolbar-button .ico{--is:20px}
+.view-toolbar-button .ico{--is:var(--toolbar-icon-size)}
 @container game-width (max-width:350px){
   .view-toolbar-actions{gap:0}
   .view-toolbar-button{width:40px}

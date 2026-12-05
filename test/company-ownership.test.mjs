@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {gameDayStart,gameTime} from '../src/game/clock-calendar.mjs';
-import {companyHoldingHistory,companySharesOnDay,holdingPercent,ownershipCode,ownershipColumns,ownershipDistribution,ownershipRows,ownershipWeek,ownershipWindowPosition,ownershipWindowRanges,ownershipWindows} from '../src/game/company-ownership.mjs';
+import {companyHoldingHistory,holdingPercent,ownershipCode,ownershipColumns,ownershipDistribution,ownershipRows,ownershipWeek,ownershipWinChance,ownershipWindowPosition,ownershipWindowRanges,ownershipWindows} from '../src/game/company-ownership.mjs';
 import {initial} from '../src/game/market.mjs';
 import {issuedCompanyShares,instrumentMarketCap} from '../src/game/market-cap.mjs';
 import {stocks,symbolIndex} from '../src/game/securities-data.mjs';
@@ -26,11 +26,7 @@ test('weekly shares reflect fills, forced sales and rehabilitation, without coun
   ];
   state.rehabilitationSettlements=[{day:18,seq:4}];
   state.holdings[i]=2;state.orders[i]=80;
-  const rows=companyHoldingHistory(state);
-  assert.deepEqual(rows,[[10,0],[11,5],[14,3],[18,7],[25,0],[27,2]]);
-  assert.equal(companySharesOnDay(rows,16),3);
-  assert.equal(companySharesOnDay(rows,23),7);
-  assert.equal(companySharesOnDay(rows,26),0);
+  assert.deepEqual(companyHoldingHistory(state),[[10,0],[11,5],[14,3],[18,7],[25,0],[27,2]]);
 });
 
 test('ownership uses the published share count and retains single-share stakes, ties and missing data',()=>{
@@ -41,6 +37,23 @@ test('ownership uses the published share count and retains single-share stakes, 
   assert.deepEqual(ledger.holders.map(h=>[h.shares,h.rank]),[[10,1],[10,1],[5,3],[0,null],[null,null]]);
   assert.equal(ledger.market+ledger.held,issued);
   assert.equal(ledger.pending,true);
+});
+
+test('win chance follows the current stakes and reserves 100 percent for a confirmed winner',()=>{
+  const own={id:'member-1',own:true,shares:100},friend={id:'member-2',shares:200};
+  const bot={id:'bot',shares:135},unknown={id:'member-3',shares:null};
+  const people=[own,friend,bot,unknown];
+  assert.equal(ownershipWinChance([]),null);
+  assert.equal(ownershipWinChance(people),23);
+  friend.shares=300;
+  assert.equal(ownershipWinChance(people),19);
+  own.shares=1;
+  assert.equal(ownershipWinChance(people),1);
+  assert.equal(ownershipWinChance([own]),99);
+  own.shares=0;
+  assert.equal(ownershipWinChance(people),0);
+  assert.equal(ownershipWinChance(people,{winners:[{id:own.id}]}),100);
+  assert.equal(ownershipWinChance(people,{winners:[{id:friend.id}]}),0);
 });
 
 test('the 30-column, 270-floor tower fills every window from bottom right to top left',()=>{

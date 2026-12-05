@@ -1,7 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {firstGameDay} from '../game/clock-calendar.mjs';
-import {companyHoldingHistory,companySharesOnDay,holdingPercent,ownershipCode,ownershipControlPercent,ownershipDistribution,ownershipWeek,ownershipWindowRanges} from '../game/company-ownership.mjs';
+import {holdingPercent,ownershipCode,ownershipControlPercent,ownershipDistribution,ownershipWinChance,ownershipWindowRanges} from '../game/company-ownership.mjs';
 import {ownershipLedgerUpdates} from '../game/exchange-events.mjs';
 import {equippedAvatar,friendAvatarSrc} from '../game/friend-avatar.mjs';
 import {issuedCompanyShares} from '../game/market-cap.mjs';
@@ -19,10 +18,9 @@ const firstMemberColor='#bed190';
 const number=new Intl.NumberFormat('ko-KR');
 const ownershipApi='./api/friends/ownership';
 
-function useRoomLedger(code,week,day,generation){
+function useRoomLedger(code,state){
   const [result,setResult]=useState(null),[retry,setRetry]=useState(0);
-  const scope=JSON.stringify([code,generation]);
-  const key=JSON.stringify([scope,week,day]);
+  const scope=JSON.stringify([code,state.resetId,state.roomProgressId]);
   useEffect(()=>code?ownershipLedgerUpdates.subscribe(()=>setRetry(n=>n+1)):undefined,[code]);
   useEffect(()=>{
     if(!code)return;
@@ -30,22 +28,19 @@ function useRoomLedger(code,week,day,generation){
     const controller=new AbortController();
     async function load(){
       try{
-        const url=ownershipApi+(week===null?'':'?week='+week);
-        const response=await roomFetch(url,{cache:'no-store',signal:controller.signal});
+        const response=await roomFetch(ownershipApi,{cache:'no-store',signal:controller.signal});
         if(!response.ok)throw new Error();
         const data=await response.json();
-        if(active)setResult(previous=>({key,scope,data,victory:data.victory,
+        if(active)setResult(previous=>({scope,data,
           chair:previous?.scope===scope&&previous.chair==='claimed'?'claimed':data.chair}));
       }catch{
-        if(active)setResult(previous=>({
-          ...(previous?.scope===scope?previous:null),key,scope,data:previous?.key===key?previous.data:null,error:true
-        }));
+        if(active)setResult(previous=>({...(previous?.scope===scope?previous:null),scope,error:true}));
       }
       if(active)timer=setTimeout(load,30_000);
     }
     void load();
     return ()=>{active=false;clearTimeout(timer);controller.abort();};
-  },[key,retry]);
+  },[code,scope,state.day,retry]);
   async function claimChair(){
     const unavailable='회장 취임을 확인하지 못했어. 다시 시도해 줘.';
     try{
@@ -60,12 +55,34 @@ function useRoomLedger(code,week,day,generation){
     }catch{return unavailable;}
   }
   const current=result?.scope===scope?result:null;
-  return {response:current?.key===key?current:null,victory:current?.victory,chair:current?.chair,claimChair,reload:()=>setRetry(n=>n+1)};
+  return {data:current?.data,error:current?.error,chair:current?.chair,claimChair,reload:()=>setRetry(n=>n+1)};
 }
 
-function OwnershipRoster({owners,active,onSelect,week}){
+export function useCompanyOwnership(state,visible){
+  const room=getRoomSession(),multiplayer=room?.mode==='multiplayer';
+  const {data,error,chair,claimChair,reload}=useRoomLedger(visible?room?.code:null,state);
+  const ready=visible&&(!multiplayer||Boolean(data));
+  const people=[];
+  if(ready){
+    const minute=state.phase==='closed'?1439:state.wallMinute??state.cursor*5;
+    const members=data?.members??[{number:1,own:true,nickname:room?.nickname??'나'}];
+    for(const member of members){
+      people.push({id:'member-'+member.number,name:member.nickname,own:member.own,
+        avatar:member.own?equippedAvatar(state):member.avatar,
+        shares:member.own?state.holdings[companyIndex]??0:member.shares,
+        color:member.number===1?firstMemberColor:'hsl('+Math.round((member.number*137.508)%360)+' 40% 68%)'});
+    }
+    people.push(...testFriends.map((friend,i)=>({id:friend.room,name:friend.name,avatar:friend.avatar,
+      shares:botCompanyShares(friend,state.day,minute),color:botColors[i]})));
+  }
+  const victory=data?.victory;
+  return {people,ready,error:multiplayer&&error,victory,chair,claimChair,reload,
+    chance:ownershipWinChance(people,victory)};
+}
+
+function OwnershipRoster({owners,active,onSelect}){
   return <>
-      <div className="ownership-columns"><span>{week}주차 주주 순위</span><span>보유 지분</span></div>
+      <div className="ownership-columns"><span>현재 순위</span><span>보유 지분</span></div>
       <ol className="ownership-roster" aria-label="보유 지분 순위">
         {owners.map(p=><li key={p.id} data-own={p.own||undefined}>
           <button type="button" data-act="dismiss" aria-pressed={active?.id===p.id} disabled={!(p.shares>0)} onClick={()=>onSelect(p.id)}>
@@ -116,6 +133,7 @@ function OwnershipGoalContent({victory,chair,claimChair}){
         </div>
       </li>
     </ul>
+    <p className="ownership-chance-note">승리확률은 방 참가자와 봇이 가진 변투지주 주식 중 내 몫으로 계산해. 내 승리가 확정되면 100%가 돼.</p>
     <div className="ownership-goal-action" aria-live="polite">
       <button type="button" className="ownership-goal-claim" disabled={chair!=='available'||pending} onClick={appoint}>
         <Icon name="trophy"/>{chair==='claimed'?'회장 취임 완료':pending?'취임 중…':'회장돼서 승리하기'}
@@ -141,59 +159,34 @@ function OwnershipVictory({victory}){
   </section>;
 }
 
-export function CompanyOwnershipPage({state,openDialog}){
-  const [requested,setRequested]=useState(null);
+export function CompanyOwnershipPage({state,ownership,openDialog}){
   const [selection,setSelection]=useState(null);
   const [rosterHost,setRosterHost]=useState(null);
   const [goalHost,setGoalHost]=useState(null);
   const elevation=useRef(null);
-  const room=getRoomSession(),multiplayer=room?.mode==='multiplayer';
-  const {response,victory,chair,claimChair,reload}=useRoomLedger(room?.code,requested,state.day,state.resetId);
-  const data=multiplayer?response?.data:null,ready=!multiplayer||Boolean(data);
-  const opening=data?.openingDay??firstGameDay(state);
-  const period=data?.period??ownershipWeek(opening,state.day,requested,state.phase==='closed');
-  const selected=selection?.week===period.week?selection.id:null;
-  let people=[],issued;
-  if(ready){
-    const minute=period.complete||state.phase==='closed'?1439:state.wallMinute??state.cursor*5;
-    issued=issuedCompanyShares(stocks[companyIndex],{clockMode:state.clockMode,day:period.day,cursor:Math.floor(minute/5),phase:'open'});
-    const members=data?.members??[{number:1,own:true,nickname:room?.nickname??'나'}];
-    people=members.map(m=>{
-      const local=m.own&&period.day>=firstGameDay(state);
-      const shares=local?(period.day===state.day?state.holdings[companyIndex]:companySharesOnDay(companyHoldingHistory(state),period.day)):m.shares;
-      return {id:'member-'+m.number,name:m.nickname,avatar:m.own?equippedAvatar(state):m.avatar,own:m.own,shares,
-        color:m.number===1?firstMemberColor:'hsl('+Math.round((m.number*137.508)%360)+' 40% 68%)'};
-    });
-    people.push(...testFriends.map((friend,i)=>({id:friend.room,name:friend.name,avatar:friend.avatar,
-      shares:botCompanyShares(friend,period.day,minute),color:botColors[i]})));
-  }
+  const {people,ready,error,victory,chair,claimChair,reload}=ownership;
+  const issued=ready?issuedCompanyShares(stocks[companyIndex],state):0;
   const {holders}=ready?ownershipDistribution(people,issued):{holders:[]};
   const owners=holders.map(p=>({...p,percent:p.shares==null?'미집계':holdingPercent(p.shares,issued)}));
   const own=owners.find(p=>p.own);
-  const active=owners.find(p=>p.id===selected);
+  const active=owners.find(p=>p.id===selection);
   const highlighted=active?.shares>0?active:null;
   const reading=highlighted??own;
   const stakeName=reading&&!reading.own?reading.name+' 지분':'내 지분';
   const description=highlighted?stakeName+' '+highlighted.percent:'전체 지분 분포';
   const ranges=ownershipWindowRanges(people,issued);
   function toggle(id){
-    setSelection(id&&id!==highlighted?.id?{week:period.week,id}:null);
+    setSelection(id&&id!==highlighted?.id?id:null);
   }
-  function changeWeek(week){
-    setSelection(null);
-    setRequested(week);
-  }
-  const status=multiplayer&&response?.error?<p className="ownership-load" role="status">지분 정보를 불러오지 못했어. <button type="button" onClick={reload}>다시 시도</button></p>:
+  const status=error?<p className="ownership-load" role="status">지분 정보를 불러오지 못했어. <button type="button" onClick={reload}>다시 시도</button></p>:
     !ready&&<p className="ownership-load" role="status">지분을 불러오는 중…</p>;
   return <div className="ownership-page">
     <header className="ownership-heading">
       <button type="button" className="detail-back" aria-label="뒤로가기" data-act="ownership-back"><Icon name="down"/></button>
-      <button type="button" className="ownership-roster-open" aria-haspopup="dialog" disabled={!ready}
-        onClick={event=>openDialog('ownership-roster',event.currentTarget,setRosterHost)}><Icon name="receipt"/>주주 명부</button>
       <button type="button" className="ownership-goal-button" aria-haspopup="dialog"
         onClick={event=>openDialog('ownership-goal',event.currentTarget,setGoalHost)}><Icon name="trophy"/>승리조건</button>
     </header>
-    <div ref={elevation} className="ownership-elevation" role="region" aria-label="빌딩 층별 지분" aria-busy={!ready} tabIndex={0}>
+    <div ref={elevation} className="ownership-elevation" role="region" aria-label="빌딩 층별 지분" aria-busy={!ready&&!error} tabIndex={0}>
       <OwnershipTower scrollRef={elevation} ranges={ranges} selection={highlighted?.id} description={description}/>
     </div>
     <OwnershipCity scrollRef={elevation}/>
@@ -207,13 +200,10 @@ export function CompanyOwnershipPage({state,openDialog}){
         <span><i style={{background:reading?.color??firstMemberColor}} aria-hidden="true"/>{stakeName}</span>
         <b>{reading?.percent??'0%'}</b>
       </button>}
-      <div className="ownership-weeks" role="group" aria-label="주차 선택">
-        <button type="button" aria-label="이전 주" disabled={!ready||period.week<=1} onClick={()=>changeWeek(period.week-1)}><Icon name="down"/></button>
-        <strong aria-live="polite">{period.week}주차</strong>
-        <button type="button" aria-label="다음 주" disabled={!ready||period.week>=period.latest} onClick={()=>changeWeek(period.week+1>=period.latest?null:period.week+1)}><Icon name="down"/></button>
-      </div>
+      <button type="button" className="ownership-roster-open" aria-haspopup="dialog" disabled={!ready}
+        onClick={event=>openDialog('ownership-roster',event.currentTarget,setRosterHost)}><Icon name="receipt"/>주주 명부</button>
     </footer>
-    {rosterHost&&createPortal(<>{status}{ready&&<OwnershipRoster owners={owners} active={highlighted} onSelect={toggle} week={period.week}/>}</>,rosterHost)}
+    {rosterHost&&createPortal(<>{status}{ready&&<OwnershipRoster owners={owners} active={highlighted} onSelect={toggle}/>}</>,rosterHost)}
     {goalHost&&createPortal(<OwnershipGoalContent victory={victory} chair={chair} claimChair={claimChair}/>,goalHost)}
   </div>;
 }

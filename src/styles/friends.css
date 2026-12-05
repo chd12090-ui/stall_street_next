@@ -19,6 +19,16 @@
   background:var(--office-paper);color:var(--office-ink)
 }
 .friend-lobby .view-heading{margin-bottom:8px}
+.friend-victory-heading{min-width:0}
+.friend-victory{
+  display:inline-flex;align-items:center;gap:6px;min-height:var(--control-regular);padding:4px 7px 4px 0;
+  vertical-align:middle;white-space:nowrap;color:var(--office-ink);font:normal var(--body-size)/1.35 var(--pixel)
+}
+.friend-victory .i-trophy{--is:var(--toolbar-icon-size)}
+.friend-victory strong{font-weight:inherit;font-variant-numeric:tabular-nums}
+.friend-victory .i-down{--is:12px;transform:rotate(-90deg)}
+@media(hover:hover){.friend-victory:hover{background:var(--px-hover)}}
+.friend-victory:active{background:var(--px-hover)}
 
 #frame[data-section="league"]:has(#screen>.ownership-page){
   --ownership-ground:#152532;--ownership-recess:#101e29;--ownership-panel:#233945;
@@ -53,11 +63,10 @@
   box-shadow:inset 0 -2px var(--ownership-recess),1px 2px #0d1821
 }
 .ownership-heading .detail-back{width:var(--ownership-toolbar-height);height:var(--ownership-toolbar-height);padding:0;margin:0}
-.ownership-roster-open{margin-inline-start:auto}
-.ownership-goal-button{color:var(--ownership-gold);border-color:var(--ownership-brass)}
+.ownership-goal-button{margin-inline-start:auto;color:var(--ownership-gold);border-color:var(--ownership-brass)}
 .ownership-roster-open .ico,.ownership-goal-button .ico{--is:15px}
-.ownership-heading button:enabled:is(:hover,:focus-visible){background:var(--ownership-raised)}
-.ownership-heading button:active{transform:translateY(1px)}
+.ownership-page :is(.ownership-heading button,.ownership-roster-open):enabled:is(:hover,:focus-visible){background:var(--ownership-raised)}
+.ownership-page :is(.ownership-heading button,.ownership-roster-open):active{transform:translateY(1px)}
 .ownership-roster-open:disabled{color:var(--ownership-muted)}
 .ownership-elevation{
   position:relative;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;
@@ -126,16 +135,7 @@
 .ownership-stake i,.ownership-portrait i{display:inline-block;width:8px;height:8px;flex:none}
 .ownership-stake b{color:var(--ownership-ink);font:normal clamp(15px,4.5cqw,19px)/1.2 var(--pixel);white-space:nowrap}
 .ownership-stake[aria-pressed=true] b{color:var(--ownership-gold)}
-.ownership-weeks{grid-column:2;justify-self:end;display:flex;align-items:center;gap:2px}
-.ownership-weeks strong{min-width:3.2em;text-align:center;color:var(--ownership-ink);font:normal 15px/1.3 var(--pixel)}
-.ownership-weeks button{
-  display:grid;place-items:center;width:30px;height:28px;padding:0;
-  background:var(--ownership-raised);color:var(--ownership-ink)
-}
-.ownership-weeks button:disabled{background:transparent;color:#78909a}
-.ownership-weeks button:enabled:is(:hover,:focus-visible){background:#47616b}
-.ownership-weeks .ico{--is:13px;transform:rotate(90deg)}
-.ownership-weeks button:last-child .ico{transform:rotate(-90deg)}
+.ownership-dock .ownership-roster-open{grid-column:2;justify-self:end}
 .ownership-load{grid-column:1/-1;color:var(--ownership-muted)}
 .ownership-load button{color:var(--ownership-gold);text-decoration:underline}
 .ownership-columns{
@@ -177,6 +177,7 @@
 .ownership-goal-rule+.ownership-goal-rule{border-top:1px solid var(--ownership-rule)}
 .ownership-goal-rule h3{margin:0 0 3px;font-weight:700;font-size:var(--body-size)}
 .ownership-goal-rule p{color:var(--ownership-muted)}
+.ownership-chance-note{color:var(--ownership-muted);line-height:1.45;word-break:keep-all}
 .ownership-goal-graph{
   margin-top:10px;font:normal var(--type-caption)/1.3 var(--pixel);font-variant-numeric:tabular-nums
 }

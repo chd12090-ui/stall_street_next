@@ -41,10 +41,6 @@ export function companyHoldingHistory(state){
   return rows;
 }
 
-export function companySharesOnDay(rows,day){
-  return rows.findLast(([date])=>date<=day)?.[1]??0;
-}
-
 export function ownershipDistribution(people,issued){
   const ranked=people.slice().sort((a,b)=>(b.shares??-1)-(a.shares??-1));
   let place=null,known=0;
@@ -54,6 +50,16 @@ export function ownershipDistribution(people,issued){
     return {...person,rank:person.shares>0?place:null};
   });
   return {issued,holders,held:known,market:Math.max(0,issued-known),pending:holders.some(p=>p.shares==null)};
+}
+
+export function ownershipWinChance(people,victory){
+  const own=people.find(person=>person.own);
+  if(!own)return null;
+  if(victory)return victory.winners.some(winner=>winner.id===own.id)?100:0;
+  if(!(own.shares>0))return 0;
+  const held=people.reduce((total,person)=>total+(person.shares??0),0);
+  // Keep 100% for a confirmed win and show even a small position as at least 1%.
+  return Math.min(99,Math.max(1,Math.round(100*own.shares/held)));
 }
 
 // Each positive stake lights at least one whole window. When rounded stakes

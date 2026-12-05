@@ -8,6 +8,7 @@ import {friendAvatarSrc} from '../src/game/friend-avatar.mjs';
 import {botFriendBuyPercent,botTradingSnapshot} from '../src/game/spy-snapshot.mjs';
 import {friendActivityStart} from '../src/game/friend-activity.mjs';
 import {initial} from '../src/game/market.mjs';
+import {symbolIndex} from '../src/game/securities-data.mjs';
 import {actualTimestamp,gameDayStart,gameTime} from '../src/game/clock-calendar.mjs';
 import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 import {bindElectionCalendar,refreshElection,shortcutState,voteInElection} from '../src/game/election.mjs';
@@ -69,11 +70,18 @@ test('friends show the room actions and five independent bot chats',async t=>{
   t.after(()=>{globalThis.localStorage=storage;});
   const state=initial();
   const waiting=communityPage('',state);
-  for(const [action,label,icon] of [['chat-invite','초대하기','friend-invite'],['friend-ownership','변투지주 지분','ownership'],
-    ['friend-settings','설정','gear']]){
+  for(const [action,label,icon] of [['chat-invite','초대하기','friend-invite'],['friend-settings','설정','gear']]){
     assert.match(waiting,new RegExp('class="view-toolbar-button" data-act="'+action+'" aria-label="'+label+'"[^>]*><i aria-hidden="true" class="ico i-'+icon+'"></i></button>'));
   }
-  assert.match(waiting,/data-act="friend-ownership"[^>]*>.*?<\/button><button[^>]*data-act="friend-settings"/);
+  assert.match(waiting,/data-act="friend-ownership"[^>]*aria-label="승리확률 0%, 변투지주 지분 보기"[^>]*><i[^>]*i-trophy/);
+  assert.doesNotMatch(waiting,/<h1[^>]*>친구<\/h1>|i-ownership/);
+  const {day,minute,cursor}=gameTime(Date.UTC(2026,11,5,3));
+  const trader={...initial(),day,cursor,wallMinute:minute,clockMode:'kst'};
+  trader.holdings[symbolIndex.BTJH]=100;
+  assert.match(communityPage('',trader),/승리확률<\/span><strong>23%<\/strong>/);
+  const tower=communityPage('ownership',trader);
+  assert.match(tower,/<footer class="ownership-dock">.*ownership-roster-open[^>]*>.*주주 명부/);
+  assert.doesNotMatch(tower,/주차|이전 주|다음 주/);
   assert.doesNotMatch(waiting,/주주총회|shareholder-meeting|friend-rank|순위보기/);
   assert.doesNotMatch(waiting,/data-act="friend-settings"[^>]*aria-haspopup/);
   assert.match(renderView(InviteBody,{}),/data-act="change-room">친구 방 만들러 가기<\/button>/);

@@ -6,7 +6,7 @@ import {HomeGiftSheet} from './home-gift.jsx';
 import {MarketPage,MarketSearchSheet,NewsPage,ChartSettings} from './exchange.jsx';
 import {FriendsPage,ElectionPage,ShareBody,InviteBody} from './social.jsx';
 import {AvatarPurchaseSheet,SettingsPage} from './friend-settings.jsx';
-import {CompanyOwnershipPage,OwnershipGoalSheet} from './company-ownership.jsx';
+import {OwnershipGoalSheet} from './company-ownership.jsx';
 import {BankPage,DeskPage,FinanceBody} from './finance.jsx';
 import {FortuneBody,AdBody,CharacterPreviewDialog,ResetBody} from './extras.jsx';
 import {FxBody,WalletBody,ActivityBody} from './accounts.jsx';
@@ -70,7 +70,7 @@ function GamePage({tab,state,options,workshop,assetsView,articleId,articleView,a
     case 'news':case 'international':case 'ritual':return <NewsPage ritual={tab==='ritual'} state={state} world={tab==='international'} articleId={articleId} articleView={articleView}/>;
     case 'credit':return <BankPage state={state}/>;
     case 'loan-desk':return <DeskPage state={state}/>;
-    case 'league':return leagueView==='ownership'?<CompanyOwnershipPage state={state} openDialog={openOwnershipDialog}/>:<FriendsPage state={state} view={leagueView} invite={chatInvite}/>;
+    case 'league':return <FriendsPage state={state} view={leagueView} invite={chatInvite} openOwnershipDialog={openOwnershipDialog}/>;
     case 'settings':return <SettingsPage state={state} onSave={saveFriendSettings}/>;
     case 'election':return <ElectionPage state={state}/>;
   }
