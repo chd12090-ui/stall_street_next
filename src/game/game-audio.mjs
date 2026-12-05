@@ -91,7 +91,7 @@ export const jackpotRiseNotes = Object.freeze([392,494,587,784,988,1175,1568]);
 const assetUrl = path => new URL(path, globalThis.document?.baseURI ?? globalThis.location?.href ?? 'http://localhost/');
 
 // Before the first gesture, fetch the recording without opening an audio context.
-export function recording(path) {
+export function recording(path, prepareSample) {
   let file, decoded;
   return function load(ctx) {
     if (decoded) return decoded;
@@ -100,7 +100,8 @@ export function recording(path) {
       return response.arrayBuffer();
     }).catch(error => { file = null; throw error; });
     if (!ctx) return file;
-    decoded = file.then(bytes => ctx.decodeAudioData(bytes))
+    const sample = file.then(bytes => ctx.decodeAudioData(bytes));
+    decoded = (prepareSample ? sample.then(prepareSample) : sample)
       .catch(error => { decoded = null; throw error; })
       .finally(() => { file = null; });
     return decoded;
@@ -156,7 +157,37 @@ export async function playPetReactionAudio(phase, delayMs, phaseMs) {
   } catch { /* Petting still works when audio is unavailable. */ }
 }
 
-export const feverSample = recording('/rhythm/fever.mp3');
+const feverRing = [
+  // Frequency, level, decay and phase of the plate's resonances.
+  [317,.16,.43,1.7], [491,.135,.36,2.24], [625,.121,.38,.76],
+  [668,.079,.28,2.46], [831,.070,.255,-1.5], [1082,.050,.20,.43],
+  [1453,.026,.14,-1.72],
+];
+
+function blendFeverResonance(sample) {
+  const {sampleRate,length,numberOfChannels} = sample;
+  const channels = Array.from({length:numberOfChannels}, (_,i) => sample.getChannelData(i));
+  const onset = Math.round(.13 * sampleRate);
+  const end = Math.min(length,Math.round(1.62 * sampleRate));
+  for (let frame=onset; frame<end; frame++) {
+    const time = (frame-onset) / sampleRate;
+    const progress = Math.min(1,time/.27);
+    const blend = progress*progress*(3-2*progress);
+    let ring = 0;
+    for (const [frequency,level,decay,phase] of feverRing) {
+      ring += level*Math.exp(-time/decay)*Math.sin(2*Math.PI*frequency*time+phase);
+    }
+    const fade = Math.min(1,(end-frame-1)/(.26*sampleRate));
+    const recorded = 1-.56*blend;
+    for (const channel of channels) {
+      channel[frame] = (channel[frame]*recorded + ring*blend) * fade;
+    }
+  }
+  for (const channel of channels) channel.fill(0,end);
+  return sample;
+}
+
+export const feverSample = recording('/rhythm/fever.mp3', blendFeverResonance);
 export const workshopMuteKey = 'stall-rhythm:muted';
 let workshopUpgradeVoices;
 

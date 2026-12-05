@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {feverSample,gameAudioContext,muteGame,playWorkshopUpgradeAudio,stopWorkshopUpgradeAudio,workshopMuteKey} from '../src/game/game-audio.mjs';
 
-test('equipment upgrade cues use the Fever recording or synthesized press, and respect room exit and mute',async t=>{
+test('equipment upgrade cues preserve the Fever attack, blend the tail, and respect room exit and mute',async t=>{
   const bytes=await readFile(new URL('../public/rhythm/fever.mp3',import.meta.url));
   const fetch=t.mock.method(globalThis,'fetch',async url=>{
     assert.equal(url.pathname,'/rhythm/fever.mp3');
@@ -39,7 +39,10 @@ test('equipment upgrade cues use the Fever recording or synthesized press, and r
 
   const pending=playWorkshopUpgradeAudio('recharge');
   stopWorkshopUpgradeAudio();
-  const sample={duration:5};
+  const sampleRate=8000;
+  const signal=new Float32Array(sampleRate*5).fill(.16);
+  const initialLevel=signal[0];
+  const sample={duration:5,sampleRate,length:signal.length,numberOfChannels:1,getChannelData:()=>signal};
   decoded.resolve(sample);
   await pending;
   assert.equal(voices.length,0);
@@ -53,6 +56,9 @@ test('equipment upgrade cues use the Fever recording or synthesized press, and r
   assert.equal(voices[0].buffer,await feverSample(gameAudioContext()));
   assert.equal(voices[0].output.gain.value,.85);
   assert.equal(voices[0].output.output.gain.value,.58);
+  assert.equal(signal[Math.round(.12*sampleRate)],initialLevel);
+  assert.notEqual(signal[Math.round(.44*sampleRate)],initialLevel);
+  assert.equal(signal[Math.round(1.7*sampleRate)],0);
   assert.equal(fetch.mock.callCount(),1);
 
   await playWorkshopUpgradeAudio('guard');
