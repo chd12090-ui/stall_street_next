@@ -296,8 +296,8 @@ test('unfinished legacy exercises open the new workshop without losing the deep 
   }
 });
 
-test('workshop onboarding resumes the exchange and retains the earned wages',async t=>{
-  for(const step of ['invite','market','detail','buy','filled','wait','rise','news']){
+test('onboarding resumes the exchange or ownership finale and retains the earned wages',async t=>{
+  for(const step of ['invite','market','detail','buy','filled','wait','rise','news','ownership']){
     const practice={version:4,step,pay:480};
     const f=fixture(t,{guide:0,practice,room:gameRoom});
     f.restore.resolve(gameRoom);

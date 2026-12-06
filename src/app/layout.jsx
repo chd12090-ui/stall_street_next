@@ -35,6 +35,7 @@ import '../styles/landing.css';
 import '../styles/tutorial.css';
 import '../styles/tutorial-exchange.css';
 import '../styles/tutorial-mascot.css';
+import '../styles/tutorial-tower.css';
 import '../styles/ui-controls.css';
 import '../styles/order.css';
 import '../styles/next-shell.css';

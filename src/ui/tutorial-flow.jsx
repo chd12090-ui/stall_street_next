@@ -1,9 +1,11 @@
 import {lazy,Suspense,useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {prepareGameAudio,playGameSound} from '../game/game-audio.mjs';
 import {fmtMoney} from '../game/world.mjs';
+import {ownershipControlPercent,ownershipWindows} from '../game/company-ownership.mjs';
 import {Icon} from './controls.jsx';
 import {TopicBadge} from './news-marks.jsx';
 import {TutorialMascot} from './tutorial-mascot.jsx';
+import {TutorialTower} from './tutorial-tower.jsx';
 
 const RhythmWorkshop=lazy(()=>import('./rhythm/RhythmWorkshop.jsx'));
 const loadExchange=()=>import('./tutorial-exchange.jsx');
@@ -16,7 +18,7 @@ const dialogue={
   rise:{mood:'celebrate',title:'와, 주가가 5% 올랐어!',action:'소식 보기',next:'news',caption:'왜 올랐는지 확인해 볼까?'},
 };
 
-function TutorialNews({onFinish}){
+function TutorialNews({onConfirm}){
   const headline=useRef(null);
   useLayoutEffect(()=>headline.current?.focus({preventScroll:true}),[]);
   return <div className="training-news page nr-article">
@@ -33,8 +35,44 @@ function TutorialNews({onFinish}){
         </div>
       </article>
     </div>
-    <button type="button" className="ui-control ui-primary" onClick={onFinish}>시작하기</button>
+    <button type="button" className="ui-control ui-primary" onClick={onConfirm}>확인하기</button>
   </div>;
+}
+
+const controlLights=Math.ceil(ownershipWindows*ownershipControlPercent/100);
+const firstLightDelay=280;
+const firstLightHold=1350;
+const fillDuration=3800;
+
+function TutorialOwnership({onFinish}){
+  const [lights,setLights]=useState(0);
+  useEffect(()=>{
+    let frame;
+    const first=setTimeout(()=>setLights(1),firstLightDelay);
+    const sweep=setTimeout(()=>{
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+        setLights(controlLights);
+        return;
+      }
+      const start=performance.now();
+      function lightWindows(now){
+        const fraction=Math.min(1,Math.max(0,(now-start)/fillDuration));
+        setLights(1+Math.floor((controlLights-1)*fraction**2.5));
+        if(fraction<1)frame=requestAnimationFrame(lightWindows);
+      }
+      frame=requestAnimationFrame(lightWindows);
+    },firstLightDelay+firstLightHold);
+    return ()=>{clearTimeout(first);clearTimeout(sweep);cancelAnimationFrame(frame);};
+  },[]);
+  const complete=lights===controlLights;
+  return <section className="training-ownership" aria-label="변투지주 지분">
+    <TutorialTower lights={lights}/>
+    <div className="training-ownership-guide">
+      {lights>0&&<TutorialMascot mood={complete?'celebrate':'success'} overlay={false}
+        title={complete?'지분 '+ownershipControlPercent+'%를 모으면 회장이 될 수 있어.':'첫 불을 켰네'}
+        action={complete?'시작하기':undefined} onAction={onFinish}/>}
+    </div>
+  </section>;
 }
 
 export function TutorialFlow({progress,onProgress,onFinish,onSkip=onFinish,sound=true,replay=false}){
@@ -81,7 +119,8 @@ export function TutorialFlow({progress,onProgress,onFinish,onSkip=onFinish,sound
             <RhythmWorkshop key={round} tutorial scope="tutorial" onTutorialFinish={finishWork}
               onPlayingChange={playing=>{if(playing)setNotice('');}} onReturn={()=>setNotice('작업장을 불러오지 못했어.')}/>
             {notice&&<p className="training-work-notice" role="status">{notice}</p>}
-          </>:step==='news'?<TutorialNews onFinish={onFinish}/>:
+          </>:step==='news'?<TutorialNews onConfirm={()=>next('ownership')}/>:
+            step==='ownership'?<TutorialOwnership onFinish={onFinish}/>:
             <TutorialExchange step={step==='invite'?'market':step} pay={pay} interactive={!guide} onStep={next}/>}
         </div>
         {guide&&<TutorialMascot key={step} mood={guide.mood} title={guide.title} action={guide.action}

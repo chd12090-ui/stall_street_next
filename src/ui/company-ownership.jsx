@@ -98,10 +98,7 @@ function OwnershipRoster({owners,active,onSelect}){
 
 export function OwnershipGoalSheet({attachContent}){
   return <Sheet title="승리조건" theme="ownership-goal-sheet">
-    <div ref={attachContent} className="ownership-goal-content">{!attachContent&&<>
-      <OwnershipGoalRules/>
-      <button type="button" className="ownership-goal-claim" data-act="dismiss">확인</button>
-    </>}</div>
+    <div ref={attachContent} className="ownership-goal-content"/>
   </Sheet>;
 }
 

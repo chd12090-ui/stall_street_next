@@ -1,4 +1,4 @@
-const tradeSteps=['invite','market','detail','buy','filled','wait','rise','news'];
+const tradeSteps=['invite','market','detail','buy','filled','wait','rise','news','ownership'];
 const trainingVersion=4;
 const firstTraining=Object.freeze({version:trainingVersion,step:'work',pay:0});
 function restoreTraining(draft){

@@ -41,15 +41,12 @@ test('private selections follow the active room and committed game through migra
 
   const {enterRoom,roomStorageKey}=await import('../src/game/room-session.mjs');
   await enterRoom({action:'join',code:rooms[0]});
-  const {bindPersonalRecords,firstOwnershipGoalVisit}=await import('../src/game/personal-records.mjs');
+  const {bindPersonalRecords}=await import('../src/game/personal-records.mjs');
   const chart=await import('../src/game/terminal.mjs'),discovery=await import('../src/game/discovery.mjs');
   const bank=await import('../src/game/credit-view.mjs');
   const oldRoom=roomStorageKey(base);
   const bind=state=>{put(roomStorageKey(game),state);bindPersonalRecords(state);};
   bind(old);
-  assert.equal(firstOwnershipGoalVisit(),true);
-  assert.equal(firstOwnershipGoalVisit(),false);
-  assert.equal(read(oldRoom).ownershipGoalSeen,true);
   assert.deepEqual([...discovery.watch],['MOON','VOLT']);
   assert.deepEqual(chart.chartDrawings(),drawings);
   assert.equal(read(oldRoom).translations,undefined);
@@ -61,7 +58,6 @@ test('private selections follow the active room and committed game through migra
 
   await enterRoom({action:'join',code:rooms[1]});
   bind(old);
-  assert.equal(firstOwnershipGoalVisit(),true);
   assert.deepEqual([...discovery.watch],[]);
   assert.deepEqual(chart.chartDrawings(),{});
   assert.equal(bank.bankViewState(old).offer,undefined);
@@ -70,11 +66,9 @@ test('private selections follow the active room and committed game through migra
   assert.deepEqual(read(otherRoom).watch,['VOLT']);
   await enterRoom({action:'join',code:rooms[0]});
   bind(old);
-  assert.equal(firstOwnershipGoalVisit(),false);
   assert.deepEqual([...discovery.watch],['MOON']);
   const fresh={...old,resetId:crypto.randomUUID()};
   bind(fresh);
-  assert.equal(firstOwnershipGoalVisit(),true);
   assert.deepEqual(chart.chartDrawings(),{});
   assert.deepEqual([...discovery.watch],[]);
   assert.equal(chart.chartView(fresh).detailed,false);

@@ -25,3 +25,13 @@
 .training-news>.view-heading h2{font:normal var(--type-title)/1.25 var(--pixel)}
 .training-news-scroll{flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:0 2px 3px}
 .training-news>button{flex:none;width:100%}
+.training-ownership{
+  flex:1;min-block-size:0;display:flex;flex-direction:column;background:#172733
+}
+.training-ownership-guide{
+  flex:none;min-block-size:calc(128px + var(--screen-bottom));
+  padding:0 var(--page-gutter) var(--screen-bottom)
+}
+.training-ownership-guide .tutorial-mascot-content{
+  min-block-size:124px;min-inline-size:0
+}

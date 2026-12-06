@@ -49,7 +49,7 @@ import {reserveRitual,localRitualResult,finishRitual,cancelRitual,ritualUsedToda
 import {readRoomRituals,mergeRoomRituals,sendRoomRitual,sharedRituals} from './ritual-room.mjs';
 import {getRoomSession,migrateLegacyGame,resetRoomProgress,setRoomProgressId,getConfirmedRoomProgressId,repairRoomRitual,roomFetch,gameSaveBase,saveRoomProfile} from './room-session.mjs';
 import {acknowledgeProgressReset,adoptRoomProgress,legacyRitualOrphan,repairGuestRitual,restartProgress,sharedRitualRepairDue} from './game-progress.mjs';
-import {bindPersonalRecords,firstOwnershipGoalVisit} from './personal-records.mjs';
+import {bindPersonalRecords} from './personal-records.mjs';
 import {newspaperUpdates,ownershipLedgerUpdates,subcontractClockUpdates} from './exchange-events.mjs';
 import {trackGameAlerts} from './game-alerts.mjs';
 
@@ -451,7 +451,6 @@ function route(path,write=false){
   if(tab==='ritual'||pendingArticle?.startsWith('ritual-'))void ritualPulse();
   if(viewingChat())void chatPulse();
   if(leavingWorkshop&&!workshopOpen&&!inWorkshopRoom(tab)&&!modal&&(deferredDayReport||deferredSettlementNotice))showSettlementReport(!deferredDayReport);
-  if(tab==='league'&&!leagueView)queueMicrotask(showFirstOwnershipGoal);
 }
 function go(id){route(id,true);}
 function returnToStall(){go('home');}
@@ -489,9 +488,6 @@ function openOwnershipDialog(type,trigger,attachContent){
   if(tab!=='league'||leagueView!=='ownership'||modal)return;
   trigger.focus({preventScroll:true});
   openModal(type,{attachContent});
-}
-function showFirstOwnershipGoal(){
-  if(tab==='league'&&!leagueView&&!modal&&firstOwnershipGoalVisit())openModal('ownership-goal');
 }
 function openModal(type, data={}) {
   const bankContract=type==='bank-loan'?bankLoanContract(state):null;
@@ -551,7 +547,6 @@ function dismiss(restore=true) {
   if(deferredDayReport||(restore&&deferredSettlementNotice))queueMicrotask(()=>{
     if(!modal&&(deferredDayReport||deferredSettlementNotice))showSettlementReport(!deferredDayReport);
   });
-  if(restore&&tab==='league'&&!leagueView)queueMicrotask(showFirstOwnershipGoal);
 }
 function updateModal() {
   if(!modal)return;
