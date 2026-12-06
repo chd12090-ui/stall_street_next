@@ -1,7 +1,7 @@
 import React, {useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {createRoot} from 'react-dom/client';
 import {createRoomGate} from './room-gate.mjs';
-import {FieldGuide} from './field-guide.jsx';
+import {TutorialFlow} from './tutorial-flow.jsx';
 import {StallIllustration} from './home-art.jsx';
 import {Select} from './dropdown.jsx';
 import {bindSelectionAudio} from '../game/game-audio.mjs';
@@ -190,10 +190,8 @@ function Landing({gate, inviteUrl, roomSoundEnabled, roomGameAvatar, frame, onRe
   switch (state.page) {
     case 'loading': return null;
     case 'game': return null;
-    case 'tutorial': return <main className="guide-entry" aria-label="게임 튜토리얼">
-      <FieldGuide sound={roomSoundEnabled()} nickname={state.room?.nickname||nickname} initialPage={state.guidePage} initialPractice={state.guidePractice} onPage={gate.rememberGuidePage}
-        onPractice={gate.rememberGuidePractice} onExit={gate.finishGuide} onStart={()=>gate.finishGuide({home:true})}/>
-    </main>;
+    case 'tutorial': return <TutorialFlow sound={roomSoundEnabled()} progress={state.training}
+      onProgress={gate.rememberTraining} onSkip={()=>gate.finishGuide()} onFinish={()=>gate.finishGuide({home:true})}/>;
     case 'failed': return <RetryGame avatar={state.room?roomGameAvatar():0}/>;
     default: return <RoomCover avatar={state.room?roomGameAvatar():0} stage={state.page === 'waiting' ? 'wait' : state.joining ? 'join' : 'entry'}>{state.page === 'waiting'
       ? <WaitingRoom gate={gate} state={state} inviteUrl={inviteUrl} />

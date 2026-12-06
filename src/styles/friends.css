@@ -30,12 +30,14 @@
 @media(hover:hover){.friend-victory:hover{background:var(--px-hover)}}
 .friend-victory:active{background:var(--px-hover)}
 
-#frame[data-section="league"]:has(#screen>.ownership-page){
+#frame[data-section="league"]:has(#screen>.ownership-page),
+#frame[data-section="league"] #overlay[data-dialog="ownership-goal"]{
   --ownership-ground:#152532;--ownership-recess:#101e29;--ownership-panel:#233945;
   --ownership-raised:#344b55;--ownership-rule:#435b65;--ownership-brass:#9c8664;
   --ownership-gold:#efcf91;--ownership-ink:#eef1e7;--ownership-muted:#b3c6c8;
-  --focus-ring:#d5e9df;background:var(--ownership-ground)
+  --focus-ring:#d5e9df
 }
+#frame[data-section="league"]:has(#screen>.ownership-page){background:var(--ownership-ground)}
 #frame[data-section="league"] #screen:has(>.ownership-page){
   grid-area:1/1/3/2;overflow:hidden;padding-block-start:0;background:var(--ownership-ground)
 }

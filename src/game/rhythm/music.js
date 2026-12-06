@@ -1,5 +1,5 @@
 import {releaseBeat} from './motion.js';
-import {CHAIN_CHART, griegPhrase, makeScore, PULSE_CHART, satiePhrase, SEAT_CHART, THRESHOLD_CHART} from './score.js';
+import {CHAIN_CHART, griegPhrase, makeScore, PULSE_CHART, satiePhrase, SEAT_CHART, THRESHOLD_CHART, TUTORIAL_CHART} from './score.js';
 
 export const pitchRate = (midi,root=69) => 2 ** ((midi-root)/12);
 
@@ -143,9 +143,15 @@ export function endingGroove(backing) {
   return backing?.slice(-16).map(step=>step.filter(([voice])=>percussion.has(voice)));
 }
 
+function signalChord(bar,chart) {
+  if (bar===chart.bars-1) return signalHarmony[0];
+  if (chart.id===TUTORIAL_CHART.id && bar===chart.bars-2) return signalHarmony[3];
+  return signalHarmony[bar%signalHarmony.length];
+}
+
 function signalBar({bar,chart,section,lift,add,clear,cut,isTarget}) {
   const groove = signalGrooves[section.energy];
-  const chord = signalHarmony[bar===chart.bars-1 ? 0 : bar % signalHarmony.length];
+  const chord = signalChord(bar,chart);
   const breakBar = section.label==='브레이크';
 
   for (const i of groove.kick) {
@@ -171,6 +177,25 @@ function signalBar({bar,chart,section,lift,add,clear,cut,isTarget}) {
     }
   }
   if (lift && clear(13)) add(13,'rim',.28,1.18);
+}
+
+function tutorialSignalBar(part) {
+  const {bar,chart,add} = part;
+  if (bar!==chart.bars-1) {
+    signalBar(part);
+    return;
+  }
+
+  // Answer the dominant bar with the hook's descent and a final tonic hit.
+  add(0,'kick',.53);
+  add(0,'bass',.43,pitchRate(52,45));
+  add(4,'snap',.28);
+  for (const [step,pitch] of [[0,88],[3,85],[6,80],[8,81]]) {
+    add(step,'lead',step===8 ? .48 : .38,pitchRate(pitch,81));
+  }
+  add(8,'kick',.58);
+  add(8,'bass',.55,1);
+  for (const pitch of [57,61,64,69]) add(8,'stab',.21,pitchRate(pitch));
 }
 
 function chainBar({bar,section,add,clear,cut,isHit}) {
@@ -255,7 +280,10 @@ function melodyCue({theme},step) {
 const arrangements = {
   [SEAT_CHART.id]:{
     intro:signalIntro,bar:signalBar,ending:[57,61,64,71],
-    cue:(bar,chart)=>signalHarmony[bar===chart.bars-1 ? 0 : bar % signalHarmony.length].cue
+    cue:(bar,chart)=>signalChord(bar,chart).cue
+  },
+  [TUTORIAL_CHART.id]:{
+    intro:signalIntro,bar:tutorialSignalBar,ending:[57,61,64,69],cue:(bar,chart)=>signalChord(bar,chart).cue
   },
   [CHAIN_CHART.id]:{
     intro:chainIntro,bar:chainBar,ending:[52,55,59,62],cue:bar=>chainPhrase(bar).melody[0]

@@ -2,8 +2,9 @@ import {memo,useLayoutEffect,useRef} from 'react';
 
 const sceneWidth=216;
 const streetHeight=121;
-const lightLevels=6;
-const lightFrameMs=250;
+const skySpeed=.23;
+const lightLevels=12;
+const lightFrameMs=125;
 
 function makeLayer(height){
   const canvas=document.createElement('canvas');
@@ -12,33 +13,102 @@ function makeLayer(height){
   return canvas;
 }
 
+function lightLevel({period,phase},time){
+  return Math.round((1-Math.cos(time/period*2*Math.PI+phase))*lightLevels/2);
+}
+
+function pixelDisc(x,y,radius){
+  const shape=new Path2D();
+  for(let row=-radius;row<=radius;row++){
+    const halfWidth=Math.floor(Math.sqrt(radius*radius-row*row));
+    shape.rect(x-halfWidth,y+row,2*halfWidth+1,1);
+  }
+  return shape;
+}
+
 function nightSky(viewHeight,travel){
-  const sky=makeLayer(viewHeight+Math.ceil(travel));
+  const sky=makeLayer(viewHeight+Math.ceil(travel*skySpeed));
   const ctx=sky.getContext('2d');
   const gradient=ctx.createLinearGradient(0,0,0,sky.height);
   gradient.addColorStop(0,'#111b2c');
   gradient.addColorStop(.45,'#263d53');
   gradient.addColorStop(.78,'#516b77');
   gradient.addColorStop(1,'#374e59');
-  ctx.fillStyle=gradient;
-  ctx.fillRect(0,0,sceneWidth,sky.height);
-
   const starHeight=Math.max(1,Math.round(viewHeight*.64));
-  for(let i=0;i<54;i++){
-    const x=(i*83+11)%sceneWidth,y=(i*i*19+i*7+13)%starHeight;
-    ctx.fillStyle=['#647b88','#899c9e','#4f6679'][i%3];
-    ctx.fillRect(x,y,1,1);
-    if(i%17===0){ctx.fillRect(x-1,y,3,1);ctx.fillRect(x,y-1,1,3);}
-  }
-  const moonY=Math.min(62,Math.round(viewHeight*.17));
+  const starColors=['#91aebd','#b8cbca','#7e9bb2'];
+  const stars=Array.from({length:54},(_,i)=>({
+    x:(i*83+11)%sceneWidth,y:(i*i*19+i*7+13)%starHeight,
+    radius:i%9===0||i%17===0?2:0,color:starColors[i%3],
+    period:3100+i*347%3300,phase:i*29%53/53*2*Math.PI,
+  }));
+  const moon={x:32,y:Math.min(55,Math.round(viewHeight*.17)),radius:14,period:7800,phase:.85};
+  const outerGlow=pixelDisc(moon.x,moon.y,moon.radius),innerGlow=pixelDisc(moon.x,moon.y,10);
+  const moonEdge=new Path2D(),moonFace=new Path2D();
   for(let y=-7;y<=7;y++)for(let x=-7;x<=7;x++){
     const radius=x*x+y*y;
     if(radius<=49&&(x-3)*(x-3)+(y+3)*(y+3)>36){
-      ctx.fillStyle=radius>38?'#c7c5a5':'#e8e0bb';
-      ctx.fillRect(32+x,moonY+y,1,1);
+      (radius>38?moonEdge:moonFace).rect(moon.x+x,moon.y+y,1,1);
     }
   }
-  return sky;
+  const lights=[...stars,moon];
+  for(const light of lights)light.level=lightLevel(light,0);
+
+  function paintSky(){
+    ctx.fillStyle=gradient;
+    ctx.fillRect(0,0,sceneWidth,sky.height);
+    const strength=moon.level/lightLevels;
+    ctx.fillStyle='#ebdfb3';
+    ctx.globalAlpha=.025+.065*strength;
+    ctx.fill(outerGlow);
+    ctx.globalAlpha=.06+.12*strength;
+    ctx.fill(innerGlow);
+    for(const {x,y,radius,color,level} of stars){
+      const brightness=level/lightLevels;
+      ctx.fillStyle=color;
+      if(radius){
+        ctx.globalAlpha=.12+.22*brightness;
+        ctx.fillRect(x-radius,y,2*radius+1,1);
+        ctx.fillRect(x,y-radius,1,2*radius+1);
+        ctx.globalAlpha=.13+.22*brightness;
+        ctx.fillRect(x-1,y,3,1);
+        ctx.fillRect(x,y-1,1,3);
+      }
+      ctx.globalAlpha=.43+.5*brightness;
+      ctx.fillRect(x,y,1,1);
+    }
+    ctx.globalAlpha=.86+.14*strength;
+    ctx.fillStyle='#c7c5a5';
+    ctx.fill(moonEdge);
+    ctx.fillStyle='#e8e0bb';
+    ctx.fill(moonFace);
+    ctx.globalAlpha=1;
+  }
+
+  function updateLights(time,top,output){
+    let changed=false;
+    const bottom=top+viewHeight;
+    ctx.beginPath();
+    for(const light of lights){
+      const {x,y,radius}=light;
+      if(y+radius<top||y-radius>=bottom)continue;
+      const level=lightLevel(light,time);
+      if(level===light.level)continue;
+      light.level=level;
+      const size=2*radius+1;
+      ctx.rect(x-radius,y-radius,size,size);
+      output.rect(x-radius,y-radius-top,size,size);
+      changed=true;
+    }
+    if(!changed)return false;
+    // Restore the sky under the affected pixels so overlapping glows never accumulate.
+    ctx.save();
+    ctx.clip();
+    paintSky();
+    ctx.restore();
+    return true;
+  }
+  paintSky();
+  return {speed:skySpeed,surface:sky,updateLights};
 }
 
 const districts=[
@@ -51,17 +121,13 @@ function windowColors(darker,lighter){
   const shadow=Number.parseInt(darker.slice(1),16);
   const light=Number.parseInt(lighter.slice(1),16);
   return Array.from({length:lightLevels+1},(_,step)=>{
-    const mix=.66+.12*step/lightLevels;
+    const mix=.40+.54*step/lightLevels;
     const rgb=[16,8,0].map(shift=>{
       const from=(shadow>>shift)&255,to=(light>>shift)&255;
       return Math.round(from+(to-from)*mix);
     });
     return 'rgb('+rgb.join(',')+')';
   });
-}
-
-function windowLevel({period,phase},time){
-  return Math.round((1-Math.cos(time/period*2*Math.PI+phase))*lightLevels/2);
 }
 
 function cityDistrict(viewHeight,travel,index){
@@ -89,10 +155,10 @@ function cityDistrict(viewHeight,travel,index){
         const lightIndex=(row*13+col*17+building*11+index)%17;
         if(lightIndex>4)continue;
         ctx.fillStyle=lightIndex<2?light:edge;
-        if(lightIndex===1&&(building+row+col)%3!==0){
+        if(lightIndex<2&&(building+row+col)%4!==0){
           const seed=row*233+col*31+building*47+index*89;
-          const pane={x:x+col,y,period:18_000+seed%14*1000,phase:seed%47/47*2*Math.PI};
-          pane.level=windowLevel(pane,0);
+          const pane={x:x+col,y,period:4600+seed%3500,phase:seed%47/47*2*Math.PI};
+          pane.level=lightLevel(pane,0);
           animatedWindows.push(pane);
           ctx.fillStyle=colors[pane.level];
         }
@@ -106,7 +172,7 @@ function cityDistrict(viewHeight,travel,index){
     const bottom=top+viewHeight;
     for(const pane of animatedWindows){
       if(pane.y+windowHeight<=top||pane.y>=bottom)continue;
-      const level=windowLevel(pane,time);
+      const level=lightLevel(pane,time);
       if(level===pane.level)continue;
       pane.level=level;
       ctx.fillStyle=colors[level];
@@ -125,7 +191,6 @@ export const OwnershipCity=memo(function OwnershipCity({scrollRef}){
     const canvas=backdrop.current,scroller=scrollRef.current;
     const ctx=canvas.getContext('2d',{alpha:false});
     if(!ctx||!scroller)return;
-    const skySpeed=.23;
     const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
     const started=performance.now();
     let scale=0,travel=0,layers=[],frame=0;
@@ -144,7 +209,7 @@ export const OwnershipCity=memo(function OwnershipCity({scrollRef}){
         if(fading&&layer.updateLights?.(time,offset,ctx))lightsChanged=true;
       }
       if(!moved&&!lightsChanged)return;
-      // With the camera still, repaint only the window pixels that changed.
+      // With the camera still, repaint only the rectangles around changing lights.
       if(!moved){
         ctx.save();
         ctx.clip();
@@ -158,7 +223,10 @@ export const OwnershipCity=memo(function OwnershipCity({scrollRef}){
     }
     function syncLightAnimation(){
       clearInterval(lightTimer);
-      if(!document.hidden&&!motion.matches)lightTimer=setInterval(queueDraw,lightFrameMs);
+      if(!document.hidden&&!motion.matches){
+        queueDraw();
+        lightTimer=setInterval(queueDraw,lightFrameMs);
+      }
     }
     function releaseLayers(){
       for(const {surface} of layers)surface.width=0;
@@ -176,7 +244,7 @@ export const OwnershipCity=memo(function OwnershipCity({scrollRef}){
       canvas.width=sceneWidth;
       canvas.height=height;
       layers=[
-        {speed:skySpeed,surface:nightSky(height,travel*skySpeed)},
+        nightSky(height,travel),
         ...districts.map(({speed},index)=>cityDistrict(height,travel*speed,index)),
       ];
       cancelAnimationFrame(frame);

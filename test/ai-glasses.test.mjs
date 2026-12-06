@@ -4,7 +4,7 @@ import {glassesPrice,buyGlasses,forecastWithGlasses,glassesCount,hasGlasses} fro
 import {claimHomeGift,giftInterval,giftLifetime,homeGiftTiming} from '../src/game/home-gift.mjs';
 import {closedAmounts,reviewValues} from '../src/game/day-report.mjs';
 import {householdLedger} from '../src/game/status.mjs';
-import {grossAssets,initial,loadable,placeOrder} from '../src/game/market.mjs';
+import {financialMood,grossAssets,initial,loadable,placeOrder,upgrade} from '../src/game/market.mjs';
 import {accountTick} from '../src/game/clock-calendar.mjs';
 import {quoteInfo} from '../src/game/tape.mjs';
 import {symbolIndex} from '../src/game/world.mjs';
@@ -80,12 +80,13 @@ test('one prediction consumes the glasses across symbols and reloads, with one u
   assert.ok(hasGlasses(flat));
 });
 
-test('each timed home gift grants one free use that persists and can be spent independently',()=>{
+test('the AI glasses from a timed home gift persist and can be spent independently',()=>{
   const now=Date.UTC(2026,11,4),original={...at(17,723),homeGift:{startedAt:now,glasses:0}};
   assert.equal(homeGiftTiming(now,undefined,now).remaining,giftLifetime);
   assert.equal(claimHomeGift(original,now,now-1),null);
   assert.equal(claimHomeGift(original,now,now+giftLifetime),null);
-  const first=claimHomeGift(original,now,now+giftLifetime-1);
+  const {state:first,reward}=claimHomeGift(original,now,now+giftLifetime-1,()=>.9);
+  assert.deepEqual(reward,{kind:'glasses',amount:1});
   assert.equal(glassesCount(original),0);
   assert.equal(first.cash,original.cash);
   assert.equal(first.cashSequence,original.cashSequence);
@@ -96,7 +97,7 @@ test('each timed home gift grants one free use that persists and can be spent in
   assert.equal(loadable(reload),true);
   assert.equal(claimHomeGift(reload,now,now+giftLifetime-1),null);
   assert.equal(claimHomeGift(reload,now,now+giftInterval),null);
-  const second=claimHomeGift(reload,now+giftInterval,now+giftInterval);
+  const {state:second}=claimHomeGift(reload,now+giftInterval,now+giftInterval,()=>.95);
   assert.equal(glassesCount(second),2);
   assert.equal(hasGlasses(second),true);
   const index=symbolIndex.BMEM;
@@ -107,6 +108,43 @@ test('each timed home gift grants one free use that persists and can be spent in
   assert.equal(forecastWithGlasses(second,index),null);
   assert.ok(loadable(second));
   assert.equal(loadable({...reload,homeGift:{...reload.homeGift,claimedAt:now+1}}),false);
+});
+
+test('timed gifts use the advertised weights and credit cash or mental strength once per box',()=>{
+  const now=Date.UTC(2026,11,4),original={...at(17,723),homeGift:{startedAt:now,glasses:0}};
+  const limits={cash:[100_000,500_000],mental:[1,10],glasses:[1,1]};
+  const counts={cash:0,mental:0,glasses:0};
+  for(let i=0;i<100;i++){
+    for(const end of [0,1]){
+      const rolls=[i/100,end*(1-Number.EPSILON)];
+      const {reward}=claimHomeGift(original,now,now,()=>rolls.shift());
+      assert.equal(reward.amount,limits[reward.kind][end]);
+      if(end===0)counts[reward.kind]++;
+    }
+  }
+  assert.deepEqual(counts,{cash:50,mental:40,glasses:10});
+
+  const {state:cash}=claimHomeGift(original,now,now,()=>0);
+  assert.equal(cash.cash,original.cash+100_000);
+  assert.equal(cash.startWealth,original.startWealth+100_000);
+  assert.equal(financialMood(cash).profit,financialMood(original).profit);
+  const restored=upgrade(JSON.parse(JSON.stringify(cash)));
+  assert.ok(loadable(restored));
+  assert.equal(claimHomeGift(restored,now,now,()=>assert.fail('an opened gift cannot draw again')),null);
+  const income=householdLedger(restored).filter(row=>row.type==='home-gift');
+  assert.equal(income.length,1);
+  assert.equal(income[0].minute,723);
+  assert.deepEqual(income[0].legs,[{currency:'KRW',amount:100_000}]);
+  assert.equal(closedAmounts(restored,{day:original.day}).giftIncome,100_000);
+  assert.equal(reviewValues(restored).values.giftIncome,'+100,000원');
+
+  const next=now+giftInterval,rolls=[.5,.99];
+  const {state:mental,reward}=claimHomeGift({...restored,mental:97.5},next,next,()=>rolls.shift());
+  assert.deepEqual(reward,{kind:'mental',amount:10,mental:100,recovered:2.5});
+  assert.equal(mental.mental,100);
+  assert.equal(mental.cash,restored.cash);
+  assert.equal(mental.homeGift.deposits,restored.homeGift.deposits);
+  assert.ok(loadable(mental));
 });
 
 const {GlassesForecastSheet}=await loadJsx(new URL('../src/ui/shop.jsx',import.meta.url));

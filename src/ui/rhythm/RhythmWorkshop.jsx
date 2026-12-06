@@ -91,19 +91,21 @@ function GameField() {
   );
 }
 
-function WorkshopField({ options, scope, negotiationDue }) {
+function WorkshopField({ options, scope, negotiationDue, tutorial }) {
   const root = useRef(null);
   const controller = useRef(null);
   useEffect(() => {
     const game = mountRhythmGame(root.current, {
       scope,
+      tutorial,
       onReady: options.current.onReady,
       initialFocus: options.current.initialFocus,
       onPayout: options.current.onPayout,
       onOpenWorkshopMenu: (kind, button) => options.current.onOpenWorkshopMenu(kind, button),
-      onPlayingChange: locked => options.current.onPlayingChange(locked),
+      onPlayingChange: locked => options.current.onPlayingChange?.(locked),
+      onTutorialFinish: pay => options.current.onTutorialFinish?.(pay),
       getShifts: () => options.current.shifts,
-      getAssemblyPay: () => options.current.getAssemblyPay(),
+      getAssemblyPay: options.current.getAssemblyPay && (() => options.current.getAssemblyPay()),
       getPressEffects: () => options.current.pressEffects,
       getAvatar: () => options.current.avatar,
     });
@@ -112,7 +114,7 @@ function WorkshopField({ options, scope, negotiationDue }) {
       game.destroy();
       controller.current = null;
     };
-  }, [scope, options]);
+  }, [scope, options, tutorial]);
   return (
     <div className="rhythm-game" ref={root}>
       <div className="phone" id="game-screen">
@@ -122,19 +124,21 @@ function WorkshopField({ options, scope, negotiationDue }) {
           height={116}
           aria-label="무사고 001일 표지판이 붙은 작업장. 뒤쪽 벨트에서 변기 본체가 다가온다."
         />
-        <header className="topbar">
+        {!tutorial && <header className="topbar">
           <GameMenu negotiationDue={negotiationDue}/>
-        </header>
-        <slot name="home-hud"/>
+        </header>}
+        {!tutorial && <slot name="home-hud"/>}
         <GameField />
-        <slot name="pet-hands" />
-        <PetTarget id="pet-beam" className="workshop-pet-target" label="프레스 위 고양이 쓰다듬기" onPet={()=>controller.current?.pet('beam')}/>
-        <PetTarget id="pet-worker" className="workshop-pet-target" label="작업대 고양이 쓰다듬기" onPet={()=>controller.current?.pet('worker')}/>
-        <div id="fever-battery" className="sr" role="meter" aria-label="피버 배터리" aria-valuemin={0} />
+        {!tutorial && <>
+          <slot name="pet-hands" />
+          <PetTarget id="pet-beam" className="workshop-pet-target" label="프레스 위 고양이 쓰다듬기" onPet={()=>controller.current?.pet('beam')}/>
+          <PetTarget id="pet-worker" className="workshop-pet-target" label="작업대 고양이 쓰다듬기" onPet={()=>controller.current?.pet('worker')}/>
+          <div id="fever-battery" className="sr" role="meter" aria-label="피버 배터리" aria-valuemin={0} />
+        </>}
         <p id="combo" className="combo-count" hidden />
         <footer className="control-deck">
           <div className="control-caption">
-            <p className="start-hint" id="start-hint">눌러서 작업 시작</p>
+            <p className="start-hint" id="start-hint">{tutorial?'변기가 프레스 아래에 오면 눌러.':'눌러서 작업 시작'}</p>
             <div className="clock" id="round-clock" role="timer" aria-label="남은 시간" hidden>
               <Icon name="clock" />
               <span id="remaining" />
@@ -163,30 +167,31 @@ function WorkshopField({ options, scope, negotiationDue }) {
 // The arcade's canvas, keyboard controls and dialogs share the home frame;
 // its original artwork styles are isolated from the other game screens.
 export default function RhythmWorkshop({
-  onReady, onReturn, onPayout, onPlayingChange, onOpenWorkshopMenu, getAssemblyPay, pressEffects, negotiationDue, scope, initialFocus, avatar=0, shifts = [], children
+  onReady, onReturn, onPayout, onPlayingChange, onOpenWorkshopMenu, getAssemblyPay, pressEffects, negotiationDue,
+  scope, initialFocus, avatar=0, shifts = [], children, tutorial=false, onTutorialFinish
 }) {
   const host = useRef(null);
   const [shadow, setShadow] = useState(null);
   const [stylesReady, setStylesReady] = useState(false);
-  const options = {onReady, onPayout, onPlayingChange, onOpenWorkshopMenu, getAssemblyPay, pressEffects, avatar, shifts, initialFocus};
+  const options = {onReady, onPayout, onPlayingChange, onOpenWorkshopMenu, getAssemblyPay, pressEffects, avatar, shifts, initialFocus, onTutorialFinish};
   const latest = useRef(options);
   useLayoutEffect(() => { latest.current = options; });
   useLayoutEffect(() => {
     setShadow(host.current.shadowRoot || host.current.attachShadow({mode: 'open'}));
   }, []);
   return <>
-    <div ref={host} className="rhythm-workshop" role="region" aria-label="리듬 조립공장"
-      style={{display:'block',height:'100%',width:'100%'}}>
-      {children}
+    <div ref={host} className="rhythm-workshop" data-tutorial={tutorial||undefined} role="region" aria-label="리듬 조립공장"
+      style={{display:'block',height:'100%',width:'100%',minHeight:tutorial?0:undefined}}>
+      {!tutorial && children}
       {/* The slot keeps the hands in the scene while using the same animation styles as home. */}
-      {['beam','worker'].map(cat=><div key={cat} slot="pet-hands" className="workshop-pet-hand"
+      {!tutorial && ['beam','worker'].map(cat=><div key={cat} slot="pet-hands" className="workshop-pet-hand"
         data-workshop-cat={cat} data-pet-stage="" style={{'--pet-duration':petDuration+'ms'}}>
         <PetHand/>
       </div>)}
     </div>
     {shadow && createPortal(<>
       <link rel="stylesheet" href="/rhythm/workshop.css" onLoad={()=>setStylesReady(true)} onError={onReturn}/>
-      {stylesReady&&<WorkshopField options={latest} scope={scope} negotiationDue={negotiationDue}/>}
+      {stylesReady&&<WorkshopField options={latest} scope={scope} negotiationDue={negotiationDue} tutorial={tutorial}/>}
     </>, shadow)}
   </>;
 }

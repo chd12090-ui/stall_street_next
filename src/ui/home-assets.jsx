@@ -3,6 +3,7 @@ import {clockText, dayLabel, usesKst} from '../game/clock-calendar.mjs';
 import {householdLedger, householdSnapshot, investmentReturn, gainTone, signed, ledgerIcons} from '../game/status.mjs';
 import {currencies, fmtMoney} from '../game/world.mjs';
 import {workshopPayroll} from '../game/workshop-wages.mjs';
+import {homeGiftIncome} from '../game/home-gift.mjs';
 import {balance,estimatedDepositInterest} from '../game/market.mjs';
 import {dailySalary} from '../game/salary-negotiation.mjs';
 import {recordedDepositInterest,recordedFixedPay,recordedPerformancePay} from '../game/living.mjs';
@@ -26,7 +27,8 @@ function AssetOverview({state}) {
   const investment=investmentReturn(state,securities);
   const {total,deposited}=workshopPayroll(state);
   const todayEarned=state.phase==='open'?deposited:0;
-  const earned=state.history.reduce((sum,{bill})=>sum+(Number.isFinite(bill?.income)?bill.income:0)+recordedDepositInterest(bill),todayEarned);
+  const earned=state.history.reduce((sum,{bill})=>sum+(Number.isFinite(bill?.income)?bill.income:0)+recordedDepositInterest(bill),
+    todayEarned+homeGiftIncome(state));
   const closedBill=state.phase==='closed'?state.history.findLast(({day})=>day===state.day)?.bill:null;
   const interest=closedBill?recordedDepositInterest(closedBill):estimatedDepositInterest(state);
   const performancePay=closedBill?recordedPerformancePay(closedBill):total;

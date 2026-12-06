@@ -1,4 +1,10 @@
-import {restoreGuideCheckpoint} from '../game/field-guide-model.mjs';
+const tradeSteps=['invite','market','detail','buy','filled','wait','rise','news'];
+const trainingVersion=4;
+const firstTraining=Object.freeze({version:trainingVersion,step:'work',pay:0});
+function restoreTraining(draft){
+  return draft?.version===trainingVersion&&tradeSteps.includes(draft.step)&&Number.isSafeInteger(draft.pay)&&draft.pay>0?
+    {version:trainingVersion,step:draft.step,pay:draft.pay}:firstTraining;
+}
 
 // The lobby and the game share the same room service, including its in-memory guest scope.
 export function createRoomGate(session, {readUrl, replaceUrl, loadGame}) {
@@ -10,7 +16,7 @@ export function createRoomGate(session, {readUrl, replaceUrl, loadGame}) {
     invitation: session.normalizeRoomCode(invite), pending: '', error: '', status: '', focus: '',
   };
   const listeners = new Set();
-  let guideKey, guidePage, guidePractice, waitTimer, generation = 0, disposed = false;
+  let guideKey, waitTimer, generation = 0, disposed = false;
 
   function update(fields) {
     if (disposed) return;
@@ -57,9 +63,9 @@ export function createRoomGate(session, {readUrl, replaceUrl, loadGame}) {
     if (progress === 'done') return openGame(room, fromLobby);
     invalidate();
     editUrl('play');
-    ({page:guidePage,practice:guidePractice}=restoreGuideCheckpoint(progress));
-    session.saveGuideProgress(guidePage, guideKey, guidePractice);
-    update({room, page: 'tutorial', guidePage, guidePractice, focus: '', pending: '', status: ''});
+    const training=restoreTraining(progress?.practice);
+    session.saveGuideProgress(0, guideKey, training);
+    update({room, page: 'tutorial', training, focus: '', pending: '', status: ''});
   }
   function choices({back = false, error = '', room = state.room, focus = back ? 'primary' : ''} = {}) {
     invalidate();
@@ -161,15 +167,9 @@ export function createRoomGate(session, {readUrl, replaceUrl, loadGame}) {
       return () => listeners.delete(listener);
     },
     initialize, admit, start,
-    rememberGuidePage(page) {
+    rememberTraining({step,pay}) {
       if (disposed || state.page !== 'tutorial') return;
-      guidePage = page;
-      session.saveGuideProgress(guidePage, guideKey, guidePractice);
-    },
-    rememberGuidePractice(practice) {
-      if (disposed || state.page !== 'tutorial') return;
-      guidePractice = practice;
-      session.saveGuideProgress(guidePage, guideKey, guidePractice);
+      session.saveGuideProgress(0, guideKey, restoreTraining({version:trainingVersion,step,pay}));
     },
     finishGuide({home=false}={}) {
       if (state.page !== 'tutorial') return;

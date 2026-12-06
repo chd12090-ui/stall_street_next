@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {stocks,symbolIndex,fmtMoney} from '../game/world.mjs';
-import {ritualCostPercent,ritualMarketCapPercent,ritualImpactBps,ritualArticleId,ritualPercent,ritualTarget} from '../game/ritual-rules.mjs';
+import {ritualBaseCost,ritualCostPercent,ritualMarketCapPercent,ritualImpactBps,ritualArticleId,ritualPercent,ritualTarget} from '../game/ritual-rules.mjs';
 import {RITUAL_SPRITE,ritualDanceMs,ritualFinaleStartMs,ritualPetMs} from '../game/ritual-choreography.mjs';
 import {ritualRoom,ritualForeground,paintRitualFrame} from '../game/ritual-performance.mjs';
 import {playGameSound} from '../game/game-audio.mjs';
@@ -135,7 +135,7 @@ function OfferingTerms({offer,chance,recorded}){
   }
   return <dl className="ritual-terms">
     {term('cost','제물',fmtMoney(offer.cost),recorded?'결제할 때 확정된 금액이야.':
-      '총자산의 '+ritualCostPercent+'% + 선택한 회사 시가총액의 '+ritualMarketCapPercent+'%')}
+      fmtMoney(ritualBaseCost)+' + 총자산의 '+ritualCostPercent+'% + 선택한 회사 시가총액의 '+ritualMarketCapPercent+'%')}
     {term('mental','정신력',ritualPercent(offer.mental),'보유 정신력을 모두 써.')}
     <div><dt>성공 확률</dt><dd>{chance}%</dd></div>
     <div><dt>가격 충격</dt><dd>{maximumImpact}</dd></div>

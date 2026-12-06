@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRoomGate} from '../src/ui/room-gate.mjs';
 import {normalizeRoomCode} from '../src/game/room-session.mjs';
-import {guideSteps,practiceTicker,restorePractice} from '../src/game/field-guide-model.mjs';
+import {restorePractice} from '../src/game/field-guide-model.mjs';
 import {loadJsx, renderView} from '../test-support/render-jsx.mjs';
 const {RoomChoices, WaitingRoom} = await loadJsx(new URL('../src/ui/landing.jsx', import.meta.url));
 
@@ -140,7 +140,7 @@ test('a solo run can resume from the landing while a reset shows the new-game la
   checkpoint.restore.resolve(room);
   await checkpoint.gate.admit('guest', '테스트', '');
   assert.equal(checkpoint.state().page, 'tutorial');
-  assert.equal(checkpoint.state().guidePage, 1);
+  assert.equal(checkpoint.state().training.step, 'work');
 
   const reset = fixture(t, {room, search: '?lobby=1', guide: null});
   await reset.gate.initialize();
@@ -245,7 +245,7 @@ test('refresh after correcting an invite code restores the waiting room actually
   assert.equal(reopened.state().room.code, actual.code);
 });
 
-test('first solo admission opens the cutscenes before loading the game and skipping loads it once', async t => {
+test('first solo admission opens the workshop exercise and skipping loads the game once', async t => {
   const f = fixture(t, {guide: null, search: '?lobby=1'});
   f.session.enterRoom = () => ({...gameRoom, mode: 'guest'});
   await f.gate.initialize();
@@ -254,15 +254,12 @@ test('first solo admission opens the cutscenes before loading the game and skipp
   assert.equal(f.session.getGuideProgress(), 0);
   assert.equal(f.loads(), 0);
   assert.equal(f.url().search, '');
-  const practice = restorePractice({evidence:'freight'});
-  f.gate.rememberGuidePractice(practice);
-  f.gate.rememberGuidePage(1);
-  assert.deepEqual(f.session.getGuideCheckpoint(), {page:1, practice});
-  f.gate.rememberGuidePage(0);
-  assert.deepEqual(f.session.getGuideCheckpoint(), {page:0, practice});
+  assert.deepEqual(f.state().training,{version:4,step:'work',pay:0});
+  f.gate.rememberTraining({step:'market',pay:800});
+  assert.deepEqual(f.session.getGuideCheckpoint(),{page:0,practice:{version:4,step:'market',pay:800}});
   const entering = f.gate.finishGuide();
   await f.gate.finishGuide();
-  f.gate.rememberGuidePage(0);
+  f.gate.rememberTraining({step:'work',pay:0});
   f.app.resolve();
   await entering;
   assert.equal(f.state().page, 'game');
@@ -286,40 +283,31 @@ test('the first guide for an invited player starts after the room has started', 
   assert.equal(f.loads(), 0);
 });
 
-test('a v143 guide resumes at the equivalent exercise and keeps its practice order and deep link', async t => {
-  const practice = {evidence:'freight', qty:2, filled:true, conclusion:null};
-  const f = fixture(t, {guide: 2, practice, room: gameRoom, search: '#market/0'});
-  f.restore.resolve(gameRoom);
-  await f.gate.initialize();
-  assert.equal(f.state().page, 'tutorial');
-  assert.equal(f.state().guidePage, guideSteps.indexOf('account'));
-  assert.deepEqual(f.state().guidePractice, restorePractice({...practice,market:practiceTicker}));
-  f.app.resolve();
-  await f.gate.finishGuide();
-  assert.equal(f.url().hash, '#market/0');
+test('unfinished legacy exercises open the new workshop without losing the deep link', async t => {
+  for(const practice of [null,restorePractice({evidence:'freight'}),{evidence:'freight',qty:2,filled:true}]){
+    const f=fixture(t,{guide:2,practice,room:gameRoom,search:'#market/0'});
+    f.restore.resolve(gameRoom);
+    await f.gate.initialize();
+    assert.equal(f.state().page,'tutorial');
+    assert.deepEqual(f.state().training,{version:4,step:'work',pay:0});
+    f.app.resolve();
+    await f.gate.finishGuide();
+    assert.equal(f.url().hash,'#market/0');
+  }
 });
 
-test('an unfinished page-only tutorial starts with the first cutscene', async t => {
-  const f = fixture(t, {guide: 2, room: gameRoom});
-  f.restore.resolve(gameRoom);
-  await f.gate.initialize();
-  assert.equal(f.state().page, 'tutorial');
-  assert.equal(f.state().guidePage, 0);
-  assert.deepEqual(f.state().guidePractice, restorePractice());
-});
-
-test('a current guide resumes after either cutscene or an unfinished recovery exercise', async t => {
-  const opening = fixture(t, {guide: 1, practice: restorePractice(), room: gameRoom});
-  opening.restore.resolve(gameRoom);
-  await opening.gate.initialize();
-  assert.equal(guideSteps[opening.state().guidePage], 'ranks');
-
-  const practice = restorePractice({evidence:'freight',market:practiceTicker,qty:1,filled:true,conclusion:'valuation',mental:'drained'});
-  const recovery = fixture(t, {guide: guideSteps.indexOf('mental'), practice, room: gameRoom});
-  recovery.restore.resolve(gameRoom);
-  await recovery.gate.initialize();
-  assert.equal(guideSteps[recovery.state().guidePage], 'mental');
-  assert.deepEqual(recovery.state().guidePractice, practice);
+test('workshop onboarding resumes the exchange and retains the earned wages',async t=>{
+  for(const step of ['invite','market','detail','buy','filled','wait','rise','news']){
+    const practice={version:4,step,pay:480};
+    const f=fixture(t,{guide:0,practice,room:gameRoom});
+    f.restore.resolve(gameRoom);
+    await f.gate.initialize();
+    assert.deepEqual(f.state().training,practice);
+  }
+  const stale=fixture(t,{guide:0,practice:{version:4,step:'rise',pay:0},room:gameRoom});
+  stale.restore.resolve(gameRoom);
+  await stale.gate.initialize();
+  assert.deepEqual(stale.state().training,{version:4,step:'work',pay:0});
 });
 
 test('a fresh run restored through a deep link also shows onboarding', async t => {
@@ -327,7 +315,7 @@ test('a fresh run restored through a deep link also shows onboarding', async t =
   f.restore.resolve(gameRoom);
   await f.gate.initialize();
   assert.equal(f.state().page, 'tutorial');
-  assert.equal(f.state().guidePage, 0);
+  assert.equal(f.state().training.step,'work');
   f.app.resolve();
   await f.gate.finishGuide();
   assert.equal(f.url().hash, '#market/0');

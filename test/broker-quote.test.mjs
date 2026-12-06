@@ -110,14 +110,16 @@ test('the exchange shows the company stock above twelve ranked listings',()=>{
   assert.ok(preset.includes('예상 차감액 </span>100,000원'));
 });
 
-test('the company stock has ten years of lower-volatility market history',()=>{
+test('the company stock has fifteen years of lower-volatility market history',()=>{
   const state=startLive(null,Date.parse('2026-12-05T16:00:00+09:00'));
   const index=symbolIndex.BTJH;
   const days=chartBars(state,index,'D'),months=chartBars(state,index,'M'),years=chartBars(state,index,'Y');
-  assert.equal(civilDate(days[0].day),'2016-12-16');
+  const fullHistory=chartBars(state,index,'A');
+  assert.equal(civilDate(days[0].day),'2011-12-16');
   assert.equal(civilDate(days.at(-1).day),'2026-12-19');
-  assert.equal(months.length,121);
-  assert.deepEqual(years.map(bar=>civilDate(bar.day).slice(0,4)),Array.from({length:11},(_,i)=>String(2016+i)));
+  assert.equal(months.length,181);
+  assert.deepEqual(years.map(bar=>civilDate(bar.day).slice(0,4)),Array.from({length:16},(_,i)=>String(2011+i)));
+  assert.deepEqual(fullHistory,years.map(bar=>({...bar,bucket:'Y'})));
   assert.equal(days.at(-1).c,quoteInfo(state,index).price);
   const averageRange=bars=>bars.reduce((sum,{h,l,o})=>sum+(h-l)/o,0)/bars.length;
   assert.ok(averageRange(days.filter(bar=>bar.day<0))<.035);

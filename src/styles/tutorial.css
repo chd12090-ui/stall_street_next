@@ -1,0 +1,27 @@
+#overlay[data-dialog="tutorial-replay"]{padding:0}
+.training-flow{
+  position:relative;isolation:isolate;display:flex;flex-direction:column;
+  inline-size:100%;block-size:100%;min-block-size:0;background:var(--px-paper)
+}
+.training-flow[data-training-step="work"]{background:#a6b5a2}
+.training-view{flex:1;min-block-size:0;outline:0;position:relative;display:flex;flex-direction:column}
+#frame .training-skip{
+  position:absolute;z-index:5;inset-block-start:max(var(--screen-safe-top),8px);
+  inset-inline-end:var(--page-gutter);min-inline-size:56px;
+  --control-paper:var(--px-paper);--control-border:var(--px-line)
+}
+.training-loading{margin:auto;font-weight:650;color:var(--px-muted)}
+.training-work-notice{
+  position:absolute;inset-block-start:max(var(--screen-safe-top),8px);inset-inline-start:var(--page-gutter);
+  background:var(--px-pine);color:var(--scene-text);padding:7px 9px
+}
+.training-stage{flex:1;min-block-size:0;position:relative;display:flex;flex-direction:column}
+#frame .training-news{
+  flex:1;min-block-size:0;overflow:hidden;
+  display:flex;flex-direction:column;gap:var(--page-gap);
+  padding:var(--screen-safe-top) var(--page-gutter) var(--screen-bottom)
+}
+#frame .training-news>.view-heading{flex:none;justify-content:flex-start;gap:7px}
+.training-news>.view-heading h2{font:normal var(--type-title)/1.25 var(--pixel)}
+.training-news-scroll{flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:0 2px 3px}
+.training-news>button{flex:none;width:100%}

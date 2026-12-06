@@ -921,6 +921,6 @@ export function loadable(s){
     finite(s.mentalConnectionReduction)&&s.mentalConnectionReduction>=0&&s.mentalConnectionReduction<=baseDecayRate);
   const validLegacyDebit=spending===undefined||!!spending&&Number.isSafeInteger(spending.day)&&spending.day<=s.day&&
     Number.isSafeInteger(spending.total)&&spending.total>=0;
-  return !modern||validHomePetRecovery(s)&&validHomeGift(s.homeGift)&&validLegacyDebit&&validMentalFocus(s)&&validActivity&&validMentalClock&&validMentalBuff&&validMentalRecovery&&validMentalConnection&&validConnectionReduction&&
+  return !modern||validHomePetRecovery(s)&&validHomeGift(s.homeGift,s.day)&&validLegacyDebit&&validMentalFocus(s)&&validActivity&&validMentalClock&&validMentalBuff&&validMentalRecovery&&validMentalConnection&&validConnectionReduction&&
     loadableCredit(s.credit,live)&&loadableLoanDesk(s.loanDesk)&&arr(s.costs,v=>finite(v)&&v>=0)&&arr(s.costsKRW,v=>finite(v)&&v>=0)&&arr(s.basisEstimated,v=>typeof v==='boolean')&&arr(s.ordered,v=>typeof v==='boolean');
 }

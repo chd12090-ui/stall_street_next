@@ -8,6 +8,8 @@ import {recordWorkshopShift, workshopWages} from '../src/game/workshop-wages.mjs
 import {workshopInvestment} from '../src/game/workshop-investment.mjs';
 import {householdLedger} from '../src/game/status.mjs';
 import {RhythmEngine} from '../src/game/rhythm/engine.js';
+import {BEAT_CHARTS,makeScore,SEAT_CHART,TUTORIAL_CHART} from '../src/game/rhythm/score.js';
+import {makeBacking,makeIntro,pitchRate} from '../src/game/rhythm/music.js';
 import {savedFeverCharge} from '../src/game/rhythm/fever.js';
 
 const midnight = actualTimestamp(gameDayStart(17));
@@ -57,6 +59,46 @@ test('combo pay reaches the first milestone at 20 and tapers to the cap at 100',
     assert.equal(engine.judge({}, 'perfect', 0, 'input').earned,110);
     for (let hit = 2; hit < 100; hit++) engine.judge({}, 'perfect', 0, 'input');
     assert.equal(engine.judge({}, 'perfect', 0, 'input').earned,2_100);
+  } finally {
+    engine.destroy();
+    delete globalThis.document;
+    delete globalThis.window;
+  }
+});
+
+test('the 15-second tutorial arrangement resolves on the final press and every successful seat pays 2,000 won', async () => {
+  const chart = TUTORIAL_CHART;
+  const notes = makeScore(chart);
+  const closingStep = notes.at(-1).beat*4;
+  const backing = makeBacking(chart,notes);
+  assert.equal(chart.duration,15);
+  assert.equal(BEAT_CHARTS[0],SEAT_CHART);
+  assert.equal(SEAT_CHART.duration,28);
+  assert.ok(!BEAT_CHARTS.includes(chart));
+  assert.deepEqual(makeIntro(chart),makeIntro(SEAT_CHART));
+  assert.deepEqual(backing[closingStep].filter(([voice])=>voice==='stab').map(([, ,rate])=>rate),
+    [57,61,64,69].map(pitch=>pitchRate(pitch)));
+  assert.ok(backing.slice(closingStep+1).every(voices=>voices.length===0));
+
+  globalThis.document = new EventTarget();
+  globalThis.window = new EventTarget();
+  const engine = new RhythmEngine({
+    getAssemblyPay:()=>({perfect:160,good:130,mentalBonus:.25}),
+    getPressEffects:()=>({rechargeHits:1,passChance:1})
+  });
+  engine.desk.unlock=async()=>false;
+  try {
+    await engine.start(chart);
+    for (let i=0;i<55;i++) {
+      const grade=i%2===0?'good':'perfect';
+      const result=engine.judge({},grade,0,'input');
+      assert.equal(result.earned,2_000);
+      assert.equal(result.kind,grade);
+      assert.equal(result.fever,false);
+    }
+    assert.equal(engine.judge({},'miss',null,'late').earned,0);
+    assert.equal(engine.judge(null,'miss',null,'stray').kind,'miss');
+    assert.equal(engine.getState().pay,110_000);
   } finally {
     engine.destroy();
     delete globalThis.document;

@@ -49,7 +49,7 @@ import {reserveRitual,localRitualResult,finishRitual,cancelRitual,ritualUsedToda
 import {readRoomRituals,mergeRoomRituals,sendRoomRitual,sharedRituals} from './ritual-room.mjs';
 import {getRoomSession,migrateLegacyGame,resetRoomProgress,setRoomProgressId,getConfirmedRoomProgressId,repairRoomRitual,roomFetch,gameSaveBase,saveRoomProfile} from './room-session.mjs';
 import {acknowledgeProgressReset,adoptRoomProgress,legacyRitualOrphan,repairGuestRitual,restartProgress,sharedRitualRepairDue} from './game-progress.mjs';
-import {bindPersonalRecords} from './personal-records.mjs';
+import {bindPersonalRecords,firstOwnershipGoalVisit} from './personal-records.mjs';
 import {newspaperUpdates,ownershipLedgerUpdates,subcontractClockUpdates} from './exchange-events.mjs';
 import {trackGameAlerts} from './game-alerts.mjs';
 
@@ -451,6 +451,7 @@ function route(path,write=false){
   if(tab==='ritual'||pendingArticle?.startsWith('ritual-'))void ritualPulse();
   if(viewingChat())void chatPulse();
   if(leavingWorkshop&&!workshopOpen&&!inWorkshopRoom(tab)&&!modal&&(deferredDayReport||deferredSettlementNotice))showSettlementReport(!deferredDayReport);
+  if(tab==='league'&&!leagueView)queueMicrotask(showFirstOwnershipGoal);
 }
 function go(id){route(id,true);}
 function returnToStall(){go('home');}
@@ -489,6 +490,9 @@ function openOwnershipDialog(type,trigger,attachContent){
   trigger.focus({preventScroll:true});
   openModal(type,{attachContent});
 }
+function showFirstOwnershipGoal(){
+  if(tab==='league'&&!leagueView&&!modal&&firstOwnershipGoalVisit())openModal('ownership-goal');
+}
 function openModal(type, data={}) {
   const bankContract=type==='bank-loan'?bankLoanContract(state):null;
   if(bankContract)return openLoanPaper('대출 계약서',bankContract.lender,loanContractBody(bankContract),'bank-loan-popup');
@@ -507,7 +511,7 @@ function openModal(type, data={}) {
   if(['settlement-report','day-summary','market-calendar-day'].includes(type))overlay.querySelector('.sheet').scrollTop=0;
   const focusTarget=type==='fortune'?'.fortune-sheet':
     type==='home-gift'?'.gift-opening':
-    type==='tutorial-replay'?'#guide-step-title':
+    type==='tutorial-replay'?'.training-skip':
     type==='reset-save'?'[data-act="reset-cancel"]':
     type==='market-search'?'#bk-search':
     type==='settlement-report'||type==='loan-paper'?'#dialog-title':'[data-act="dismiss"]';
@@ -547,6 +551,7 @@ function dismiss(restore=true) {
   if(deferredDayReport||(restore&&deferredSettlementNotice))queueMicrotask(()=>{
     if(!modal&&(deferredDayReport||deferredSettlementNotice))showSettlementReport(!deferredDayReport);
   });
+  if(restore&&tab==='league'&&!leagueView)queueMicrotask(showFirstOwnershipGoal);
 }
 function updateModal() {
   if(!modal)return;
@@ -1005,7 +1010,7 @@ function syncAndSave(now=Date.now(),checkpoint=false){
 }
 function renderDayChange(){
   headlineIndex=0;
-  if(inWorkshopRoom(tab)||['market-calendar-day','market-search','shop','ai-forecast-confirm','ai-forecast','home-gift','rehabilitation','trade'].includes(modal?.type)||modal?.type==='fx'&&modal.returning){
+  if(inWorkshopRoom(tab)||['market-calendar-day','market-search','shop','ai-forecast-confirm','ai-forecast','home-gift','rehabilitation','trade','ownership-goal','tutorial-replay'].includes(modal?.type)||modal?.type==='fx'&&modal.returning){
     deferredDayReport=true;
     render();updateModal();return;
   }
@@ -1122,11 +1127,12 @@ function openHomeGift(opensAt,trigger){
   trigger.focus({preventScroll:true});
   return writeToday(()=>{
     if(modal||tab!=='home'||workshopOpen)return;
-    const next=claimHomeGift(state,opensAt,clickedAt);
-    if(!next){renderScreen();return;}
+    const claim=claimHomeGift(state,opensAt,clickedAt);
+    if(!claim){renderScreen();return;}
+    const {state:next,reward}=claim;
     if(!save(next,{syncPortfolio:false})){feedback('선물을 저장하지 못했어. 다시 눌러 줘.');return;}
     state=next;
-    openModal('home-gift');
+    openModal('home-gift',{reward});
     renderScreen();
   });
 }
@@ -2018,7 +2024,7 @@ document.addEventListener('click', e => {
   const button=e.target.closest('button[data-act], svg [data-act]');
   if(button){if(!button.disabled)act(button.dataset.act,button);return;}
   if(e.target.closest('summary, button:not(:disabled):not([type="submit"])')&&
-    !e.composedPath().some(node=>node.classList?.contains('guide-full'))){
+    !e.composedPath().some(node=>node.classList?.contains('training-flow'))){
     if(state.sound)prepareGameAudio();
     if(!e.target.closest('[data-pet-target]'))beep('menu');
   }

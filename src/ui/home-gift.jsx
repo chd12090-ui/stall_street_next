@@ -1,10 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
-import {giftInterval,giftLifetime,homeGiftTiming} from '../game/home-gift.mjs';
+import {giftInterval,giftLifetime,homeGiftTiming,homeGiftRewards} from '../game/home-gift.mjs';
 import {playGameSound} from '../game/game-audio.mjs';
-import {Sheet} from './controls.jsx';
+import {fmtMoney} from '../game/world.mjs';
+import {Icon,Sheet,TermHelp} from './controls.jsx';
+import {MentalBrain} from './home-art.jsx';
 
-const rewardArt='/art/shop/ai-glasses.webp';
 const giftArt='/art/shop/gift-opening.svg';
+const rewardLabels={cash:'원화',mental:'정신력 회복',glasses:'AI 안경'};
+const percent=value=>value.toLocaleString('ko-KR',{maximumFractionDigits:2})+'%';
 let announcedGiftAt;
 
 export function HomeGift({gift}){
@@ -78,7 +81,41 @@ function GiftOpening({frame}){
   </div>;
 }
 
-export function HomeGiftSheet(){
+function GiftOdds(){
+  const cash=homeGiftRewards.find(({kind})=>kind==='cash');
+  return <>
+    <span className="gift-odds" role="table" aria-label="선물 상자 보상 확률">
+      <span className="gift-odds-head" role="row">
+        <span role="columnheader">보상</span><span role="columnheader">지급량</span><span role="columnheader">확률</span>
+      </span>
+      {homeGiftRewards.map(({kind,chance,min,max})=>{
+        const range=kind==='cash'?(min/10_000)+'만~'+(max/10_000)+'만 원':kind==='mental'?min+'~'+max+'%':min+'개';
+        return <span key={kind} className="gift-odds-row" role="row">
+          <span role="cell">{rewardLabels[kind]}</span><span role="cell">{range}</span><b role="cell">{chance}%</b>
+        </span>;
+      })}
+    </span>
+    <small className="gift-odds-unit">원화 {cash.step/10_000}만 원 단위</small>
+  </>;
+}
+
+function GiftReward({reward}){
+  const {kind,amount,recovered}=reward;
+  const quantity=kind==='cash'?'+'+fmtMoney(amount):kind==='mental'?'+'+percent(recovered):amount+'개';
+  return <div className="gift-reward" data-reward={kind}>
+    <div className="gift-reward-mark" aria-hidden="true">
+      {kind==='cash'?<Icon name="coin"/>:kind==='mental'?<MentalBrain value={100}/>:
+        <img className="sprite" src="/art/shop/ai-glasses.webp" width="48" height="48" alt=""/>}
+      <Icon name="spark" extra="gift-reward-glint"/>
+    </div>
+    <div className="gift-reward-copy">
+      <h3>{rewardLabels[kind]}</h3>
+      <strong>{quantity}</strong>
+    </div>
+  </div>;
+}
+
+export function HomeGiftSheet({reward}){
   const [frame,setFrame]=useState(openingFrames[0]);
   const confirm=useRef(null);
   const opened=frame===null;
@@ -110,15 +147,9 @@ export function HomeGiftSheet(){
     if(opened)confirm.current.focus({preventScroll:true});
   },[opened]);
   if(!opened)return <GiftOpening frame={frame}/>;
-  return <Sheet title="선물 상자" theme="home-gift-sheet">
-    <div className="gift-reveal-stage" aria-hidden="true">
-      <div className="gift-reveal-reward">
-        <img className="sprite" src={rewardArt} width="64" height="64" alt=""/>
-      </div>
-    </div>
-    <div className="gift-reveal-copy">
-      <h3>AI 안경</h3><p>거래소 종목 화면에서 한 번 쓸 수 있어.</p>
-    </div>
+  return <Sheet title="선물 상자" theme="home-gift-sheet"
+    actions={<TermHelp label="보상 확률" iconOnly><GiftOdds/></TermHelp>}>
+    <GiftReward reward={reward}/>
     <button ref={confirm} type="button" className="ui-control ui-primary gift-confirm" data-act="dismiss">확인</button>
   </Sheet>;
 }

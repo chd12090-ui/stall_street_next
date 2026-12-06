@@ -25,9 +25,10 @@ const receipt=(s,roll)=>{
   return result;
 };
 
-test('the offering adds a millionth of market cap, rounds the sum to won and caps the impact at five percent',()=>{
-  assert.equal(ritualCost(5_000_000,1_250_000_000_000),1_500_000);
-  assert.equal(ritualCost(90_000_010,1_250_000_500_000),5_750_001);
+test('the offering charges five million won plus the asset and market cap components',()=>{
+  assert.equal(ritualCost(0,0),5_000_000);
+  assert.equal(ritualCost(5_000_000,1_250_000_000_000),6_500_000);
+  assert.equal(ritualCost(90_000_010,1_250_000_500_000),10_750_001);
   assert.equal(ritualChance(1),.9);assert.equal(ritualChance(75),67.5);
   assert.equal(ritualChance(100),90);
   const draw=(mental,...rolls)=>drawRitualOutcome(ritualChance(mental),()=>{
@@ -82,7 +83,7 @@ test('the offering includes the borrowed cash, foreign cash and investments in g
   const capKRW=price*shares*localRates(s).USD;
   const quote=ritualQuote(s,code);
   assert.equal(quote.wealth,assets);
-  assert.equal(quote.cost,Math.round(assets*.05+capKRW/1_000_000));
+  assert.equal(quote.cost,Math.round(5_000_000+assets*.05+capKRW/1_000_000));
   assert.ok(quote.cost>ritualCost(netWealth(s),capKRW));
   assert.notEqual(quote.cost,ritualQuote(s,'MOON').cost);
   assert.equal(reserveRitual(s,code,id,1),'');
@@ -181,6 +182,7 @@ test('the picker exposes the ritual targets and a receipt opens before its newsp
   const choices=[...html.matchAll(/<option[^>]*value="([^"]+)"/g)].map(match=>match[1]);
   assert.deepEqual([...choices].sort(),stocks.filter(a=>ritualTarget(a.code)).map(a=>a.code).sort());
   assert.ok(html.includes('<dd>'+fmtMoney(ritualQuote(s,choices[0]).cost)+'</dd>'));
+  assert.ok(html.includes('5,000,000원 + 총자산의 5% + 선택한 회사 시가총액의 0.0001%'));
   assert.match(html,/67.5%/);assert.match(html,/최대 -5%/);
   for(const name of ['제물 설명','정신력 설명','검은 고양이 쓰다듬기'])assert.ok(html.includes('aria-label="'+name+'"'));
   assert.equal((html.match(/role="note" hidden/g)??[]).length,2);

@@ -1,6 +1,6 @@
 import {CAT_AWAKE_COMBO, conveyorTravel, INPUT_GRACE, PRESS, pressGrade, pressWindow, releaseBeat} from './motion.js';
 import {makeKit} from './sound-kit.js';
-import {SEAT_CHART, makeScore, nextChart} from './score.js';
+import {SEAT_CHART, TUTORIAL_CHART, makeScore, nextChart} from './score.js';
 import {cuePitch, endingGroove, endingPitches, makeBacking, makeIntro, pitchRate} from './music.js';
 import {maxAssemblyPay,startingAssemblyPay} from '../salary-negotiation.mjs';
 import {createFeverGain, gameAudioContext, feverSample} from '../game-audio.mjs';
@@ -431,13 +431,13 @@ export class RhythmEngine {
 
   prepare(chart) {
     if (chart.recording) void this.desk.prepareRecording(chart.recording);
-    void feverSample().catch(() => {});
+    if (chart.fixedAssemblyPay===undefined) void feverSample().catch(() => {});
   }
 
   async openAudio(chart) {
     const audible = await this.desk.unlock();
     if (!audible) return {audible:false,waitingAt:this.desk.context?.currentTime};
-    void feverSample(this.desk.context).catch(() => {});
+    if (chart.fixedAssemblyPay===undefined) void feverSample(this.desk.context).catch(() => {});
     if (!chart.recording) return {audible};
     const buffer = await this.desk.loadRecording(chart.recording);
     return {audible:Boolean(buffer) && this.desk.context.state === 'running',buffer};
@@ -772,7 +772,8 @@ export class RhythmEngine {
 
   judge(note, kind, offset, reason) {
     let earned = 0, fever = false;
-    if (kind === 'miss' && this.passChance > 0 && Math.random() < this.passChance) kind = 'pass';
+    const fixedPay = this.chart.fixedAssemblyPay;
+    if (kind === 'miss' && fixedPay===undefined && this.passChance > 0 && Math.random() < this.passChance) kind = 'pass';
     if (kind === 'pass') {
       this.pass++;
     } else if (kind === 'miss') {
@@ -784,10 +785,13 @@ export class RhythmEngine {
       this.combo++;
       this.maxCombo = Math.max(this.maxCombo, this.combo);
       this.roundMaxCombo = Math.max(this.roundMaxCombo,this.combo);
-      fever = this.rewardFever();
-      if (fever) kind = 'perfect';
-      const unitPay = comboReward(this.assemblyPay[kind],maxAssemblyPay[kind],this.combo);
-      earned = Math.round(unitPay * (1 + (this.assemblyPay.mentalBonus ?? 0))) * (fever ? 2 : 1);
+      if (fixedPay!==undefined) earned = fixedPay;
+      else {
+        fever = this.rewardFever();
+        if (fever) kind = 'perfect';
+        const unitPay = comboReward(this.assemblyPay[kind],maxAssemblyPay[kind],this.combo);
+        earned = Math.round(unitPay * (1 + (this.assemblyPay.mentalBonus ?? 0))) * (fever ? 2 : 1);
+      }
       this.pay += earned;
       this[kind]++;
       this.pressNote = note;
@@ -874,7 +878,7 @@ export class RhythmEngine {
     this.segue = null;
     this.desk.silence();
     this.releaseRoundAudio();
-    if (this.activeAudio && !early && round.pay > 0 && !this.chart.recording) this.desk.cadence(this.chart);
+    if (this.activeAudio && !early && round.pay > 0 && !this.chart.recording && this.chart.id!==TUTORIAL_CHART.id) this.desk.cadence(this.chart);
     this.onChange(completed);
   }
 

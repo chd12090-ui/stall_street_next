@@ -1,5 +1,5 @@
 #overlay[data-dialog="trade"]{padding:0;background:var(--color-bg)}
-#overlay .trade-screen{
+:is(#overlay .trade-screen,.trade-screen[data-guided-order]){
   --trade-accent:var(--color-rise);
   display:flex;flex-direction:column;
   height:100%;max-height:none;overflow:hidden;padding:var(--screen-safe-top) 0 0;border:0;box-shadow:none;

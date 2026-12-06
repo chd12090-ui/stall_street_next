@@ -6,7 +6,7 @@ import {bindBankChoice,bankOfferChoice} from './credit-view.mjs';
 
 const base='stall-street:personal-records:1';
 const legacyOwner=base+':legacy-owner';
-let activeKey,activeRun;
+let activeKey,activeRun,ownershipGoalSeen=false;
 
 function read(key){
   try{return JSON.parse(localStorage.getItem(key));}catch{return null;}
@@ -51,6 +51,7 @@ export function bindPersonalRecords(state){
     try{localStorage.setItem(key,JSON.stringify(records));}catch{}
   }
   activeKey=key;activeRun=run;
+  ownershipGoalSeen=records.ownershipGoalSeen===true;
   const saveField=field=>value=>{
     // A delayed callback or a tab still on the previous run must not restore its records.
     const latest=read(key);
@@ -61,4 +62,15 @@ export function bindPersonalRecords(state){
   bindChartDrawings(records,saveField('drawings'));
   bindBankChoice(records,saveField('bankChoice'));
   bindBotThreads(state);
+}
+
+export function firstOwnershipGoalVisit(){
+  if(ownershipGoalSeen)return false;
+  ownershipGoalSeen=true;
+  const latest=read(activeKey);
+  if(latest&&latest.run===activeRun){
+    if(latest.ownershipGoalSeen===true)return false;
+    try{localStorage.setItem(activeKey,JSON.stringify({...latest,ownershipGoalSeen:true}));}catch{}
+  }
+  return true;
 }

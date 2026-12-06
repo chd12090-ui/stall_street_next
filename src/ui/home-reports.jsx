@@ -5,6 +5,7 @@ import {benefitPercent, scoreLabel, sheetValues} from '../game/mental-sheet.mjs'
 import {bingoReductions} from '../game/fortune-rules.mjs';
 import {mentalBenefits} from '../game/mental-rules.mjs';
 import {closedAmounts, reviewValues} from '../game/day-report.mjs';
+import {homeGiftIncome} from '../game/home-gift.mjs';
 import {workshopPayroll} from '../game/workshop-wages.mjs';
 import {dailySalary} from '../game/salary-negotiation.mjs';
 import {activityValue} from '../game/investment-activity.mjs';
@@ -106,7 +107,7 @@ export function DaySlip({title, date, tag, leading, centered=false, focusHeading
 }
 
 export function DayReview({state}) {
-  const {otherExpenses,rehabilitation,workshopDeposited,values}=reviewValues(state);
+  const {otherExpenses,rehabilitation,giftIncome,workshopDeposited,values}=reviewValues(state);
   const field=name=><span data-day-field={name}>{values[name]}</span>;
   return <div className="day-summary">
     <dl className="day-balance">
@@ -121,6 +122,7 @@ export function DayReview({state}) {
           </>:<>오늘 지출은 0원이야. 설비 강화, 직원 고용, 살굿, 암시장 구매, 보고서 발급, 협박, 환전 비용, 납부한 대출 이자가 여기에 들어가.</>}
         </TermHelp>}>{field('extra')}</Line>
         {rehabilitation>0&&<Line label="받은 회생 지원금">{field('rehabilitation')}</Line>}
+        {giftIncome>0&&<Line label="선물 상자 입금">{field('giftIncome')}</Line>}
         {workshopDeposited>0&&<Line label="받은 작업 성과급">{field('workshopDeposited')}</Line>}
         <Line label={<TermHelp label="예금 이자 입금 예정">자정 직전 원화 잔액에 그날의 일 이자율을 곱해 입금해.</TermHelp>}>{field('interest')}</Line>
         <Line label={<TermHelp label="고정급 입금 예정">
@@ -179,7 +181,7 @@ function SettlementDate({state,row}){
 }
 
 function ClosedReport({row,amounts,spending}) {
-  const {bill,refund,dividends,rehabilitation,repayment,bankInterest,deskInterest,sales}=amounts;
+  const {bill,refund,dividends,rehabilitation,giftIncome,repayment,bankInterest,deskInterest,sales}=amounts;
   const bondInterest=(row.dividends??[]).reduce((sum,r)=>sum+(stocks[r.i]?.bond?r.amountKRW:0),0);
   const bank=row.credit,desk=row.loanDesk,conversions=bill?.conversions??[],wages=recordedWageDeposits(bill);
   return <><ReportSection title="소득 및 저축">
@@ -187,11 +189,12 @@ function ClosedReport({row,amounts,spending}) {
       {wages.length?wages.map(({type,title,amount})=><Line key={type} label={title}>{won(amount)}</Line>):
         <Line label="입금 내역">기록 없음</Line>}
     </ReportSection>
-    {(dividends>0||refund>0||rehabilitation>0)&&<ReportSection title="기타 입금">
+    {(dividends>0||refund>0||rehabilitation>0||giftIncome>0)&&<ReportSection title="기타 입금">
       {dividends>bondInterest&&<Line label="받은 배당금 (원화로)">{won(dividends-bondInterest)}</Line>}
       {bondInterest>0&&<Line label="받은 채권 이자 (원화로)">{won(bondInterest)}</Line>}
       {refund>0&&<Line label="식비 환급">{won(refund)}</Line>}
       {rehabilitation>0&&<Line label="회생 지원금">{won(rehabilitation)}</Line>}
+      {giftIncome>0&&<Line label="선물 상자 입금">{won(giftIncome)}</Line>}
     </ReportSection>}
     <ReportSection title="소비">
       {spending.map(([label,amount])=><Line key={label} label={label}>{won(amount)}</Line>)}
@@ -217,13 +220,15 @@ export function SettlementSummary({state,day,notices=[],detailed=false}) {
   const row=state.history.find(record=>record.day===day)??state.history.at(-1);
   const amounts=row?closedAmounts(state,row):null;
   const spending=amounts?settlementSpending(amounts):[];
+  const income=Number.isFinite(amounts?.bill?.income)?
+    amounts.bill.income+recordedDepositInterest(amounts.bill)+amounts.giftIncome:amounts?.giftIncome||undefined;
   const leading=row?<SettlementDate state={state} row={row}/>:<span className="day-slip-date">{dayLabel(state)}</span>;
   const pastNotices=row?(state.intimidationNotices??[]).filter(notice=>notice.day===row.day&&!notices.some(current=>current.id===notice.id)):[];
   const visibleNotices=[...notices,...pastNotices];
   return <DaySlip title={detailed?'정산 상세':'정산보고서'} leading={leading} tag={row?.legacy?'이전 모의 정산':undefined} centered focusHeading>
     <div className="day-spending settlement-report">
       {amounts&&<ReportTotal amount={amounts.netAssets}/>}
-      {!detailed&&(row?<SettlementHighlights row={row} income={Number.isFinite(amounts.bill?.income)?amounts.bill.income+recordedDepositInterest(amounts.bill):undefined} spending={spending}/>:
+      {!detailed&&(row?<SettlementHighlights row={row} income={income} spending={spending}/>:
         <p className="settlement-first">아직 정산한 날이 없어. 첫 보고서는 게임 시각 자정에 나와.</p>)}
       {visibleNotices.length>0&&<section className="settlement-alert"><h3>익명의 협박</h3>{visibleNotices.map(notice=>
         <div className="settlement-incident" key={notice.id}><time>{dayLabel(state,notice.day)}</time><b>정신력 −{notice.points}점</b></div>)}</section>}
@@ -240,9 +245,11 @@ export function SettlementSummary({state,day,notices=[],detailed=false}) {
 
 function OpenReport({state}) {
   const {total,deposited}=workshopPayroll(state);
+  const giftIncome=homeGiftIncome(state,state.day);
   return <>
     <ReportSection title="오늘 내역">
       {deposited>0&&<Line label="받은 작업 성과급">{won(deposited)}</Line>}
+      {giftIncome>0&&<Line label="선물 상자 입금">{won(giftIncome)}</Line>}
       <Line label="예금 이자 입금 예정">{won(estimatedDepositInterest(state))}</Line>
       <Line label="고정급 입금 예정">{won(dailySalary(state))}</Line>
       <Line label="성과급 입금 예정">{won(total-deposited)}</Line>

@@ -21,14 +21,14 @@ export function InstrumentArt({asset,showFlag=false,locked=false}){
   </span>;
 }
 
-export const InstrumentListRow=memo(function InstrumentListRow({asset,index,rank,trend,price,pct,change,tone,quantity=null,lock=null}){
+export const InstrumentListRow=memo(function InstrumentListRow({asset,index,rank,trend,price,pct,change,tone,quantity=null,lock=null,onOpen}){
   const label=instrumentListLabel(asset);
   const detail=(label===asset.name?label:label+' · '+asset.name)+' 종목 상세';
   const holding=quantity!==null;
   const description=holding?detail+' · '+quantity+' · '+price+' · '+change:lock?detail+' · '+lock:detail;
   return <div className="bk-listrow">
-    <button type="button" className="bk-instrument" data-act="symbol" data-id={index} data-etf={asset.reference?'':undefined}
-      data-live-symbol={holding?undefined:index} data-live-holding={holding?index:undefined}
+    <button type="button" className="bk-instrument" onClick={onOpen} data-act={onOpen?undefined:'symbol'} data-id={onOpen?undefined:index} data-etf={asset.reference?'':undefined}
+      data-live-symbol={onOpen||holding?undefined:index} data-live-holding={!onOpen&&holding?index:undefined}
       data-locked={lock?'':undefined} aria-label={description}>
       <span className="bk-rank" aria-hidden="true">{rank}</span>
       <InstrumentArt asset={asset} showFlag locked={Boolean(lock)}/>

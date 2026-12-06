@@ -111,6 +111,15 @@ function seatChart(id,beatName,sections,melodyName,bpm=120) {
 }
 
 export const SEAT_CHART = seatChart('signal','교차 신호',signalSections);
+export const TUTORIAL_CHART = {
+  ...seatChart('signal-tutorial',SEAT_CHART.beatName,[
+    {hits:straight,energy:0},
+    {hits:straight,energy:1},
+    {hits:long,energy:1},
+    {hits:straight,energy:2,label:'마무리'}
+  ],undefined,128),
+  fixedAssemblyPay:2_000
+};
 export const CHAIN_CHART = seatChart('chain','연쇄 점화',chainSections);
 export const PULSE_CHART = {
   ...seatChart('pulse','주파수',pulseSections,'사티 · 그노시엔느 1번'),

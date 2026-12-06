@@ -31,8 +31,9 @@ test('weekly shares reflect fills, forced sales and rehabilitation, without coun
 
 test('ownership uses the published share count and retains single-share stakes, ties and missing data',()=>{
   const state=initial(),asset=stocks[symbolIndex[ownershipCode]],issued=issuedCompanyShares(asset,state);
-  assert.equal(instrumentMarketCap(asset,state,25_000),issued*25_000);
-  assert.equal(holdingPercent(1,40_000_000),'0.0000025%');
+  assert.equal(issued,4_000_000);
+  assert.equal(instrumentMarketCap(asset,state,asset.base),100_000_000_000);
+  assert.equal(holdingPercent(1,issued),'0.000025%');
   const ledger=ownershipDistribution([null,0,10,5,10].map((shares,id)=>({id,shares})),issued);
   assert.deepEqual(ledger.holders.map(h=>[h.shares,h.rank]),[[10,1],[10,1],[5,3],[0,null],[null,null]]);
   assert.equal(ledger.market+ledger.held,issued);

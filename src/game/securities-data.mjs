@@ -222,8 +222,8 @@ const dailyFunds=[
 // Older version 3 saves store arrays aligned to these exact earlier catalog sizes.
 export const previousListingCounts=[previousListings.length,listings.length,indexListings.length,earlierCatalog.length,
   catalog.length,catalog.length+dailyFunds.length];
-const companyStock=share('BTJH','009680','변기투자지주','Byeontu Holdings','mora','지주회사','2016-12-16',
-  25_000,40_000_000,300,1800,17_500,{companyStock:true,volatilityScale:.45});
+const companyStock=share('BTJH','009680','변기투자지주','Byeontu Holdings','mora','지주회사','2011-12-16',
+  25_000,4_000_000,300,1800,17_500,{companyStock:true,volatilityScale:.45});
 // Switch the existing Korea funds at the continuous-market boundary without repricing earlier candles.
 const indexTracking={
   MOR2:{reference:['HRIDX'],factor:2,underlying:'한국지수'},

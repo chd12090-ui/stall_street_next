@@ -15,13 +15,12 @@ import {CalendarDaySheet} from './exchange-calendar.jsx';
 import {GlassesForecastSheet,ShopSheet} from './shop.jsx';
 import {RehabilitationSheet} from './rehabilitation.jsx';
 import {SalarySheet} from './salary-negotiation.jsx';
-import {FieldGuide} from './field-guide.jsx';
+import {TutorialFlow} from './tutorial-flow.jsx';
 import {Icon,Sheet} from './controls.jsx';
 import {dayLabel} from '../game/clock-calendar.mjs';
 import {activityNames} from '../game/investment-activity.mjs';
 import {fortuneRerollAdSeconds} from '../game/fortune-rules.mjs';
 import {deskRerollAdSeconds} from '../game/loan-desk.mjs';
-import {getRoomSession} from '../game/room-session.mjs';
 import {equippedAvatar} from '../game/friend-avatar.mjs';
 
 const RhythmWorkshop=lazy(()=>import('./rhythm/RhythmWorkshop.jsx'));
@@ -107,7 +106,7 @@ function Dialog(props){
     case 'market-calendar-day':return <CalendarDaySheet state={state} date={modal.date}/>;
     case 'market-search':return <MarketSearchSheet state={state}/>;
     case 'game-clock':return <GameClockSheet state={state}/>;
-    case 'home-gift':return <HomeGiftSheet/>;
+    case 'home-gift':return <HomeGiftSheet reward={modal.reward}/>;
     case 'day-summary':return <DaySlip title="하루 정산" date={dayLabel(state)}><DayReview state={state}/></DaySlip>;
     case 'shop':return <ShopSheet sound={state.sound} state={state} problem={modal.problem}/>;
     case 'avatar-purchase':return <AvatarPurchaseSheet state={state} modal={modal}/>;
@@ -123,7 +122,7 @@ function Dialog(props){
     case 'mental':return <MentalBody state={state} onRecover={props.recoverMental}/>;
     case 'character-test':return <CharacterPreviewDialog state={state} characterPreview={props.characterPreview} avatar={equippedAvatar(state)}/>;
     case 'trade':return <OrderScreen {...props}/>;
-    case 'tutorial-replay':return <FieldGuide replay sound={state.sound} nickname={getRoomSession()?.nickname} onExit={props.closeGuide}/>;
+    case 'tutorial-replay':return <TutorialFlow replay sound={state.sound} onFinish={props.closeGuide}/>;
     case 'wallet':return <Sheet title="내 지갑"><WalletBody state={state}/></Sheet>;
     case 'activity':return <Sheet title={activityNames[modal.kind]} theme="bk-activity-sheet"><ActivityBody state={state} modal={modal}/></Sheet>;
   }

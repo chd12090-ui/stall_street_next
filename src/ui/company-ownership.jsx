@@ -98,22 +98,16 @@ function OwnershipRoster({owners,active,onSelect}){
 
 export function OwnershipGoalSheet({attachContent}){
   return <Sheet title="승리조건" theme="ownership-goal-sheet">
-    <div ref={attachContent} className="ownership-goal-content"/>
+    <div ref={attachContent} className="ownership-goal-content">{!attachContent&&<>
+      <OwnershipGoalRules/>
+      <button type="button" className="ownership-goal-claim" data-act="dismiss">확인</button>
+    </>}</div>
   </Sheet>;
 }
 
-function OwnershipGoalContent({victory,chair,claimChair}){
-  const [pending,setPending]=useState(false);
-  const [error,setError]=useState('');
+function OwnershipGoalRules(){
   const threshold=ownershipControlPercent+'%';
-  async function appoint(){
-    setPending(true);
-    setError('');
-    setError(await claimChair());
-    setPending(false);
-  }
   return <>
-    {victory&&<OwnershipVictory victory={victory}/>}
     <ul className="ownership-goal-rules">
       <li className="ownership-goal-rule">
         <h3>개인 지분</h3>
@@ -134,6 +128,21 @@ function OwnershipGoalContent({victory,chair,claimChair}){
       </li>
     </ul>
     <p className="ownership-chance-note">승리확률은 방 참가자와 봇이 가진 변투지주 주식 중 내 몫으로 계산해. 내 승리가 확정되면 100%가 돼.</p>
+  </>;
+}
+
+function OwnershipGoalContent({victory,chair,claimChair}){
+  const [pending,setPending]=useState(false);
+  const [error,setError]=useState('');
+  async function appoint(){
+    setPending(true);
+    setError('');
+    setError(await claimChair());
+    setPending(false);
+  }
+  return <>
+    {victory&&<OwnershipVictory victory={victory}/>}
+    <OwnershipGoalRules/>
     <div className="ownership-goal-action" aria-live="polite">
       <button type="button" className="ownership-goal-claim" disabled={chair!=='available'||pending} onClick={appoint}>
         <Icon name="trophy"/>{chair==='claimed'?'회장 취임 완료':pending?'취임 중…':'회장돼서 승리하기'}
