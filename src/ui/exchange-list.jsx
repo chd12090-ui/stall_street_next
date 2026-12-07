@@ -21,7 +21,7 @@ export function InstrumentArt({asset,showFlag=false,locked=false}){
   </span>;
 }
 
-export const InstrumentListRow=memo(function InstrumentListRow({asset,index,rank,trend,price,pct,change,tone,quantity=null,lock=null,onOpen}){
+export const InstrumentListRow=memo(function InstrumentListRow({asset,index,rank,trend,price,pct,change,tone,quantity=null,lock=null,onOpen,guideHintId}){
   const label=instrumentListLabel(asset);
   const detail=(label===asset.name?label:label+' · '+asset.name)+' 종목 상세';
   const holding=quantity!==null;
@@ -29,7 +29,8 @@ export const InstrumentListRow=memo(function InstrumentListRow({asset,index,rank
   return <div className="bk-listrow">
     <button type="button" className="bk-instrument" onClick={onOpen} data-act={onOpen?undefined:'symbol'} data-id={onOpen?undefined:index} data-etf={asset.reference?'':undefined}
       data-live-symbol={onOpen||holding?undefined:index} data-live-holding={!onOpen&&holding?index:undefined}
-      data-locked={lock?'':undefined} aria-label={description}>
+      data-locked={lock?'':undefined} data-guide-target={guideHintId?'':undefined}
+      aria-describedby={guideHintId} aria-label={description}>
       <span className="bk-rank" aria-hidden="true">{rank}</span>
       <InstrumentArt asset={asset} showFlag locked={Boolean(lock)}/>
       <span className="bk-instrument-name" title={asset.name}><b>{label}</b>{holding&&<small>{quantity}</small>}</span>

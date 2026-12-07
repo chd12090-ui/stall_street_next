@@ -2,6 +2,7 @@ import { RhythmEngine } from './engine.js';
 import { BEAT_CHARTS, SEAT_CHART, TUTORIAL_CHART, nextChart, waitingFrame } from './score.js';
 import { drawStage, loadStageArt, projectSceneArea, workshopCamera, workshopCatAreas } from './stage.js';
 import { pendingShifts } from './pending-shifts.js';
+import { PRESS, STATION, pressWindow } from './motion.js';
 import { feverCombo, feverSeconds, savedFeverCharge } from './fever.js';
 import { isWorkshopMuted, playGameSound, prepareGameAudio, workshopMuteKey } from '../game-audio.mjs';
 import { petCharacter, petDuration } from '../player-character.mjs';
@@ -51,6 +52,9 @@ export function mountRhythmGame(root, {
   const beatToggles = Array.from(picker?.querySelectorAll('[data-playlist-chart]') ?? []);
   const primary = $('primary');
   const clock = $('round-clock');
+  const startHint = $('start-hint');
+  const tutorialStartHint = tutorial ? startHint.textContent : '';
+  const tutorialTarget = $('tutorial-press-target');
   const combo = $('combo');
   const judgement = $('judgement');
   const battery = $('fever-battery');
@@ -193,7 +197,14 @@ export function mountRhythmGame(root, {
       write('remaining',Math.ceil(Math.max(0,remaining))+'초');
     }
     liveStats.hidden=canChoose;
-    $('start-hint').hidden=!canChoose;
+    startHint.hidden=!tutorial && !canChoose;
+    if (tutorial) {
+      const active=status==='playing';
+      gameScreen.toggleAttribute('data-tutorial-playing',active);
+      if (!active) gameScreen.removeAttribute('data-tutorial-hit');
+      write('start-hint',canChoose ? tutorialStartHint : status==='paused' ?
+        '이어서 하기를 눌러 남은 작업을 마쳐.' : '변기가 프레스 아래에 오면 PUSH');
+    }
     primary.disabled=!live && !selectedChart;
     const paused=status==='paused';
     write('primary-label',paused?'이어서 하기':'PUSH');
@@ -528,6 +539,15 @@ export function mountRhythmGame(root, {
       const arrow = returnHome?.getBoundingClientRect();
       const shortcut = arrow && {left:arrow.left-screen.left,top:arrow.top-screen.top,bottom:arrow.bottom-screen.top};
       camera = workshopCamera(width,height,fieldEnd,field.offsetTop,shortcut);
+      if (tutorialTarget) {
+        const half=PRESS.padHalf+PRESS.seatHalf;
+        const area=projectSceneArea({
+          x:STATION.x-half,y:STATION.lowerTop-21,width:2*half,height:STATION.beltTop-STATION.lowerTop+25,
+        },camera,width,height);
+        Object.assign(tutorialTarget.style,{
+          left:area.left+'px',top:area.top+'px',width:area.width+'px',height:area.height+'px',
+        });
+      }
       const card = investmentCard?.getBoundingClientRect();
       const menu = menus?.getBoundingClientRect();
       for (const [cat,area] of Object.entries(workshopCatAreas)) {
@@ -599,6 +619,12 @@ export function mountRhythmGame(root, {
     }
     if (now-judgementShownAt>290 || (!running && !transition)) judgement.style.opacity='0';
     primary.classList.toggle('pressed',running && state.pressAge<.088);
+    if (tutorial && state.mode==='playing') {
+      const hitBeats=pressWindow(state.chart)*state.chart.bpm/60;
+      const aligned=state.notes.some(note=>note.status==='pending' && !note.defective && Math.abs(state.beat-note.beat)<=hitBeats);
+      if (gameScreen.hasAttribute('data-tutorial-hit')!==aligned)
+        gameScreen.toggleAttribute('data-tutorial-hit',aligned);
+    }
     if (transition) {
       nextTrack.style.opacity=still ? '1' : String(Math.min(1,state.transitionElapsed/.16,state.nextRemaining/.11));
     }

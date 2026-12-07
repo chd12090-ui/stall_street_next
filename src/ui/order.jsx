@@ -110,8 +110,11 @@ export function OrderScreen({state,modal,math,guide}){
           </dl>
         </div>
       </div>
+      {guide&&<p id="guide-order-submit" className="tutorial-exchange-cue">{guide.hint}</p>}
       <button type="button" className="trade-submit ui-control" data-act={guide?undefined:'submit-order'}
-        data-guide-sound={guide?'order':undefined} onClick={guide?.onBuy} disabled={!valid||!fitsLot||over||!sell&&Boolean(lock)}>{sell?'판매하기':'구매하기'}</button>
+        data-guide-target={guide?'':undefined} aria-describedby={guide?'guide-order-submit':undefined}
+        data-guide-sound={guide?'order':undefined} onClick={guide?.onBuy}
+        disabled={!valid||!fitsLot||over||!sell&&Boolean(lock)}>{guide?'1주 구매하기':sell?'판매하기':'구매하기'}</button>
     </footer>
   </section>;
 }

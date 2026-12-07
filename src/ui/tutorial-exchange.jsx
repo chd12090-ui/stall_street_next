@@ -33,10 +33,15 @@ function PracticeChart({base,price,average}){
     });
     const model={bars,tf:'D',params,fills:emptyFills,digits:0,currentPrice:price,average};
     const view={count:bars.length+3,offset:0,detailed:true,drawings:[]};
-    const render=()=>plotChart(node,model,view);
+    const review=average!==undefined?node.closest('.tutorial-exchange'):null;
+    const render=()=>{
+      if(review)view.maxPricePlotHeight=Math.floor(review.getBoundingClientRect().bottom-node.getBoundingClientRect().top);
+      plotChart(node,model,view);
+    };
     render();
     const observer=new ResizeObserver(render);
     observer.observe(node);
+    if(review)observer.observe(review);
     return ()=>observer.disconnect();
   },[base,price,average]);
   return <section className="terminal pro-chart tutorial-quote-chart" aria-label="가격 차트">
@@ -44,7 +49,7 @@ function PracticeChart({base,price,average}){
   </section>;
 }
 
-function PracticeMarket({pay,base,onOpen}){
+function PracticeMarket({pay,base,onOpen,interactive}){
   return <div className="broker bk-overview" role="region" aria-label="거래소">
     <header className="bk-toolbar view-heading tutorial-exchange-heading">
       <Icon name="market"/><h1>거래소</h1>
@@ -53,9 +58,10 @@ function PracticeMarket({pay,base,onOpen}){
     <div className="bk-overview-sections">
       <section className="bk-explore">
         <div className="bk-heading bk-explore-heading"><h2>탐색</h2></div>
+        <p id="guide-stock-open" className="tutorial-exchange-cue">변투지주를 눌러 1주 가격을 살펴보자.</p>
         <OwnStockListing>
           <InstrumentListRow asset={asset} index={index} rank={1} onOpen={onOpen}
-            price={cash(base)} pct={0} trend={pastPrices.map(factor=>factor*base)}/>
+            guideHintId={interactive?'guide-stock-open':undefined} price={cash(base)} pct={0} trend={pastPrices.map(factor=>factor*base)}/>
         </OwnStockListing>
         <dl className="tutorial-exchange-facts">
           <div><dt>구매 가능 금액</dt><dd>{cash(pay)}</dd></div>
@@ -79,14 +85,12 @@ export function TutorialExchange({step,pay,onStep,interactive=true}){
     fitsLot:true,over:amounts.total>pay,feeRate,decrease:null,increase:null,...amounts};
   useLayoutEffect(()=>{
     if(!interactive)return;
-    const pageNode=page.current;
-    const selector={market:'.bk-instrument',detail:'.bk-order-buttons .buy',buy:'.trade-submit'}[step];
-    if(selector)pageNode.querySelector(selector)?.focus({preventScroll:true});
+    page.current.querySelector('button[data-guide-target]:enabled')?.focus({preventScroll:true});
   },[step,interactive]);
   return <div ref={page} className="tutorial-exchange" data-tutorial-screen={step}>
-    {step==='market'?<PracticeMarket pay={pay} base={base} onOpen={()=>onStep('detail')}/>:
+    {step==='market'?<PracticeMarket pay={pay} base={base} interactive={interactive} onOpen={()=>onStep('detail')}/>:
       step==='buy'?<OrderScreen state={openingAccount} modal={oneShareOrder} math={orderMath}
-        guide={{quote,onBuy:()=>onStep('filled')}}/>:
+        guide={{quote,onBuy:()=>onStep('filled'),hint:'결제액을 확인하고 변투지주 1주를 사 보자.'}}/>:
       <GuidedInstrument index={index} quote={quote} held={held} onBuy={()=>onStep('buy')}>
         <PracticeChart base={base} price={price} average={held?amounts.total:undefined}/>
         {held&&<dl className="tutorial-exchange-facts">

@@ -11,7 +11,7 @@ export function TutorialTower({lights}){
   const ranges=useMemo(()=>count>0?[{id:'tutorial',color:lightColor,start:0,end:count}]:[],[count]);
   const percent=Math.floor(count*100/ownershipWindows);
   const first=count===1;
-  const progress=first?'1칸':percent+'%';
+  const progress=count>0&&percent===0?count+'칸':percent+'%';
   return <div className="training-tower" data-lights={count} data-first-light={first||undefined}>
     <div className="training-tower-viewport" ref={scene}>
       <OwnershipTower ranges={ranges} selection={null} scrollRef={scene}

@@ -92,7 +92,7 @@ export function plotChart(canvas,model,view) {
   const ctx=canvas.getContext('2d');
   if(!ctx)return null;
   const dpr=Math.min(window.devicePixelRatio||1,3);
-  const rowHeight=20, priceH=220;
+  const rowHeight=20;
   const fontFamily='"Pretendard Variable", sans-serif';
   const font='14px '+fontFamily,smallFont='12.5px '+fontFamily;
   const measure=text=>ctx.measureText(text).width;
@@ -106,6 +106,7 @@ export function plotChart(canvas,model,view) {
   const slice=bars.slice(start,end);
   const peakVolume=slice.reduce((peak,{v})=>finite(v)?Math.max(peak,v):peak,0);
   const volumeH=peakVolume>0?28:0;
+  const priceH=view.maxPricePlotHeight===undefined?220:Math.max(72,Math.min(220,view.maxPricePlotHeight-volumeH));
   const lows=slice.map(b=>detailed?b.l:b.c),highs=slice.map(b=>detailed?b.h:b.c);
   const periodLow=Math.min(...lows),periodHigh=Math.max(...highs);
   let min=periodLow,max=periodHigh;

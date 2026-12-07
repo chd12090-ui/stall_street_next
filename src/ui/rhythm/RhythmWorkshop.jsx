@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { mountRhythmGame } from '../../game/rhythm/controller.js';
-import { BEAT_CHARTS, SEAT_CHART } from '../../game/rhythm/score.js';
+import { BEAT_CHARTS, SEAT_CHART, TUTORIAL_CHART } from '../../game/rhythm/score.js';
 import { petDuration } from '../../game/player-character.mjs';
 import { PetHand, PetTarget } from '../petting.jsx';
 
@@ -128,6 +128,7 @@ function WorkshopField({ options, scope, negotiationDue, tutorial }) {
           <GameMenu negotiationDue={negotiationDue}/>
         </header>}
         {!tutorial && <slot name="home-hud"/>}
+        {tutorial && <span id="tutorial-press-target" className="tutorial-press-target" aria-hidden="true"/>}
         <GameField />
         {!tutorial && <>
           <slot name="pet-hands" />
@@ -138,13 +139,14 @@ function WorkshopField({ options, scope, negotiationDue, tutorial }) {
         <p id="combo" className="combo-count" hidden />
         <footer className="control-deck">
           <div className="control-caption">
-            <p className="start-hint" id="start-hint">{tutorial?'변기가 프레스 아래에 오면 눌러.':'눌러서 작업 시작'}</p>
+            <p className="start-hint" id="start-hint">{tutorial?`PUSH를 누르면 ${TUTORIAL_CHART.duration}초 동안 작업해.`:'눌러서 작업 시작'}</p>
             <div className="clock" id="round-clock" role="timer" aria-label="남은 시간" hidden>
               <Icon name="clock" />
               <span id="remaining" />
             </div>
           </div>
-          <button id="primary" className="action press-control" aria-keyshortcuts="Space">
+          <button id="primary" className="action press-control" aria-keyshortcuts="Space"
+            data-tutorial-target={tutorial?'':undefined} aria-describedby={tutorial?'start-hint':undefined}>
             <span id="primary-label">PUSH</span>
           </button>
         </footer>

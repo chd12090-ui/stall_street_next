@@ -266,12 +266,13 @@ function Quote({initial,index}){
   return <QuoteHeading a={stocks[index]} q={quoteInfo(state,index)} day={state.day}/>;
 }
 
-function OrderButtons({index,sellDisabled,buyDisabled,buyLabel='구매하기',guided=false,onBuy}){
+function OrderButtons({index,sellDisabled,buyDisabled,buyLabel='구매하기',guided=false,onBuy,guideHintId}){
   return <div className="bk-order-buttons">
     <button type="button" className="sell ui-control ui-compact" data-act={guided?undefined:'trade'}
       data-side="sell" data-id={index} disabled={sellDisabled}>판매하기</button>
     <button type="button" className="buy ui-control ui-compact" data-act={guided?undefined:'trade'}
-      data-side="buy" data-id={index} disabled={buyDisabled} onClick={onBuy}>{buyLabel}</button>
+      data-side="buy" data-id={index} disabled={buyDisabled} onClick={onBuy}
+      data-guide-target={guideHintId?'':undefined} aria-describedby={guideHintId}>{buyLabel}</button>
   </div>;
 }
 function OrderActions({initial,index}){
@@ -304,7 +305,8 @@ export function GuidedInstrument({index,quote,held,onBuy,children}){
     quote={<div aria-live="polite"><QuoteHeading a={stocks[index]} q={quote}/></div>}
     controls={<div className="tutorial-stock-controls" inert><InstrumentControls tab="chart" chart={{detailed:true}}/></div>}
     orders={!held&&<div className="bk-order-actions">
-      <OrderButtons index={index} guided sellDisabled onBuy={onBuy}/>
+      <p id="guide-order-open" className="tutorial-exchange-cue">이 가격으로 1주를 사려면 얼마가 드는지 확인해 보자.</p>
+      <OrderButtons index={index} guided sellDisabled onBuy={onBuy} buyLabel="주문 확인" guideHintId="guide-order-open"/>
     </div>}>{children}</InstrumentLayout>;
 }
 

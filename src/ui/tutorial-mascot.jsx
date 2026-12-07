@@ -66,7 +66,7 @@ export function TutorialMascot({mood='invite',title,children,action,onAction,ove
       <div className="tutorial-mascot-content">
         <h2 id={id} ref={heading} tabIndex={-1}>{title}</h2>
         {children&&<div className="tutorial-mascot-copy">{children}</div>}
-        {action&&<button type="button" className="ui-control ui-primary" onClick={onAction}>{action}</button>}
+        {action&&<button type="button" className="ui-control ui-primary" data-guide-target="" onClick={onAction}>{action}</button>}
       </div>
     </div>
   </aside>;

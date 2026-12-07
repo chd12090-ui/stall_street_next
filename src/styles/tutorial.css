@@ -1,5 +1,7 @@
 #overlay[data-dialog="tutorial-replay"]{padding:0}
 .training-flow{
+  --tutorial-portrait-width:clamp(116px,39cqw,153px);
+  --tutorial-portrait-space:calc(var(--tutorial-portrait-width) * 88 / 140);
   position:relative;isolation:isolate;display:flex;flex-direction:column;
   inline-size:100%;block-size:100%;min-block-size:0;background:var(--px-paper)
 }
@@ -24,14 +26,29 @@
 #frame .training-news>.view-heading{flex:none;justify-content:flex-start;gap:7px}
 .training-news>.view-heading h2{font:normal var(--type-title)/1.25 var(--pixel)}
 .training-news-scroll{flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain;padding:0 2px 3px}
+.training-news .nr-body mark{
+  color:inherit;
+  background:linear-gradient(transparent 26%,color-mix(in srgb,var(--scene-task-gold) 64%,transparent) 26% 94%,transparent 94%);
+  -webkit-box-decoration-break:clone;box-decoration-break:clone
+}
 .training-news>button{flex:none;width:100%}
 .training-ownership{
   flex:1;min-block-size:0;display:flex;flex-direction:column;background:#172733
 }
 .training-ownership-guide{
-  flex:none;min-block-size:calc(128px + var(--screen-bottom));
-  padding:0 var(--page-gutter) var(--screen-bottom)
+  flex:none;min-block-size:calc(128px + var(--tutorial-portrait-space) + var(--screen-bottom))
 }
 .training-ownership-guide .tutorial-mascot-content{
   min-block-size:124px;min-inline-size:0
+}
+#frame .training-flow [data-guide-target]{
+  outline:2px solid #90652c;outline-offset:2px
+}
+#frame .training-flow [data-guide-target]:focus-visible{outline-color:var(--focus-ring)}
+.training-view[data-quote-review]>.tutorial-mascot .tutorial-mascot-content{
+  min-block-size:calc(var(--control-regular) + 6em);
+  grid-template-rows:auto 1fr auto;align-content:stretch;padding-block:11px
+}
+.training-flow[data-training-step="rise"] .bk-change [data-live-change]{
+  padding:2px 5px;background:color-mix(in srgb,var(--color-rise) 9%,var(--px-paper))
 }
