@@ -91,6 +91,15 @@ function GameField() {
   );
 }
 
+function RoundClock({ tutorial = false }) {
+  return (
+    <div className={tutorial?'clock tutorial-clock':'clock'} id="round-clock" role="timer" aria-label="남은 시간" hidden>
+      <Icon name="clock" />
+      <span id="remaining" />
+    </div>
+  );
+}
+
 function WorkshopField({ options, scope, negotiationDue, tutorial }) {
   const root = useRef(null);
   const controller = useRef(null);
@@ -128,7 +137,10 @@ function WorkshopField({ options, scope, negotiationDue, tutorial }) {
           <GameMenu negotiationDue={negotiationDue}/>
         </header>}
         {!tutorial && <slot name="home-hud"/>}
-        {tutorial && <span id="tutorial-press-target" className="tutorial-press-target" aria-hidden="true"/>}
+        {tutorial && <>
+          <RoundClock tutorial/>
+          <span id="tutorial-press-target" className="tutorial-press-target" aria-hidden="true"/>
+        </>}
         <GameField />
         {!tutorial && <>
           <slot name="pet-hands" />
@@ -140,10 +152,7 @@ function WorkshopField({ options, scope, negotiationDue, tutorial }) {
         <footer className="control-deck">
           <div className="control-caption">
             <p className="start-hint" id="start-hint">{tutorial?`PUSH를 누르면 ${TUTORIAL_CHART.duration}초 동안 작업해.`:'눌러서 작업 시작'}</p>
-            <div className="clock" id="round-clock" role="timer" aria-label="남은 시간" hidden>
-              <Icon name="clock" />
-              <span id="remaining" />
-            </div>
+            {!tutorial && <RoundClock/>}
           </div>
           <button id="primary" className="action press-control" aria-keyshortcuts="Space"
             data-tutorial-target={tutorial?'':undefined} aria-describedby={tutorial?'start-hint':undefined}>

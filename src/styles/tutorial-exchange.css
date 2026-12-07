@@ -12,7 +12,10 @@
 }
 .tutorial-exchange .bk-own-listing{margin-block-start:0}
 #frame .tutorial-exchange .bk-own-listing .bk-instrument{background:var(--px-soft)}
-#frame .tutorial-stock-controls{opacity:.64}
+#frame .tutorial-stock-controls,
+#frame .tutorial-exchange .trade-body :is([inert] button[aria-pressed="false"],button:disabled),
+#frame .tutorial-exchange .bk-order-buttons .sell:disabled,
+#frame .tutorial-exchange [data-guided-order] .trade-estimate{opacity:var(--tutorial-inactive-opacity)}
 .tutorial-exchange .bk-detail-top .detail-back:disabled{visibility:hidden}
 .tutorial-exchange-facts{
   display:grid;gap:4px;padding:10px 0;border-block-start:1px solid var(--px-rule);
@@ -24,15 +27,9 @@
 .tutorial-exchange-facts dd{font-weight:700;margin:0}
 .tutorial-quote-chart canvas{width:100%;display:block;background:var(--px-paper)}
 .tutorial-exchange .trade-heading .detail-back:disabled{visibility:hidden}
-.tutorial-exchange .trade-body [inert] button[aria-pressed="false"]{opacity:.58}
-#frame .tutorial-exchange .tutorial-exchange-cue {
-  margin-block:0 6px;color:var(--px-ink);border-inline-start:2px solid var(--scene-accent-edge);
-  padding-inline-start:8px;font:650 var(--type-note)/1.4 var(--ui);word-break:keep-all
+.tutorial-exchange :is(.bk-own-listing,.bk-order-actions,[data-guided-order] .trade-footer){
+  display:grid;gap:var(--tutorial-cue-gap)
 }
-#frame .tutorial-exchange .bk-explore>.tutorial-exchange-cue{margin-block:8px}
 #frame .tutorial-exchange .bk-own-listing .bk-instrument{padding-inline:6px}
 #frame .tutorial-exchange .bk-order-actions{padding-block-end:var(--screen-bottom)}
 #frame .tutorial-exchange .bk-order-buttons .ui-control{min-block-size:var(--control-regular)}
-.tutorial-exchange .bk-order-buttons .sell:disabled{opacity:.5}
-.tutorial-exchange [data-guided-order] .trade-footer{gap:8px}
-#frame .tutorial-exchange .trade-footer .tutorial-exchange-cue{margin-block-end:0}

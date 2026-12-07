@@ -131,7 +131,7 @@ test('settling a paused session releases both recordings and disconnects its aud
   engine.desk.context=context;
   engine.desk.master={disconnect(){}};
   engine.desk.unlock=async()=>true;
-  engine.desk.loadRecording=async url=>clips.get(url);
+  engine.desk.loadRecording=t.mock.fn(async url=>clips.get(url));
   try {
     await engine.start(current);
     clearInterval(engine.timer);
@@ -146,6 +146,11 @@ test('settling a paused session releases both recordings and disconnects its aud
     assert.equal(source.onended,null);
     assert.equal(engine.recording,clips.get(current.recording));
     assert.equal(engine.following.buffer,clips.get(next.recording));
+    await engine.resume();
+    clearInterval(engine.timer);
+    assert.equal(engine.recording,clips.get(current.recording));
+    assert.equal(engine.desk.loadRecording.mock.calls.filter(call=>call.arguments[0]===current.recording).length,1);
+    engine.pause({keepRound:true});
     engine.finish();
     assert.equal(engine.mode,'result');
     assert.equal(engine.recording,null);

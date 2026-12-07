@@ -67,5 +67,9 @@ export const migrations = Object.freeze([
   {
     "name": "0016_company_victories",
     "sql": "CREATE TABLE friend_company_victories (\n  room_code TEXT PRIMARY KEY NOT NULL REFERENCES friend_rooms(code) ON DELETE CASCADE,\n  day INTEGER NOT NULL,\n  issued INTEGER NOT NULL CHECK (issued > 0),\n  rule TEXT NOT NULL CHECK (rule IN ('majority','all-shares')),\n  winners TEXT NOT NULL\n) WITHOUT ROWID;\n"
+  },
+  {
+    "name": "0017_company_share_units",
+    "sql": "-- Replace five old shares with one current share in the shared register.\nUPDATE friend_company_holdings SET shares=shares / 5;\n--> statement-breakpoint\nUPDATE friend_trading_snapshots\nSET positions=(\n  SELECT json_group_array(json(\n    CASE WHEN json_extract(p.value,'$.code')='BTJH'\n      THEN json_set(p.value,\n        '$.qty', CAST(json_extract(p.value,'$.qty') / 5 AS INTEGER),\n        '$.average', json_extract(p.value,'$.average') * 5,\n        '$.costKRW', ROUND(json_extract(p.value,'$.costKRW') *\n          CAST(json_extract(p.value,'$.qty') / 5 AS INTEGER) * 5 / CAST(json_extract(p.value,'$.qty') AS REAL)))\n      ELSE p.value\n    END\n  ))\n  FROM json_each(friend_trading_snapshots.positions) p\n  WHERE json_extract(p.value,'$.code')<>'BTJH' OR json_extract(p.value,'$.qty')>=5\n)\nWHERE EXISTS (\n  SELECT 1 FROM json_each(friend_trading_snapshots.positions) p WHERE json_extract(p.value,'$.code')='BTJH'\n);\n"
   }
 ]);

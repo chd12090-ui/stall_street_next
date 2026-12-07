@@ -57,7 +57,7 @@ export default function RootLayout({children}) {
   return (
     <html lang="ko" style={tradingColors}>
       <head>
-        {/* Pretendard ships ~90 unicode-range subsets; serve them as-is from public/. */}
+        {/* Common game characters load together; the remaining glyphs load as needed. */}
         <link rel="stylesheet" href="/art/fonts/pretendard/pretendard.css" />
       </head>
       <body>{children}</body>

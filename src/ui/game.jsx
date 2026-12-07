@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {HomePage,HomeHud,GameClockSheet,AssetsPage,MentalBody,DayReview,DaySlip,SettlementSummary} from './home.jsx';
 import {HomeGiftSheet} from './home-gift.jsx';
+import {HomeGuide} from './home-guide.jsx';
 import {MarketPage,MarketSearchSheet,NewsPage,ChartSettings} from './exchange.jsx';
 import {FriendsPage,ElectionPage,ShareBody,InviteBody} from './social.jsx';
 import {AvatarPurchaseSheet,SettingsPage} from './friend-settings.jsx';
@@ -106,6 +107,7 @@ function Dialog(props){
     case 'market-calendar-day':return <CalendarDaySheet state={state} date={modal.date}/>;
     case 'market-search':return <MarketSearchSheet state={state}/>;
     case 'game-clock':return <GameClockSheet state={state}/>;
+    case 'home-guide':return <HomeGuide/>;
     case 'home-gift':return <HomeGiftSheet reward={modal.reward}/>;
     case 'day-summary':return <DaySlip title="하루 정산" date={dayLabel(state)}><DayReview state={state}/></DaySlip>;
     case 'shop':return <ShopSheet sound={state.sound} state={state} problem={modal.problem}/>;
@@ -122,7 +124,8 @@ function Dialog(props){
     case 'mental':return <MentalBody state={state} onRecover={props.recoverMental}/>;
     case 'character-test':return <CharacterPreviewDialog state={state} characterPreview={props.characterPreview} avatar={equippedAvatar(state)}/>;
     case 'trade':return <OrderScreen {...props}/>;
-    case 'tutorial-replay':return <TutorialFlow replay sound={state.sound} onFinish={props.closeGuide}/>;
+    case 'tutorial-replay':return <TutorialFlow replay sound={state.sound} canReward={!state.tutorialShare}
+      onFinish={props.finishGuide} onSkip={props.closeGuide}/>;
     case 'wallet':return <Sheet title="내 지갑"><WalletBody state={state}/></Sheet>;
     case 'activity':return <Sheet title={activityNames[modal.kind]} theme="bk-activity-sheet"><ActivityBody state={state} modal={modal}/></Sheet>;
   }

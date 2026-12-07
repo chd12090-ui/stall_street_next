@@ -77,13 +77,14 @@ function revealWindow(scroller,canvas,index){
 
 function sameLights(previous,next){
   return previous.scrollRef===next.scrollRef&&previous.selection===next.selection&&previous.description===next.description&&
+    previous.wideStreet===next.wideStreet&&
     previous.ranges.length===next.ranges.length&&previous.ranges.every((range,i)=>{
       const other=next.ranges[i];
       return range.id===other.id&&range.color===other.color&&range.start===other.start&&range.end===other.end;
     });
 }
 
-export const OwnershipTower=memo(function OwnershipTower({ranges,selection,description,scrollRef}){
+export const OwnershipTower=memo(function OwnershipTower({ranges,selection,description,scrollRef,wideStreet}){
   const body=useRef(null),glass=useRef(null),previousSelection=useRef(null);
   useLayoutEffect(()=>{
     const facade=body.current.getContext('2d');
@@ -107,6 +108,6 @@ export const OwnershipTower=memo(function OwnershipTower({ranges,selection,descr
           style={{top:100*floorY(ownershipRows-floor)/facadeHeight+'%'}}>{floor}F</span>)}
       </div>
     </div>
-    <OwnershipEntrance/>
+    <OwnershipEntrance wide={wideStreet}/>
   </figure>;
 },sameLights);

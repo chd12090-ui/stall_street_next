@@ -135,11 +135,12 @@ export function fundFacts(state,i) {
       marketCap:v.marketCap,yieldPct:v.dividendYield,pe:v.pe,pb:v.pb,eps:v.eps,book:v.bps,
       nav:null,aum:null,premiumPct:null,feePct:null};
   }
-  const nav=isFund?indicativeNAV(state,i,q):null;
-  const dividend=Number.isFinite(a.annualDividend)?a.annualDividend:null;
+  const hasPrice=Number.isFinite(price)&&price>0;
+  const estimate=isFund&&hasPrice?indicativeNAV(state,i,q):null;
+  const nav=Number.isFinite(estimate)&&estimate>0?estimate:null;
   return {
     price, asOf:q.asOf, marketCap:instrumentMarketCap(a,state,price),
-    yieldPct:dividend!==null&&!isCoin?100*dividend/price:null,
+    yieldPct:isFund&&hasPrice&&Number.isFinite(a.annualDividend)?100*a.annualDividend/price:null,
     nav,aum:nav!==null&&Number.isFinite(a.units)?nav*a.units:null,
     premiumPct:nav!==null?(price/nav-1)*100:null, feePct:isFund?a.fee:null,
     pe:null,pb:null,eps:null,book:null

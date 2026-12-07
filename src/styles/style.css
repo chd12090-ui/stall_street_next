@@ -2,7 +2,7 @@
 :root{
   --ink:var(--color-text);--page:var(--color-bg);--cream:var(--color-surface);--muted:var(--color-text-muted);--orange:#f5ad68;
   --pixel:StallPixel,var(--ui);
-  --ui:"Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans CJK KR","Noto Sans KR","Malgun Gothic",sans-serif;
+  --ui:"Stall Street Text",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans CJK KR","Noto Sans KR","Malgun Gothic",sans-serif;
   --page-gutter:16px;--page-top:20px;--page-bottom:16px;--page-gap:16px;--section-gap:28px;--control-height:var(--control-regular);
   --phone-width:390px;--phone-height:844px;
   --game-vw:1vw;--frame-inset:0px;

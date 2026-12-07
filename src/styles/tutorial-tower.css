@@ -1,34 +1,21 @@
 .training-tower{
   --tower-width:63%;
   --tower-glow:#efcf91;
-  position:relative;isolation:isolate;
-  flex:1;min-block-size:0;display:flex;flex-direction:column;overflow:hidden;
+  position:absolute;inset:0;isolation:isolate;overflow:hidden;
   background:#152532;color:#eef1e7
 }
-.training-tower-viewport{flex:1;min-block-size:0;display:flex;flex-direction:column}
-.training-tower-viewport>.ownership-tower{
-  flex:1;min-block-size:0;
-  display:grid;grid-template-rows:clamp(29px,9cqw,38px) minmax(0,1fr) clamp(43px,15cqw,65px);
-  margin:calc(var(--screen-safe-top) + 26px) 0 0
-}
+.training-tower-viewport{position:absolute;inset:0;overflow:hidden;overflow-anchor:none}
 .training-tower :is(.tower-crown,.tower-shell){width:var(--tower-width)}
-.training-tower .tower-crown{height:100%}
-.training-tower .tower-aerial{height:24px}
-.training-tower .tower-shell{display:flex;flex-direction:column}
-.training-tower .tower-cornice{flex:none}
-.training-tower .tower-glazing{flex:1;min-block-size:0}
-.training-tower :is(.tower-windows,.tower-entrance canvas){height:100%;width:100%}
-.training-tower .tower-entrance{width:calc(var(--tower-width) / .76);margin-inline:auto}
 .training-tower .tower-nameplate{font-size:9px}
 .training-tower .tower-floor-mark{font-size:9px}
 .training-tower[data-first-light] .tower-glazing::after{
   content:"";position:absolute;pointer-events:none;
-  inset-inline-end:1.56%;inset-block-end:0;
-  width:2.6%;height:2px;background:#fff1d0;
+  inset-inline-end:1.56%;inset-block-end:.12%;
+  width:2.6%;height:.24%;background:#fff1d0;
   box-shadow:0 0 9px 2px #efcf919c
 }
 .training-tower-readout{
-  position:absolute;inset-block-start:var(--screen-safe-top);inset-inline-start:var(--page-gutter);
+  position:absolute;inset-block-start:var(--tutorial-top);inset-inline-start:var(--page-gutter);
   display:flex;align-items:center;gap:8px;
   padding:6px 9px;border:1px solid #435b65;background:#101e29e0;
   font:normal var(--type-note)/1.25 var(--pixel);white-space:nowrap

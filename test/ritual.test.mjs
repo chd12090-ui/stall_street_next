@@ -185,7 +185,7 @@ test('the picker exposes the ritual targets and a receipt opens before its newsp
   assert.ok(html.includes('5,000,000원 + 총자산의 5% + 선택한 회사 시가총액의 0.0001%'));
   assert.match(html,/67.5%/);assert.match(html,/최대 -5%/);
   for(const name of ['제물 설명','정신력 설명','검은 고양이 쓰다듬기'])assert.ok(html.includes('aria-label="'+name+'"'));
-  assert.equal((html.match(/role="note" hidden/g)??[]).length,2);
+  assert.equal((html.match(/role="tooltip" hidden/g)??[]).length,2);
   const tick=4*288+15,id=crypto.randomUUID();
   mergeRitualEvents(s,[{id,tick,code:'MOON',bps:200,minuteOffset:3}]);
   const early=at(s,tick),later={...early,wallMinute:early.wallMinute+3};

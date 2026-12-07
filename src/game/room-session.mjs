@@ -34,6 +34,8 @@ function savedRoomGame(){
 export const roomSoundEnabled=()=>savedRoomGame()?.sound!==false;
 export const roomGameAvatar=()=>equippedAvatar(savedRoomGame());
 const guideBase='stall-street:field-guide:v2';
+const lobbyGuideBase='stall-street:lobby-tutorial:v1';
+const lobbyGuideRun=lobbyGuideBase+':run';
 const guideMemory=new Map();
 
 export function guideRunKey(){
@@ -49,13 +51,28 @@ export function guideRunKey(){
   return key;
 }
 const isGuidePage=page=>Number.isInteger(page)&&page>=0&&page<=lastGuidePage;
+const guideCompletion=value=>value==='done'||value==='done-reward';
 
 function guideValues(key){
   return [read('localStorage',key),read('sessionStorage',key),guideMemory.get(key)];
 }
+function writeGuideValue(key,value){
+  if(value===null)guideMemory.delete(key);
+  else guideMemory.set(key,value);
+  for(const store of ['localStorage','sessionStorage'])put(store,key,value);
+}
+
+export function lobbyTutorialKey(afterReset=false){
+  if(afterReset){
+    const run=guideRunKey();
+    writeGuideValue(lobbyGuideRun,run);
+    return lobbyGuideBase+':'+run;
+  }
+  return lobbyGuideBase+':'+(guideValues(lobbyGuideRun).find(Boolean)??'initial');
+}
 export function getGuideCheckpoint(key=guideRunKey()){
   const legacy=guideValues(key);
-  if(legacy.includes('done'))return 'done';
+  if(legacy.some(guideCompletion))return 'done';
   for(const value of guideValues(key+':practice')){
     if(!value)continue;
     try{
@@ -70,22 +87,33 @@ export function getGuideProgress(key=guideRunKey()){
   const record=getGuideCheckpoint(key);
   return record==='done'?'done':record?.page??null;
 }
+export const guideRewardEarned=(key=guideRunKey())=>guideValues(key).includes('done-reward');
+
 export function saveGuideProgress(page,key=guideRunKey(),practice=null){
   if(page!=='done'&&!isGuidePage(page))return;
   const draftKey=key+':practice';
   if(page==='done'){
     // Independently mark completion so a simultaneous draft from another tab cannot undo it.
-    guideMemory.set(key,'done');
-    guideMemory.delete(draftKey);
-    for(const store of ['localStorage','sessionStorage']){
-      put(store,key,'done');
-      put(store,draftKey,null);
-    }
-  }else if(!guideValues(key).includes('done')){
-    const draft=JSON.stringify({page,practice});
-    guideMemory.set(draftKey,draft);
-    for(const store of ['localStorage','sessionStorage'])put(store,draftKey,draft);
+    const completion=practice?.reward||guideRewardEarned(key)?'done-reward':'done';
+    writeGuideValue(key,completion);
+    writeGuideValue(draftKey,null);
+  }else if(!guideValues(key).some(guideCompletion)){
+    writeGuideValue(draftKey,JSON.stringify({page,practice}));
   }
+}
+
+export function bindLobbyTutorial(lobbyKey,roomKey){
+  if(!guideRewardEarned(lobbyKey)){
+    saveGuideProgress('done',roomKey);
+    return;
+  }
+  const recipientKey=lobbyKey+':recipient';
+  return locked(recipientKey,()=>{
+    const recipient=guideValues(recipientKey).find(Boolean);
+    // Bind the share to the first game opened. The same room can retry after an interrupted load.
+    if(!recipient)writeGuideValue(recipientKey,roomKey);
+    saveGuideProgress('done',roomKey,{reward:!recipient||recipient===roomKey});
+  });
 }
 function locked(key,callback){
   return globalThis.navigator?.locks?navigator.locks.request(key,callback):callback();

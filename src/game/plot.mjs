@@ -93,7 +93,7 @@ export function plotChart(canvas,model,view) {
   if(!ctx)return null;
   const dpr=Math.min(window.devicePixelRatio||1,3);
   const rowHeight=20;
-  const fontFamily='"Pretendard Variable", sans-serif';
+  const fontFamily='"Stall Street Text", sans-serif';
   const font='14px '+fontFamily,smallFont='12.5px '+fontFamily;
   const measure=text=>ctx.measureText(text).width;
   const {bars,data,params}=model, tf=model.tf==='A'?bars[0]?.bucket:model.tf;
@@ -109,7 +109,7 @@ export function plotChart(canvas,model,view) {
   const priceH=view.maxPricePlotHeight===undefined?220:Math.max(72,Math.min(220,view.maxPricePlotHeight-volumeH));
   const lows=slice.map(b=>detailed?b.l:b.c),highs=slice.map(b=>detailed?b.h:b.c);
   const periodLow=Math.min(...lows),periodHigh=Math.max(...highs);
-  let min=periodLow,max=periodHigh;
+  let min=Math.min(periodLow,view.priceRange?.low??periodLow),max=Math.max(periodHigh,view.priceRange?.high??periodHigh);
   const overlays=detailed?Object.entries(overlaySeries).flatMap(([id,keys])=>params[id].on?keys:[]):[];
   for(const key of overlays)for(let i=start;i<end;i++){
     if(finite(data[key][i])){min=Math.min(min,data[key][i]);max=Math.max(max,data[key][i]);}

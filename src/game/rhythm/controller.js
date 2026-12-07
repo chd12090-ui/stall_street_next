@@ -2,7 +2,7 @@ import { RhythmEngine } from './engine.js';
 import { BEAT_CHARTS, SEAT_CHART, TUTORIAL_CHART, nextChart, waitingFrame } from './score.js';
 import { drawStage, loadStageArt, projectSceneArea, workshopCamera, workshopCatAreas } from './stage.js';
 import { pendingShifts } from './pending-shifts.js';
-import { PRESS, STATION, pressWindow } from './motion.js';
+import { PRESS, STATION, THROW_LEAD_BEATS, pressWindow } from './motion.js';
 import { feverCombo, feverSeconds, savedFeverCharge } from './fever.js';
 import { isWorkshopMuted, playGameSound, prepareGameAudio, workshopMuteKey } from '../game-audio.mjs';
 import { petCharacter, petDuration } from '../player-character.mjs';
@@ -81,6 +81,7 @@ export function mountRhythmGame(root, {
   let judgementStamp;
   let comboRise;
   let impactShake;
+  let tutorialReadiness=0;
 
   function playMenuClick() {
     if (muted) return;
@@ -621,7 +622,16 @@ export function mountRhythmGame(root, {
     primary.classList.toggle('pressed',running && state.pressAge<.088);
     if (tutorial && state.mode==='playing') {
       const hitBeats=pressWindow(state.chart)*state.chart.bpm/60;
-      const aligned=state.notes.some(note=>note.status==='pending' && !note.defective && Math.abs(state.beat-note.beat)<=hitBeats);
+      const next=state.notes.find(note=>note.status==='pending' && !note.defective && note.beat>=state.beat-hitBeats);
+      const remaining=next?next.beat-state.beat:Infinity;
+      const aligned=remaining<=hitBeats;
+      const lead=Math.max(THROW_LEAD_BEATS,2*hitBeats);
+      const approach=(lead-remaining)/(lead-hitBeats);
+      const readiness=Math.floor(100*Math.max(0,Math.min(1,approach)));
+      if (readiness!==tutorialReadiness) {
+        tutorialReadiness=readiness;
+        tutorialTarget.style.setProperty('--target-readiness',readiness+'%');
+      }
       if (gameScreen.hasAttribute('data-tutorial-hit')!==aligned)
         gameScreen.toggleAttribute('data-tutorial-hit',aligned);
     }

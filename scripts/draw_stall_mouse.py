@@ -60,18 +60,18 @@ def paw(tip_x, tip_y):
 
 
 def mouse_visit():
-    frames, durations = [], []
+    frames, timing = [], []
     opening = Image.new('L', SIZE, 255)
     panel = side_band(LEFT, WALL_TOP, PANEL_BOTTOM, 1, NEAR)
     ImageDraw.Draw(opening).polygon([(SIZE[0] - 1 - x, y) for x, y in panel], fill=0)
 
-    def frame(image, ms):
+    def frame(image, ms, target=()):
         # Match the lower edge of the foreground partition as the paw retracts.
         image.putalpha(ImageChops.multiply(image.getchannel('A'), opening))
         frames.append(image.crop(CROP))
-        durations.append(ms)
+        timing.append((ms, *target))
 
-    def on_floor(x, y, ms, step=0, sniff=0, reach=None):
+    def on_floor(x, y, ms, step=0, sniff=0, reach=None, catchable=True):
         layer = Image.new('RGBA', SIZE)
         art = ImageDraw.Draw(layer)
         art.polygon([(x - 6, y), (x, y - 1), (x + 7, y), (x + 5, y + 1),
@@ -79,7 +79,8 @@ def mouse_visit():
         draw_mouse(art, x, y, step=step, sniff=sniff)
         if reach is not None:
             layer.alpha_composite(paw(*reach))
-        frame(layer, ms)
+        target = (x + 1 - CROP[0], y - 4 - CROP[1]) if catchable else ()
+        frame(layer, ms, target)
 
     def walk(start, end, ms_per_pixel):
         distance = end[0] - start[0]
@@ -98,7 +99,7 @@ def mouse_visit():
 
     # The neighbor grabs the mouse on the tiles, then pulls it back under the divider.
     for x, y, ms in [(125, 202, 36), (117, 201, 35), (111, 200, 32)]:
-        on_floor(*catch_spot, ms, reach=(x, y))
+        on_floor(*catch_spot, ms, reach=(x, y), catchable=x > 111)
     for shift, lift, ms in [(0, 0, 105), (1, 1, 75), (3, 1, 58), (6, 2, 48),
                             (10, 3, 45), (15, 4, 44), (22, 5, 42)]:
         tip, y = catch_spot[0] - 3 + shift, catch_spot[1] - 6 - lift
@@ -110,4 +111,4 @@ def mouse_visit():
         art.line((tip + 1, y + 1, tip + 3, y), fill=CREAM)
         frame(layer, ms)
     frame(Image.new('RGBA', SIZE), 130)
-    return frames, durations
+    return frames, timing

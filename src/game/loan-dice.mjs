@@ -325,7 +325,7 @@ function drawDie(ctx, die, result, elapsed, previous) {
     const across = rotate(face.right), up = rotate(face.up);
     ctx.save();
     ctx.transform(across[0], -dot(across, cameraUp), -up[0], dot(up, cameraUp), ...center);
-    ctx.font = '800 17px "Pretendard Variable", sans-serif';
+    ctx.font = '800 17px "Stall Street Text", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 1.8;

@@ -3,22 +3,33 @@ import {useId,useLayoutEffect,useRef,useState} from 'react';
 export function Icon({name,extra=''}) {
   return <i aria-hidden="true" className={'ico i-'+name+(extra?' '+extra:'')} />;
 }
-const helpEdge='M5 0h6v1h2v1h1v1h1v2h1v6h-1v2h-1v1h-1v1h-2v1H5v-1H3v-1H2v-1H1v-2H0V5h1V3h1V2h1V1h2z';
-const helpCenter='M5 2h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z';
-const helpMark='M7 4h2v5H7zM7 10h2v2H7z';
-export function HelpButton({onClick,...props}){
-  return <button type="button" {...props} onMouseDown={event=>{
+// Keep the path grid at the displayed size so Safari preserves the mark's cutout.
+const helpEdge='M5 0h4v1h2v1h1v1h1v2h1v4h-1v2h-1v1h-1v1H9v1H5v-1H3v-1H2v-1H1V9H0V5h1V3h1V2h1V1h2z';
+const helpCenter='M5 2h4v1h2v2h1v4h-1v2H9v1H5v-1H3V9H2V5h1V3h2z';
+const helpMark='M6 3h2v5H6zM6 9h2v2H6z';
+function HelpButton({onClick,...props}){
+  return <button type="button" {...props} className="help-button term-help" onMouseDown={event=>{
     // Safari can shift focus into the page before the help button receives its click.
     if(event.button===0)event.preventDefault();
   }} onClick={event=>{
     event.currentTarget.focus({preventScroll:true});onClick(event);
-  }}><svg className="help-glyph" viewBox="0 0 16 16" width="13" height="13" fill="currentColor"
+  }}><svg className="help-glyph" viewBox="0 0 14 14" width="14" height="14" fill="currentColor"
     shapeRendering="crispEdges" aria-hidden="true" focusable="false">
     <path className="help-glyph-outline" fillRule="evenodd" d={helpEdge+helpCenter+helpMark}/>
     <path className="help-glyph-solid" fillRule="evenodd" d={helpEdge+helpMark}/>
   </svg></button>;
 }
-export function TermHelp({label,children,iconOnly=false}){
+export function HelpRows({rows}){
+  return <span className="help-rows" role="list">
+    {rows.map(([label,value,description])=><span className="help-row" key={label} role="listitem">
+      <span className="help-row-label">{label}</span>
+      {value!=null&&<strong className="help-row-value">{value}</strong>}
+      {description&&<span className="help-row-description">{description}</span>}
+    </span>)}
+  </span>;
+}
+
+export function TermHelp({label,description,children,iconOnly=false}){
   const id=useId(),root=useRef(null),button=useRef(null),hint=useRef(null);
   const [open,setOpen]=useState(false);
   useLayoutEffect(()=>{
@@ -48,10 +59,12 @@ export function TermHelp({label,children,iconOnly=false}){
     };
   },[open]);
   return <span className="term-label" data-icon-only={iconOnly||undefined} ref={root}>{!iconOnly&&label}
-    <HelpButton className="term-help" ref={button} aria-label={label+' 설명'} aria-expanded={open}
+    <HelpButton ref={button} aria-label={label+' 설명'} aria-expanded={open}
       aria-controls={id} aria-describedby={open?id:undefined} onClick={()=>setOpen(value=>!value)}
       onKeyDown={event=>{if(open&&event.key==='Escape'){event.preventDefault();event.stopPropagation();setOpen(false);}}}/>
-    <span id={id} ref={hint} className="term-hint" role="tooltip" hidden={!open}>{children}</span>
+    <span id={id} ref={hint} className="term-hint help-popover" role="tooltip" hidden={!open}>
+      {children??<HelpRows rows={[[label,null,description]]}/>}
+    </span>
   </span>;
 }
 export function LabDialog({title,theme='',children}) {

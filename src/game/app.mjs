@@ -2,7 +2,7 @@ import {paintDialog,paintFeedback,paintNavigation,paintNotice,paintScreen} from 
 import {activityNames} from './investment-activity.mjs';
 import {householdSnapshot} from './status.mjs';
 import {ownershipCode} from './company-ownership.mjs';
-import {stocks,roll,projected,limit,orderAmounts,orderFeeRate,orderPriceStep,localRates,placeOrder,leveragedPurchaseLock,loadable,upgrade,exchangeable,exchange,netWealth,takeDeskLoan,repayDeskLoan,mentalDecayRate,mentalConnectionReduction,buyAvatar,equipAvatar,buyWorkshopInvestment} from './market.mjs';
+import {stocks,roll,projected,limit,orderAmounts,orderFeeRate,orderPriceStep,localRates,placeOrder,leveragedPurchaseLock,loadable,upgrade,exchangeable,exchange,netWealth,takeDeskLoan,repayDeskLoan,mentalDecayRate,mentalConnectionReduction,buyAvatar,equipAvatar,buyWorkshopInvestment,grantTutorialShare} from './market.mjs';
 import {quoteAt} from './tape.mjs';
 import * as terminal from './terminal.mjs';
 import {currencies,symbolIndex,quantityUnit,articleById,fmtMoney,snapPrice,quantityRound} from './world.mjs';
@@ -40,6 +40,7 @@ import {assemblyPay,negotiateSalary,negotiationAdSeconds,salaryQuote,todaysNegot
 import {applyForRehabilitation,leaveRehabilitationSession,rehabilitationView,startRehabilitationRound,stopRehabilitationRound} from './rehabilitation.mjs';
 import {afterHomePat,homePatReaction} from './home-pet-recovery.mjs';
 import {claimHomeGift} from './home-gift.mjs';
+import {claimStallMouse} from './stall-mouse.mjs';
 import {recordWorkshopShift} from './workshop-wages.mjs';
 import {workshopInvestment} from './workshop-investment.mjs';
 import {pendingShifts} from './rhythm/pending-shifts.js';
@@ -47,7 +48,7 @@ import {buyGlasses,forecastWithGlasses,hasGlasses} from './ai-glasses.mjs';
 import {avatarOffer,avatarUnlocked,equippedAvatar,friendAvatars} from './friend-avatar.mjs';
 import {reserveRitual,localRitualResult,finishRitual,cancelRitual,ritualUsedToday} from './ritual.mjs';
 import {readRoomRituals,mergeRoomRituals,sendRoomRitual,sharedRituals} from './ritual-room.mjs';
-import {getRoomSession,migrateLegacyGame,resetRoomProgress,setRoomProgressId,getConfirmedRoomProgressId,repairRoomRitual,roomFetch,gameSaveBase,saveRoomProfile} from './room-session.mjs';
+import {getRoomSession,guideRewardEarned,guideRunKey,migrateLegacyGame,resetRoomProgress,setRoomProgressId,getConfirmedRoomProgressId,repairRoomRitual,roomFetch,gameSaveBase,saveRoomProfile,roomStorageKey,bindLobbyTutorial} from './room-session.mjs';
 import {acknowledgeProgressReset,adoptRoomProgress,legacyRitualOrphan,repairGuestRitual,restartProgress,sharedRitualRepairDue} from './game-progress.mjs';
 import {bindPersonalRecords} from './personal-records.mjs';
 import {newspaperUpdates,ownershipLedgerUpdates,subcontractClockUpdates} from './exchange-events.mjs';
@@ -58,6 +59,7 @@ import {trackGameAlerts} from './game-alerts.mjs';
 const $ = selector => document.querySelector(selector);
 const frame = $('#frame'), screen = $('#screen'), tabbar = $('#tabbar'), overlay = $('#overlay');
 const storeKey=await migrateLegacyGame(gameSaveBase,loadable);
+const homeGuideKey=roomStorageKey('stall-street:home-guide:v1');
 const savedGame=await openSavedProgress();
 setRoomProgressId(savedGame?.roomProgressId??'');
 let [intimidationView,openingRituals]=savedGame?.roomProgressResets?.length?[null,null]:
@@ -183,7 +185,10 @@ function rotateHeadline(){
   renderScreen();
 }
 function renderScreen(rebuildHeadlines=false){
-  const options=tab==='home'&&!workshopOpen?(rebuildHeadlines?homeOptions():{latest:homeNews[headlineIndex],characterPreview}):undefined;
+  const options=tab==='home'&&!workshopOpen?{
+    ...(rebuildHeadlines?homeOptions():{latest:homeNews[headlineIndex],characterPreview}),
+    onMouseCatch:catchHomeMouse,
+  }:undefined;
   const run=state.resetId;
   const workshop=workshopOpen?{
     scope:storeKey+':'+run, shifts:state.workshopShifts, initialFocus:workshopInitialFocus,
@@ -439,10 +444,14 @@ function route(path,write=false){
     try{history[write?'pushState':'replaceState'](entry,'','#'+canonical);}catch{}
   }
   render();
-  if(tab==='home'&&!workshopOpen&&!state.homeGift)void startHomeGifts();
   const returningToList=returning&&(section==='market'?assetId===null&&!marketCalendar:!item);
   screen.scrollTop=articleViews.get(articleViewKey())?.scrollTop??(returningToList?listPosition[section]||0:0);
   screen.focus({preventScroll:true});
+  if(frame.hasAttribute('data-lobby-play')){
+    frame.removeAttribute('data-lobby-play');
+    showHomeGuide();
+  }
+  if(tab==='home'&&!workshopOpen&&!state.homeGift&&modal?.type!=='home-guide')void startHomeGifts();
   if(investmentSection)screen.querySelector('[data-status-investment]')?.scrollIntoView({block:'start'});
   if(bankEntry)openModal(bankEntry==='rehabilitation'?bankEntry:'bank-'+bankEntry);
   if(returningFromSettings)screen.querySelector('[data-act="friend-settings"]')?.focus({preventScroll:true});
@@ -489,6 +498,12 @@ function openOwnershipDialog(type,trigger,attachContent){
   trigger.focus({preventScroll:true});
   openModal(type,{attachContent});
 }
+function showHomeGuide(){
+  if(tab!=='home'||workshopOpen||modal)return;
+  const run=state.resetId??'initial';
+  try{if(localStorage.getItem(homeGuideKey)===run)return;}catch{}
+  openModal('home-guide',{run});
+}
 function openModal(type, data={}) {
   const bankContract=type==='bank-loan'?bankLoanContract(state):null;
   if(bankContract)return openLoanPaper('대출 계약서',bankContract.lender,loanContractBody(bankContract),'bank-loan-popup');
@@ -507,6 +522,7 @@ function openModal(type, data={}) {
   if(['settlement-report','day-summary','market-calendar-day'].includes(type))overlay.querySelector('.sheet').scrollTop=0;
   const focusTarget=type==='fortune'?'.fortune-sheet':
     type==='home-gift'?'.gift-opening':
+    type==='home-guide'?'#home-guide-title':
     type==='tutorial-replay'?'.training-skip':
     type==='reset-save'?'[data-act="reset-cancel"]':
     type==='market-search'?'#bk-search':
@@ -536,6 +552,9 @@ function dismiss(restore=true) {
   const returning=modal.type;
   const resume=restore&&returning==='settlement-report'?modal.resume:null;
   if(restore&&returning==='settlement-report')acknowledgeSettlement(modal);
+  if(restore&&returning==='home-guide'){
+    try{localStorage.setItem(homeGuideKey,modal.run);}catch{}
+  }
   modal=null; overlay.hidden=true;delete overlay.dataset.dialog;paintDialog(overlay,null);
   screen.inert=false;tabbar.inert=false;
   if(restore){
@@ -543,6 +562,7 @@ function dismiss(restore=true) {
     target.focus({preventScroll:true});
   }
   returnFocus=null;
+  if(restore&&returning==='home-guide'&&!state.homeGift)void startHomeGifts();
   if(resume)openModal(resume);
   if(deferredDayReport||(restore&&deferredSettlementNotice))queueMicrotask(()=>{
     if(!modal&&(deferredDayReport||deferredSettlementNotice))showSettlementReport(!deferredDayReport);
@@ -558,7 +578,7 @@ function updateModal() {
   const key=focused?.dataset.act, val=focused?.dataset.value;
   const notices=modal.type==='settlement-report'&&modal.day===undefined?intimidationReportNotices(state):[];
   if(modal.type==='settlement-report')modal.noticeIds=notices.map(notice=>notice.id);
-  paintDialog(overlay,{state,modal,session:dialogSession,characterPreview,notices,intimidationView,closeGuide:()=>go('home'),
+  paintDialog(overlay,{state,modal,session:dialogSession,characterPreview,notices,intimidationView,closeGuide:()=>go('home'),finishGuide:finishTutorialReplay,
     recoverMental:finishMentalFocus,math:modal.type==='trade'?orderMath():undefined});
   const sheet=overlay.querySelector('.sheet');
   if(sheet&&sheet.scrollTop!==y)sheet.scrollTop=y;
@@ -842,7 +862,7 @@ function setOrderQuantity(qty,preset){
 const orderStamp=i=>[state.orders[i],state.orderPrices[i],state.orderTime?.[i],Boolean(state.orderAutoFx?.[i])].join('/');
 function showSettlementReport(onlyForNotice=false){
   if(onlyForNotice&&!intimidationReportNotices(state).length){deferredSettlementNotice=false;return;}
-  if(workshopOpen||inWorkshopRoom(tab)){
+  if(workshopOpen||inWorkshopRoom(tab)||modal?.type==='home-guide'){
     if(onlyForNotice)deferredSettlementNotice=true;
     else deferredDayReport=true;
     return;
@@ -889,7 +909,7 @@ function applyGameReset(fresh){
   // Other open tabs must leave the previous game's dialogs, event queues and paints too.
   bindGameProgress(fresh);
   stopRitualAudio();stopFortuneAudio();
-  location.replace('?lobby=1');
+  location.replace('?tutorial=1');
 }
 
 let progressSync=null;
@@ -951,7 +971,7 @@ async function resetGame(){
     if(reset){
       // The new run and its idempotent reset intent are already durable if we go offline.
       if(navigator.onLine!==false)await syncProgressResets();
-      location.replace('?lobby=1');
+      location.replace('?tutorial=1');
     }
   }finally{
     if(!reset&&modal===confirmation){confirmation.pending=false;updateModal();}
@@ -976,6 +996,28 @@ function stillCurrentGame(resetId){
 }
 function withSaveLock(action){
   return navigator.locks ? navigator.locks.request(storeKey+':credit',action) : action();
+}
+function saveTutorialReward(run,guideKey){
+  return withSaveLock(()=>{
+    if(!stillCurrentGame(run)||guideKey&&guideRunKey()!==guideKey)return false;
+    syncAndSave();
+    if(state.tutorialShare)return true;
+    const next=grantTutorialShare(state);
+    if(!next||!save(next))return false;
+    state=next;
+    return true;
+  });
+}
+async function finishTutorialReplay(){
+  const guide=modal;
+  if(guide?.type!=='tutorial-replay')return;
+  try{
+    if(state.tutorialShare||await saveTutorialReward(state.resetId)){
+      if(modal===guide)location.assign('?lobby=1');
+      return;
+    }
+  }catch{}
+  if(modal===guide)feedback('변투지주 주식을 저장하지 못했어. 다시 눌러 줘.');
 }
 async function saveWorkshopShift(run,receipt){
   let rolled=false;
@@ -1005,7 +1047,7 @@ function syncAndSave(now=Date.now(),checkpoint=false){
 }
 function renderDayChange(){
   headlineIndex=0;
-  if(inWorkshopRoom(tab)||['market-calendar-day','market-search','shop','ai-forecast-confirm','ai-forecast','home-gift','rehabilitation','trade','ownership-goal','tutorial-replay'].includes(modal?.type)||modal?.type==='fx'&&modal.returning){
+  if(inWorkshopRoom(tab)||['market-calendar-day','market-search','shop','ai-forecast-confirm','ai-forecast','home-gift','rehabilitation','trade','ownership-goal','tutorial-replay','home-guide'].includes(modal?.type)||modal?.type==='fx'&&modal.returning){
     deferredDayReport=true;
     render();updateModal();return;
   }
@@ -1102,6 +1144,24 @@ function writeToday(action){
     syncAndSave();
     if(day!==state.day){renderDayChange();return;}
     action();
+  });
+}
+function catchHomeMouse(visitAt){
+  if(modal||tab!=='home'||workshopOpen)return false;
+  if(state.sound)prepareGameAudio();
+  const run=state.resetId;
+  return withSaveLock(()=>{
+    if(!stillCurrentGame(run))return false;
+    const tick=syncAndSave();
+    const next=claimStallMouse(state,visitAt);
+    const credited=Boolean(next&&save(next));
+    if(credited){
+      state=next;
+      beep('petRecovery');
+    }
+    if(tick.rolled)renderDayChange();
+    else if(credited&&(tab==='home'||tab==='assets'))renderScreen();
+    return credited;
   });
 }
 function startHomeGifts(){
@@ -2199,6 +2259,13 @@ document.addEventListener('keydown', e => {
   if(e.shiftKey && (document.activeElement===items[0] || !items.includes(document.activeElement))){e.preventDefault();items.at(-1).focus();}
   else if(!e.shiftKey && document.activeElement===items.at(-1)){e.preventDefault();items[0].focus();}
 });
+const openingGuide=guideRunKey();
+if(frame.dataset.lobbyTutorial){
+  await bindLobbyTutorial(frame.dataset.lobbyTutorial,openingGuide);
+  delete frame.dataset.lobbyTutorial;
+}
+if(guideRewardEarned(openingGuide)&&!state.tutorialShare&&
+   !await saveTutorialReward(state.resetId,openingGuide))throw new Error('튜토리얼 주식을 저장하지 못했어.');
 void withSaveLock(async()=>{
   restoreLatestState();
   if(state.resetId===openingState.resetId){

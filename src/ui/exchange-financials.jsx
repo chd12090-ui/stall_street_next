@@ -1,18 +1,19 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {valuationComparison} from '../game/broker.mjs';
 import {filingMarketTick,publicCompanyHistory} from '../game/company-filings.mjs';
-import {financialHistory,getValuation} from '../game/analysis-metrics.mjs';
+import {getValuation,publishedFinancialHistory} from '../game/analysis-metrics.mjs';
 import {cash,number,shortValue} from '../game/broker-data.mjs';
+import {civilDate,firstGameDay,shortDayLabel} from '../game/clock-calendar.mjs';
 import {currencies,stocks} from '../game/world.mjs';
 import {quoteInfo} from '../game/tape.mjs';
-import {TermHelp} from './controls.jsx';
+import {HelpRows,TermHelp} from './controls.jsx';
 
 const valuationMetrics=[
-  ['pe','PER','주가 ÷ 최근 12개월 주당순이익'],
-  ['pb','PBR','주가 ÷ 주당순자산'],
-  ['ps','PSR','시가총액 ÷ 최근 12개월 매출'],
+  ['pe','PER','주가가 주당순이익의 몇 배인지 보여줘.'],
+  ['pb','PBR','주가가 주당순자산의 몇 배인지 보여줘.'],
+  ['ps','PSR','시가총액이 매출의 몇 배인지 보여줘.'],
 ];
-const filingPeriods=[['quarter','분기'],['annual','연간']];
+const filingPeriods=[['weekly','주별'],['monthly','월별']];
 const performance=[['eps','주당순이익','share'],['revenue','매출','amount']];
 const finances=[['revenue','매출','amount'],['operatingProfit','영업이익','amount'],['netIncome','순이익','amount']];
 const stability=[['debtRatio','부채비율','ratio'],['currentRatio','유동비율','ratio']];
@@ -20,21 +21,14 @@ const bankStability=[['bankCapitalShare','자기자본비율','ratio'],['bankCas
 const analysisSection={profitability:'performance',growth:'performance',liquidity:'stability',
   activity:'finances',cash:'finances',valuation:'valuation'};
 const investmentMetrics=[
-  ['marketCap','시가총액','cap','주가 × 유통 보통주 수'],
-  ['dividendYield','배당수익률','ratio','최근 12개월 주당배당금 ÷ 주가'],
-  ['roe','ROE','ratio','최근 12개월 순이익 ÷ 평균 자기자본'],
+  ['marketCap','시가총액','cap','시장이 매긴 회사의 주식 가치.'],
+  ['dividendYield','배당수익률','ratio','현재 주가 대비 최근 1년 배당금.'],
+  ['roe','ROE','ratio','자기자본으로 얼마나 이익을 냈는지 보여주는 비율.'],
 ];
-const investmentExplanations=investmentMetrics.map(([,label,,description])=>[label,description]);
 const valuationExplanations=[
-  ...valuationMetrics.map(([,label,description])=>[label,description]),
-  ['산업 평균','같은 산업에서 동일한 기간을 공시한 다른 종목의 평균 배수'],
+  ...valuationMetrics.map(([,label,description])=>[label,null,description]),
+  ['산업 평균',null,'같은 산업의 다른 종목이 같은 기간에 기록한 평균 배수.'],
 ];
-
-function MetricExplanations({items}){
-  return <span className="bk-metric-explanations" role="list">
-    {items.map(([label,description])=><span key={label} role="listitem"><b>{label}:</b><span>{description}</span></span>)}
-  </span>;
-}
 
 function MetricSwitch({label,items,selected,onSelect,className='bk-segment bk-finance-switch'}){
   return <div className={className} role="group" aria-label={label}>
@@ -43,21 +37,20 @@ function MetricSwitch({label,items,selected,onSelect,className='bk-segment bk-fi
   </div>;
 }
 
-export function MetricsSection({headingId,title,rows,help,details=false,children}){
+export function MetricsSection({headingId,title,rows,list=false}){
+  const explanations=rows.flatMap(([label,,note])=>note?[[label,null,note]]:[]);
   return <section className="bk-finance-section" aria-labelledby={headingId}>
     <header className="bk-finance-heading"><h2 id={headingId}>{title}</h2>
-      {help&&<TermHelp label={title} iconOnly>{help}</TermHelp>}</header>
-    <dl className={'bk-investment-metrics'+(details?' bk-fund-metadata':'')}>{rows.map(([label,value])=>
+      {explanations.length>0&&<TermHelp label={title} iconOnly><HelpRows rows={explanations}/></TermHelp>}</header>
+    <dl className={list?'bk-product-details':'bk-investment-metrics'}>{rows.map(([label,value])=>
       <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-    {children}
   </section>;
 }
 
 function InvestmentMetrics({state,index,bundle,currency}){
   const values=getValuation(bundle,quoteInfo(state,index).price);
-  const rows=investmentMetrics.map(([id,label,unit])=>[label,metricValue(values[id],unit,currency,2)]);
-  const help=<MetricExplanations items={investmentExplanations}/>;
-  return <MetricsSection headingId="bk-investment-heading" title="투자 지표" rows={rows} help={help}/>;
+  const rows=investmentMetrics.map(([id,label,unit,note])=>[label,metricValue(values[id],unit,currency,2),note]);
+  return <MetricsSection headingId="bk-investment-heading" title="투자 지표" rows={rows}/>;
 }
 
 function Valuation({state,index,bundle}){
@@ -70,7 +63,7 @@ function Valuation({state,index,bundle}){
   ];
   return <section className="bk-finance-section" id="bk-valuation" aria-labelledby="bk-valuation-heading">
     <header className="bk-finance-heading"><h2 id="bk-valuation-heading">가치평가지표</h2>
-      <TermHelp label="가치평가지표" iconOnly><MetricExplanations items={valuationExplanations}/></TermHelp></header>
+      <TermHelp label="가치평가지표" iconOnly><HelpRows rows={valuationExplanations}/></TermHelp></header>
     <MetricSwitch label="가치평가지표 종류" items={valuationMetrics} selected={metric} onSelect={setMetric}/>
     <dl className="bk-valuation-rows">{values.map(([label,amount,fallback],i)=><div key={label} className={i===0?'issuer':''}>
       <dt>{label}</dt>
@@ -103,7 +96,12 @@ function trendPath(rows,key,position){
     return command;
   }).join(' ');
 }
-function FilingChart({rows,fields,kind,selected,onSelect,currency}){
+function filingRange(row,openingDay){
+  const end=shortDayLabel(row.lastDay,openingDay);
+  return row.firstDay===row.lastDay?end:shortDayLabel(row.firstDay,openingDay)+' ~ '+end;
+}
+
+function FilingChart({rows,fields,kind,selected,onSelect,currency,openingDay}){
   const position=chartScale(rows,fields),zero=position(0),barChart=kind==='bars';
   return <div className={'bk-filing-chart bk-filing-'+kind} role="group" aria-label="공시 기간 선택"
     style={{'--filing-count':rows.length,'--filing-zero':zero+'%'}}>
@@ -112,10 +110,9 @@ function FilingChart({rows,fields,kind,selected,onSelect,currency}){
       <path d={trendPath(rows,fields[0][0],position)} vectorEffect="non-scaling-stroke"/>
     </svg>}
     {rows.map(row=>{
-      const period=row.quarter?row.year+'년 '+row.quarter+'분기':row.year+'년';
       const values=fields.map(([key,label,unit,description=label])=>description+' '+metricValue(row[key],unit,currency)).join(', ');
       return <button key={row.id} type="button" className="bk-filing-point" aria-pressed={row===selected}
-        aria-label={period+' '+values} onClick={()=>onSelect(row.id)}>
+        aria-label={filingRange(row,openingDay)+' 공시 '+values} onClick={()=>onSelect(row.id)}>
         <span className="bk-filing-marks" aria-hidden="true">
           {fields.map(([key,,unit],i)=>{
             const height=Number.isFinite(row[key])?position(row[key]):null;
@@ -127,14 +124,14 @@ function FilingChart({rows,fields,kind,selected,onSelect,currency}){
             </span>;
           })}
         </span>
-        <time className="bk-filing-label" dateTime={row.end} aria-hidden="true">{row.quarter?row.end.slice(2,7).replace('-','.'):row.year}</time>
+        <time className="bk-filing-label" dateTime={civilDate(row.lastDay)} aria-hidden="true">{shortDayLabel(row.lastDay,openingDay)}</time>
       </button>;
     })}
   </div>;
 }
 
-function FilingPanel({id,title,history,currency,fields,kind,defaultMetric}){
-  const [period,setPeriod]=useState('quarter');
+function FilingPanel({id,title,history,currency,fields,kind,defaultMetric,openingDay}){
+  const [period,setPeriod]=useState('weekly');
   const [metric,setMetric]=useState(defaultMetric??fields[0][0]);
   const [selected,setSelected]=useState(null);
   const rows=history[period];
@@ -151,7 +148,8 @@ function FilingPanel({id,title,history,currency,fields,kind,defaultMetric}){
         items={filingPeriods} selected={period} onSelect={next=>{setPeriod(next);setSelected(null);}}/>
     </header>
     {kind!=='bars'&&<MetricSwitch label={title+' 지표'} items={fields} selected={metric} onSelect={setMetric}/>}
-    {hasValues?<><FilingChart rows={rows} fields={displayed} kind={kind} selected={active} onSelect={setSelected} currency={currency}/>
+    {hasValues?<><FilingChart rows={rows} fields={displayed} kind={kind} selected={active} onSelect={setSelected} currency={currency} openingDay={openingDay}/>
+      <p className="bk-filing-caption">공시일 기준 <strong>{filingRange(active,openingDay)}</strong></p>
       {kind!=='line'&&<dl className={'bk-filing-values'+(kind==='dots'?' bk-filing-pair':'')}>{displayed.map(([key,label,unit],i)=><div key={key} data-series={i}>
         <dt>{label}</dt><dd>{metricValue(active[key],unit,currency)}</dd>
       </div>)}</dl>}</>:<p className="bk-finance-note">선택한 기간의 공개 자료가 없어.</p>}
@@ -159,9 +157,9 @@ function FilingPanel({id,title,history,currency,fields,kind,defaultMetric}){
 }
 
 export function CompanyFinancials({state,index,focus}){
-  const tick=filingMarketTick(state),root=useRef(null);
+  const tick=filingMarketTick(state),openingDay=firstGameDay(state),root=useRef(null);
   const bundle=useMemo(()=>publicCompanyHistory(index,tick,16),[index,tick]);
-  const history=useMemo(()=>({quarter:financialHistory(bundle),annual:financialHistory(bundle,true)}),[bundle]);
+  const history=useMemo(()=>publishedFinancialHistory(bundle),[bundle]);
   const target=Object.hasOwn(analysisSection,focus?.question)?analysisSection[focus.question]:null;
   useEffect(()=>{
     if(!target)return;
@@ -172,9 +170,9 @@ export function CompanyFinancials({state,index,focus}){
   return <div className="bk-financials" ref={root}>
     <InvestmentMetrics state={state} index={index} bundle={bundle} currency={currency}/>
     <Valuation state={state} index={index} bundle={bundle}/>
-    <FilingPanel id="performance" title="실적" history={history} currency={currency} fields={performance} kind="dots" defaultMetric="revenue"/>
-    <FilingPanel id="finances" title="재무" history={history} currency={currency} fields={finances} kind="bars"/>
-    <FilingPanel id="stability" title="안정성" history={history} currency={currency}
+    <FilingPanel id="performance" title="실적" history={history} currency={currency} fields={performance} kind="dots" defaultMetric="revenue" openingDay={openingDay}/>
+    <FilingPanel id="finances" title="재무" history={history} currency={currency} fields={finances} kind="bars" openingDay={openingDay}/>
+    <FilingPanel id="stability" title="안정성" history={history} currency={currency} openingDay={openingDay}
       fields={profile.financial?bankStability:stability} kind="line"/>
   </div>;
 }

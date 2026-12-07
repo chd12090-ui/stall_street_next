@@ -1,4 +1,4 @@
-import {civilDate,clockText} from './clock-calendar.mjs';
+import {civilDate,clockText,marketDayOffset,weekStart} from './clock-calendar.mjs';
 
 // All figures here use only published game filings. Company results never read the player's account.
 export const analysisRoles = {investor:'투자자', bank:'은행', manager:'경영자'};
@@ -7,7 +7,8 @@ const ko = new Intl.NumberFormat('ko-KR', {maximumFractionDigits:2});
 const exact = new Intl.NumberFormat('ko-KR', {maximumFractionDigits:6});
 const amountUnit = '통화';
 const shareUnit = '통화/주';
-const quoteTime = tick=>Number.isFinite(tick)?civilDate(Math.floor((tick+108)/288))+' '+clockText(tick):'';
+const civilDayAtTick=tick=>Math.floor((tick+marketDayOffset)/288);
+const quoteTime = tick=>Number.isFinite(tick)?civilDate(civilDayAtTick(tick))+' '+clockText(tick):'';
 const missing = '해당 기간에 공개된 자료가 없어요.';
 const banking = '금융회사의 사업구조에는 이 비교 기준을 적용하지 않아요.';
 const labels = {
@@ -420,30 +421,57 @@ export function getValuation(bundle,price) {
   result.roe=calculate(fields.roeTtm,bundle||{},bundle?.current,{}).value;
   return result;
 }
+function financialTotals(bundle,files) {
+  const file=files.at(-1);
+  const total=(key,source='income')=>{
+    const values=files.map(row=>row[source]?.[key]);
+    return values.every(Number.isFinite)?values.reduce((sum,value)=>sum+value,0):null;
+  };
+  const days=files.reduce((sum,row)=>sum+row.period.days,0);
+  const weightedShares=read=>files.reduce((sum,row)=>sum+read(row)*row.period.days,0)/days;
+  const perShare=(earnings,shares)=>earnings!==null&&Number.isFinite(shares)&&shares>0?earnings/shares:null;
+  const ratios=bundle.profile?.financial?['bankCapitalShare','bankCashShare']:['debtRatio','currentRatio'];
+  return {industryIds:[...new Set(files.flatMap(row=>row.industryIds??[]))],
+    revenue:total('revenue'),revenueEstimate:total('revenue','estimate'),
+    operatingProfit:total('operatingProfit'),netIncome:total('netIncome'),
+    eps:perShare(total('commonIncome'),weightedShares(row=>row.shares?.weightedAverage)),
+    epsEstimate:perShare(total('commonIncome','estimate'),weightedShares(row=>row.estimate?.shares)),
+    ...Object.fromEntries(ratios.map(key=>[key,calculate(fields[key],bundle,file,{}).value]))};
+}
+
 export function financialHistory(bundle,annual=false) {
   const quarters=historyTo(bundle,bundle.current);
   const years=[...new Set(quarters.map(file=>file.period.year))];
   const groups=annual?years.map(year=>quarters.filter(file=>file.period.year===year))
     .filter(files=>files.length===4&&files.every((file,i)=>file.period.quarter===i+1)):
     quarters.slice(-5).map(file=>[file]);
-  const ratios=bundle.profile?.financial?['bankCapitalShare','bankCashShare']:['debtRatio','currentRatio'];
   return groups.map(files=>{
     const file=files.at(-1);
-    const total=(key,source='income')=>{
-      const values=files.map(row=>row[source]?.[key]);
-      return values.every(Number.isFinite)?values.reduce((sum,value)=>sum+value,0):null;
-    };
-    const days=files.reduce((sum,row)=>sum+row.period.days,0);
-    const weightedShares=read=>files.reduce((sum,row)=>sum+read(row)*row.period.days,0)/days;
-    const perShare=(earnings,shares)=>earnings!==null&&Number.isFinite(shares)&&shares>0?earnings/shares:null;
     return {id:file.id,year:file.period.year,quarter:annual?null:file.period.quarter,end:file.period.end,
-      industryIds:[...new Set(files.flatMap(row=>row.industryIds??[]))],
-      revenue:total('revenue'),revenueEstimate:total('revenue','estimate'),
-      operatingProfit:total('operatingProfit'),netIncome:total('netIncome'),
-      eps:perShare(total('commonIncome'),weightedShares(row=>row.shares?.weightedAverage)),
-      epsEstimate:perShare(total('commonIncome','estimate'),weightedShares(row=>row.estimate?.shares)),
-      ...Object.fromEntries(ratios.map(key=>[key,calculate(fields[key],bundle,file,{}).value]))};
+      ...financialTotals(bundle,files)};
   });
+}
+
+function publicationPeriods(bundle,filings,periodKey){
+  const periods=new Map();
+  for(const filing of filings){
+    const id=periodKey(civilDayAtTick(filing.publishedTick));
+    if(!periods.has(id))periods.set(id,[]);
+    periods.get(id).push(filing);
+  }
+  return [...periods].slice(-5).map(([id,files])=>({
+    id,firstDay:civilDayAtTick(files[0].publishedTick),lastDay:civilDayAtTick(files.at(-1).publishedTick),
+    ...financialTotals(bundle,files),
+  }));
+}
+
+export function publishedFinancialHistory(bundle){
+  const filings=historyTo(bundle,bundle.current).filter(file=>Number.isFinite(file.publishedTick))
+    .sort((a,b)=>a.publishedTick-b.publishedTick);
+  return {
+    weekly:publicationPeriods(bundle,filings,weekStart),
+    monthly:publicationPeriods(bundle,filings,day=>civilDate(day).slice(0,7)),
+  };
 }
 function earlierMatch(bundle,file) {
   return file && historyTo(bundle,file).find(f=>priorPeriod(file,f));

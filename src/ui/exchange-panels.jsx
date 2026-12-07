@@ -1,14 +1,13 @@
 import React,{useLayoutEffect,useMemo,useRef} from 'react';
 import {brokerView as view,historyData,historyDate,labelsPeriod,flowData,productInfo,newsData} from '../game/broker.mjs';
 import {stocks,currencies,symbolIndex} from '../game/world.mjs';
-import {fundTracking} from '../game/securities-data.mjs';
 import {chartBars,investorActivity} from '../game/tape.mjs';
 import {number,cash,cls,percent,sentimentBands,sentimentHistory,sentimentIndex} from '../game/broker-data.mjs';
 import {firstGameDay,marketClock,shortDayLabel} from '../game/clock-calendar.mjs';
 import {publicationLabel,publicationMinute,headline} from '../game/newsroom.mjs';
 import {TopicBadge} from './news-marks.jsx';
 import {Icon,TermHelp} from './controls.jsx';
-import {useViewUpdate} from './exchange-controls.jsx';
+import {CompanyMark,useViewUpdate} from './exchange-controls.jsx';
 import {marketQuotes} from '../game/exchange-events.mjs';
 import {CompanyFinancials, MetricsSection} from './exchange-financials.jsx';
 
@@ -146,7 +145,7 @@ export function SentimentPanel({state:initial,index}){
   const title='공포·탐욕 지수',daily=chartBars(state,index,'D'),openingDay=firstGameDay(state);
   const {score}=sentimentIndex(daily,investorActivity(state,index)),history=sentimentHistory(state,index,daily);
   return <>
-    <Title side={<TermHelp label={title} iconOnly>최근 5·20거래일 수익률과 이전 20거래일 평균가 대비 현재가를 각각 30%·35%·25% 반영해. 가격의 움직임은 이 종목의 평소 변동폭에 맞춰 계산해. 나머지 10%는 체결가로 추정한 매수·매도 흐름이야.</TermHelp>}>{title}</Title>
+    <Title side={<TermHelp label={title} iconOnly description="최근 주가와 거래 흐름으로 투자 심리를 보여줘. 낮을수록 공포, 높을수록 탐욕이야."/>}>{title}</Title>
     <SentimentGauge score={score}/>
     {history.length>0&&<ol className="bk-sentiment-history" aria-label="최근 거래일 마감 지수">
       {history.map(({day,score})=>{
@@ -159,26 +158,44 @@ export function SentimentPanel({state:initial,index}){
     </ol>}
   </>;
 }
+function FundMembers({codes,weight}){
+  return <ul className="bk-fund-members">{codes.map(code=>{
+    const index=symbolIndex[code],member=stocks[index];
+    const row=<>
+      <span className="bk-fund-mark"><CompanyMark asset={member} size={26}/></span>
+      <span className="bk-fund-name">{member.name}</span>
+      {weight&&<b className="bk-fund-weight">{weight}</b>}
+      {!member.archiveOnly&&<Icon name="down"/>}
+    </>;
+    return <li key={code}>{member.archiveOnly?<span className="bk-fund-member">{row}</span>:
+      <button type="button" className="bk-fund-member" data-act="symbol" data-id={index}>{row}</button>}</li>;
+  })}</ul>;
+}
+
+function FundTrackingSection({codes}){
+  const basket=codes.length>1,weight=basket?percent(100/codes.length):null;
+  const note=basket?'기준 비중은 추종 대상의 수익률을 계산할 때 각 종목이 차지하는 비율이야.':
+    '이 ETF가 수익률을 따라가는 상품이야.';
+  return <section className="bk-finance-section" aria-labelledby="bk-fund-tracking-heading">
+    <header className="bk-finance-heading"><h2 id="bk-fund-tracking-heading">추종 대상</h2>
+      <TermHelp label="추종 대상" iconOnly description={note}/></header>
+    {basket&&<div className="bk-fund-basis"><span>{codes.length}종</span><span>기준 비중</span></div>}
+    <FundMembers codes={codes} weight={weight}/>
+  </section>;
+}
+
 export function InstrumentInfo({state:initial,index}){
   const state=useViewUpdate(initial,marketQuotes);
   const issue=stocks[index],focus=view.analysisFocus?.code===issue.code?view.analysisFocus:null;
   if(issue.kind==='주식')return <CompanyFinancials state={state} index={index} focus={focus}/>;
-  const {title,rows,metadata,explanation}=productInfo(state,index);
-  const reference=fundTracking(issue,marketClock(state).day).reference;
-  if(reference)return <div className="bk-financials">
-    <MetricsSection headingId="bk-etf-heading" title={title} rows={rows}/>
-    <MetricsSection headingId="bk-etf-operation-heading" title="운용 정보" rows={metadata} details>
-      <p className="bk-finance-note">{explanation}</p>
-      <details className="bk-explain"><summary className="ui-disclosure">{reference.length===1?'기초자산 보기':'구성자산과 기준 비중'}</summary>
-        <ul className="bk-etf-components">{reference.map(code=>{
-          const i=symbolIndex[code],member=stocks[i];
-          return <li key={code}>{member.archiveOnly?<span>{member.name}</span>:<button type="button" data-act="symbol" data-id={i}>{member.name}</button>}
-            <b>{percent(100/reference.length)}</b></li>;
-        })}</ul></details>
-    </MetricsSection>
+  const {title,rows,metadataTitle,metadata,tracking,explanation}=productInfo(state,index);
+  if(metadata)return <div className="bk-financials">
+    <MetricsSection headingId="bk-investment-heading" title={title} rows={rows}/>
+    <MetricsSection headingId="bk-product-details-heading" title={metadataTitle} rows={metadata} list/>
+    {tracking&&<FundTrackingSection codes={tracking}/>}
   </div>;
   return <><Title>{title}</Title><dl className="bk-metrics bk-metrics-key">
-    {rows.map(([label,value,wide])=><div className={wide?'bk-metric-wide':undefined} key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    {rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
   </dl>{explanation&&<p className="bk-note">{explanation}</p>}</>;
 }
 const impactLabels={positive:'호재',negative:'악재',neutral:'중립'};

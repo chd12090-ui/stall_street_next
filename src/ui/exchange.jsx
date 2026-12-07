@@ -37,9 +37,10 @@ function Favorite({index}){
 function ActionTabs({items,action,current}){
   return items.map(([id,name])=><button key={id} type="button" data-act={action} data-value={id} aria-pressed={id===current} className={id===current?'active':''}>{name}</button>);
 }
-export function OwnStockListing({children}){
-  return <section className="bk-own-listing" aria-labelledby="bk-own-listing-title">
-    <h3 className="bk-listcap" id="bk-own-listing-title">자사주</h3>{children}
+export function OwnStockListing({children,showHeading=true}){
+  return <section className="bk-own-listing" aria-labelledby={showHeading?'bk-own-listing-title':undefined}
+    aria-label={showHeading?undefined:'변투지주'}>
+    {showHeading&&<h3 className="bk-listcap" id="bk-own-listing-title">자사주</h3>}{children}
   </section>;
 }
 export function MarketTrendInk(){
@@ -305,8 +306,8 @@ export function GuidedInstrument({index,quote,held,onBuy,children}){
     quote={<div aria-live="polite"><QuoteHeading a={stocks[index]} q={quote}/></div>}
     controls={<div className="tutorial-stock-controls" inert><InstrumentControls tab="chart" chart={{detailed:true}}/></div>}
     orders={!held&&<div className="bk-order-actions">
-      <p id="guide-order-open" className="tutorial-exchange-cue">이 가격으로 1주를 사려면 얼마가 드는지 확인해 보자.</p>
-      <OrderButtons index={index} guided sellDisabled onBuy={onBuy} buyLabel="주문 확인" guideHintId="guide-order-open"/>
+      <p id="guide-order-open" className="tutorial-cue">구매하기를 눌러 결제액을 살펴보자.</p>
+      <OrderButtons index={index} guided sellDisabled onBuy={onBuy} guideHintId="guide-order-open"/>
     </div>}>{children}</InstrumentLayout>;
 }
 

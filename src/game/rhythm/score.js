@@ -1,3 +1,5 @@
+import {tutorialAssemblyPay} from '../tutorial-practice.mjs';
+
 const straight = [0,2,4,6];
 const long = [0,3,6];
 
@@ -118,7 +120,7 @@ export const TUTORIAL_CHART = {
     {hits:long,energy:1},
     {hits:straight,energy:2,label:'마무리'}
   ],undefined,128),
-  fixedAssemblyPay:2_000
+  fixedAssemblyPay:tutorialAssemblyPay
 };
 export const CHAIN_CHART = seatChart('chain','연쇄 점화',chainSections);
 export const PULSE_CHART = {

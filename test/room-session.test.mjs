@@ -144,3 +144,35 @@ test('guide completion belongs to each room member and reset, including an offli
   local.setItem(game.roomStorageKey(game.gameSaveBase),JSON.stringify({day:9}));
   assert.equal(game.getGuideProgress(game.guideRunKey()),'done');
 });
+
+test('a pre-room tutorial reward follows the first opened room and can be earned again after a reset', async t => {
+  for(const name of ['localStorage','sessionStorage']){
+    const original=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{configurable:true,value:storage()});
+    t.after(()=>{if(original)Object.defineProperty(globalThis,name,original);else delete globalThis[name];});
+  }
+  const first=await import('../src/game/room-session.mjs?lobby-tutorial');
+  const key=first.lobbyTutorialKey();
+  first.saveGuideProgress('done',key,{reward:true});
+  assert.equal(first.getGuideCheckpoint(key),'done');
+  await first.bindLobbyTutorial(key,'first-room');
+  assert.equal(first.guideRewardEarned('first-room'),true);
+
+  const reopened=await import('../src/game/room-session.mjs?lobby-room-reopened');
+  assert.equal(reopened.lobbyTutorialKey(),key);
+  await reopened.bindLobbyTutorial(key,'second-room');
+  await reopened.bindLobbyTutorial(key,'first-room');
+  assert.equal(reopened.getGuideCheckpoint('second-room'),'done');
+  assert.equal(reopened.guideRewardEarned('second-room'),false);
+  assert.equal(reopened.guideRewardEarned('first-room'),true);
+
+  const reset=crypto.randomUUID();
+  localStorage.setItem(reopened.gameSaveBase,JSON.stringify({resetId:reset,roomProgressId:reset}));
+  const next=reopened.lobbyTutorialKey(true);
+  assert.notEqual(next,key);
+  assert.equal(reopened.getGuideCheckpoint(next),null);
+  assert.equal(reopened.lobbyTutorialKey(),next);
+  reopened.saveGuideProgress('done',next,{reward:true});
+  await reopened.bindLobbyTutorial(next,'reset-room');
+  assert.equal(reopened.guideRewardEarned('reset-room'),true);
+});

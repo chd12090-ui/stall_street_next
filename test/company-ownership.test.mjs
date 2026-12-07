@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {gameDayStart,gameTime} from '../src/game/clock-calendar.mjs';
 import {companyHoldingHistory,holdingPercent,ownershipCode,ownershipColumns,ownershipDistribution,ownershipRows,ownershipWeek,ownershipWinChance,ownershipWindowPosition,ownershipWindowRanges,ownershipWindows} from '../src/game/company-ownership.mjs';
-import {initial} from '../src/game/market.mjs';
+import {grantTutorialShare,initial,loadable,netWealth,upgrade} from '../src/game/market.mjs';
+import {startLive} from '../src/game/live-clock.mjs';
+import {quoteAt} from '../src/game/tape.mjs';
 import {issuedCompanyShares,instrumentMarketCap} from '../src/game/market-cap.mjs';
 import {stocks,symbolIndex} from '../src/game/securities-data.mjs';
 import {botCompanyShares,botTradingSnapshot} from '../src/game/spy-snapshot.mjs';
@@ -31,9 +33,9 @@ test('weekly shares reflect fills, forced sales and rehabilitation, without coun
 
 test('ownership uses the published share count and retains single-share stakes, ties and missing data',()=>{
   const state=initial(),asset=stocks[symbolIndex[ownershipCode]],issued=issuedCompanyShares(asset,state);
-  assert.equal(issued,4_000_000);
+  assert.equal(issued,800_000);
   assert.equal(instrumentMarketCap(asset,state,asset.base),100_000_000_000);
-  assert.equal(holdingPercent(1,issued),'0.000025%');
+  assert.equal(holdingPercent(1,issued),'0.000125%');
   const ledger=ownershipDistribution([null,0,10,5,10].map((shares,id)=>({id,shares})),issued);
   assert.deepEqual(ledger.holders.map(h=>[h.shares,h.rank]),[[10,1],[10,1],[5,3],[0,null],[null,null]]);
   assert.equal(ledger.market+ledger.held,issued);
@@ -108,5 +110,55 @@ test('the company register and each bot portfolio agree before and after weekly 
     }
   }
   const scale=testFriends.find(f=>f.room==='bot-scale');
-  assert.deepEqual([-1,0,6,7,14].map(offset=>botCompanyShares(scale,debut+offset,600)),[0,56,56,0,56]);
+  assert.deepEqual([-1,0,6,7,14].map(offset=>botCompanyShares(scale,debut+offset,600)),[0,11,11,0,11]);
+});
+
+test('the tutorial share is granted once, preserves cash and appears in later ownership records',()=>{
+  const state=startLive(null,Date.parse('2026-12-07T18:30:00+09:00')),i=symbolIndex[ownershipCode];
+  const price=quoteAt(state,i);
+  const granted=grantTutorialShare(state);
+  assert.equal(granted.cash,state.cash);
+  assert.equal(granted.holdings[i],1);
+  assert.equal(state.holdings[i],0);
+  assert.equal(granted.costsKRW[i],price);
+  assert.equal(netWealth(granted)-netWealth(state),price);
+  assert.equal(granted.startWealth-state.startWealth,price);
+  const restored=upgrade(JSON.parse(JSON.stringify(granted)));
+  assert.ok(loadable(restored));
+  assert.equal(grantTutorialShare(restored),restored);
+  const tomorrow={...restored,day:restored.day+1,history:[{day:restored.day,trades:[]}]};
+  assert.deepEqual(companyHoldingHistory(tomorrow),[[restored.day,1],[restored.day+1,1]]);
+  const sold={...restored,holdings:restored.holdings.slice()};
+  sold.holdings[i]=0;
+  assert.equal(grantTutorialShare(sold),sold);
+});
+
+test('legacy holdings convert to whole shares and the fractional value goes to cash only once',()=>{
+  const state=startLive(null,Date.parse('2026-12-07T18:30:00+09:00')),i=symbolIndex[ownershipCode];
+  const price=quoteAt(state,i);
+  assert.ok(price>=140_000&&price<=160_000);
+  delete state.companyStockUnits;
+  state.holdings[i]=7;
+  state.costs[i]=state.costsKRW[i]=175_000;
+  state.orders[i]=-2;
+  state.orderPrices[i]=25_000;
+  state.ordered[i]=true;
+  state.fills=[{i,qty:7,price:25_000,step:state.cursor,seq:1,cashDelta:-175_000}];
+  state.cashSequence=1;
+  const converted=upgrade(state);
+  const {qty,amount}=converted.companyStockRemainder;
+  assert.deepEqual([qty,amount],[.4,Math.round(price*.4)]);
+  assert.equal(converted.holdings[i],1);
+  assert.equal(converted.cash,state.cash+amount);
+  assert.equal(converted.costsKRW[i],125_000);
+  assert.equal(converted.orders[i],0);
+  assert.equal(converted.expired.at(-1).reason,'변투지주 주식 단위 조정');
+  assert.equal(converted.fills[0].qty,1.4);
+  assert.equal(converted.fills[0].price,125_000);
+  assert.equal(converted.fills[0].cashDelta,-175_000);
+  assert.ok(loadable(converted));
+  const restored=upgrade(JSON.parse(JSON.stringify(converted)));
+  assert.equal(restored.cash,converted.cash);
+  const tomorrow={...restored,day:restored.day+1,history:[{day:restored.day,trades:restored.fills}]};
+  assert.deepEqual(companyHoldingHistory(tomorrow),[[restored.day,1],[restored.day+1,1]]);
 });

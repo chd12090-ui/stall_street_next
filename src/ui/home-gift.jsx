@@ -82,21 +82,17 @@ function GiftOpening({frame}){
 }
 
 function GiftOdds(){
-  const cash=homeGiftRewards.find(({kind})=>kind==='cash');
-  return <>
-    <span className="gift-odds" role="table" aria-label="선물 상자 보상 확률">
-      <span className="gift-odds-head" role="row">
-        <span role="columnheader">보상</span><span role="columnheader">지급량</span><span role="columnheader">확률</span>
-      </span>
-      {homeGiftRewards.map(({kind,chance,min,max})=>{
-        const range=kind==='cash'?(min/10_000)+'만~'+(max/10_000)+'만 원':kind==='mental'?min+'~'+max+'%':min+'개';
-        return <span key={kind} className="gift-odds-row" role="row">
-          <span role="cell">{rewardLabels[kind]}</span><span role="cell">{range}</span><b role="cell">{chance}%</b>
-        </span>;
-      })}
+  return <span className="gift-odds" role="table" aria-label="선물 상자 보상 확률">
+    <span className="gift-odds-head" role="row">
+      <span role="columnheader">보상</span><span role="columnheader">지급량</span><span role="columnheader">확률</span>
     </span>
-    <small className="gift-odds-unit">원화 {cash.step/10_000}만 원 단위</small>
-  </>;
+    {homeGiftRewards.map(({kind,chance,min,max})=>{
+      const range=kind==='cash'?(min/10_000)+'만~'+(max/10_000)+'만 원':kind==='mental'?min+'~'+max+'%':min+'개';
+      return <span key={kind} className="gift-odds-row" role="row">
+        <span role="cell">{rewardLabels[kind]}</span><span role="cell">{range}</span><b role="cell">{chance}%</b>
+      </span>;
+    })}
+  </span>;
 }
 
 function GiftReward({reward}){

@@ -159,8 +159,10 @@ test('the mental sheet updates its scoring, calculation popup, perks and recover
     ['업그레이드 비용','7.5% 감소'],['주식 매매 수수료','15% 감소'],['환전 수수료','15% 감소'],
     ['성과급 단가','3.75% 증가'],['일 예금 이자율','0.375% 증가'],
   ]);
-  assert.match(initialBody,/aria-label="시간당 정신력 변화 계산 설명" aria-expanded="false"/);
-  assert.match(initialBody,/role="tooltip" hidden=""><span class="lab-calculation">.*?투자 영향.*?최대 12p.*?대출 부담.*?최대 16p/);
+  assert.match(initialBody,/aria-label="시간당 정신력 변화 설명" aria-expanded="false"/);
+  const factors=initialBody.match(/role="tooltip" hidden=""><span class="help-rows".*?운세 뽑기.*?자정까지 이어져\./)[0];
+  assert.match(factors,/>기본 소모<\/span><strong class="help-row-value">−1\.5p<.*?>투자 영향<\/span><strong class="help-row-value">0p<.*?>대출 부담<\/span><strong class="help-row-value">0p</);
+  assert.doesNotMatch(factors,/÷|×|순자산|아바타 버프/);
   assert.match(initialBody,/class="ui-control lab-recover" type="button" aria-describedby="lab-recovery-hint".*?>꾹 눌러 머리에 힘주기<\/span><span class="lab-recover-count">\(0\/5\)</);
   assert.match(initialBody,/3초 동안 누르면 정신력 3점이 회복돼/);
   assert.match(initialBody,/aria-label="시간당 1.5점 감소".*?>시간당 감소<.*?data-direction="down".*?data-mental-field="rate">−1.5p</);
@@ -175,11 +177,11 @@ test('the mental sheet updates its scoring, calculation popup, perks and recover
   state.mentalFocus={day:state.day,count:1};
   state.luck='bingo';state.fortuneGrid=Array.from({length:3},()=>['meal','meal','meal']);
   const changed=draw();
-  assert.match(changed,/투자 영향 −[0-9.]+p</);
+  assert.match(changed,/>투자 영향<\/span><strong class="help-row-value">−[0-9.]+p</);
   assert.match(changed,/data-direction="down".*?data-mental-field="rate">−0.075p</);
   for(const [field,value] of Object.entries({score:'18',mood:'지침'}))
     assert.ok(changed.includes('data-mental-field="'+field+'">'+value+'<'));
-  assert.match(changed,/접속 버프 \+1\.5p.*?운세뽑기 50% 속도 감소/);
+  assert.match(changed,/>접속 버프<\/span><strong class="help-row-value">\+1\.5p<.*?>운세 뽑기<\/span><strong class="help-row-value">50% 속도 감소/);
   assert.match(changed,/class="ui-control lab-recover" type="button" disabled=/);
   assert.match(changed,/data-cooldown=""[^>]*><span role="timer">1시간 30분 남음<\/span><span class="lab-recover-count">\(1\/5\)</);
   assert.match(changed,/id="lab-recovery-hint"[^>]*>머리가 조금 맑아졌어\./);
@@ -212,7 +214,7 @@ test('the daily review shows deposit interest and actual expenses without the re
   for(const label of ['지출','예금 이자 입금 예정','고정급 입금 예정','성과급 입금 예정']){
     assert.ok(before.includes('aria-label="'+label+' 설명"'));
   }
-  assert.match(before,/data-day-extra="">.*오늘 지출은 0원이야/);
+  assert.match(before,/data-day-extra="">.*오늘 기록된 지출이 없어/);
   state.liveSpending={day:state.day,total:10_000};
   state.dayStartMental=state.mental+1.25;
   state.spyCharges=[{day:state.day,cost:120_000},{day:state.day-1,cost:200_000}];
@@ -223,7 +225,7 @@ test('the daily review shows deposit interest and actual expenses without the re
   assert.deepEqual(Object.keys(old),Object.keys(updated));
   assert.deepEqual(Object.keys(updated).filter(key=>old[key]!==updated[key]),['extra','net']);
   assert.equal(updated.extra,'−120,000원');
-  assert.match(after,/class="day-extra-items"><span>염탐 보고서<b>−120,000원<\/b>/);
+  assert.match(after,/class="help-row-label">염탐 보고서<\/span><strong class="help-row-value">−120,000원<\/strong>/);
   assert.equal(updated.interest,'+'+fmtMoney(interest));
   assert.equal(updated.workshopPay,fmtMoney(0));
   const net=ECON.salary+interest-120_000;

@@ -1,4 +1,4 @@
-import React, {memo, useEffect, useRef, useReducer, useState} from 'react';
+import React, {memo, useEffect, useRef, useReducer} from 'react';
 import {flushSync} from 'react-dom';
 import {accountCalendar, dayLabel, weekStart} from '../game/clock-calendar.mjs';
 import {fmtMoney} from '../game/world.mjs';
@@ -11,7 +11,7 @@ import {diceDisplay} from '../game/loan-dice.mjs';
 import {petDuration} from '../game/player-character.mjs';
 import {DeskServices} from './finance-services.jsx';
 import {PetHand} from './petting.jsx';
-import {HelpButton,Icon} from './controls.jsx';
+import {HelpRows,Icon,TermHelp} from './controls.jsx';
 
 const won=n=>fmtMoney(n,'KRW');
 const percent=n=>Number(n).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
@@ -131,38 +131,16 @@ function AmountInput({id,value,bank=false,invalid,limitId}){
     inputMode="numeric" pattern={bank?'[0-9,]*':undefined} autoComplete="off" maxLength="18" aria-describedby={[limitId,id+'-error'].filter(Boolean).join(' ')}
     aria-invalid={Boolean(invalid)} defaultValue={value} placeholder="0"/><span aria-hidden={bank?undefined:true}>원</span></div>;
 }
-function LoanAmountHeading({id,inputId,maximum,children}){
-  const [open,setOpen]=useState(false);
-  const heading=useRef(null),trigger=useRef(null);
-  useEffect(()=>{
-    if(!open)return;
-    const closeOutside=event=>{if(!heading.current?.contains(event.target))setOpen(false);};
-    // Collapsing on pointerdown or focus would move the next control before its click.
-    document.addEventListener('click',closeOutside);
-    return ()=>document.removeEventListener('click',closeOutside);
-  },[open]);
-  return <div ref={heading} onKeyDown={event=>{
-    if(open&&event.key==='Escape'){
-      event.preventDefault();event.stopPropagation();setOpen(false);trigger.current.focus({preventScroll:true});
-    }
-  }}>
-    <div className="loan-field-line"><label htmlFor={inputId}>빌릴 금액</label>
+function AmountField({id,amount,maximum,bank=false,disablePresets,error,criteria}){
+  const limitId=id+'-limit-amount';
+  return <div className="loan-field">
+    <div className="loan-field-line"><label htmlFor={id}>빌릴 금액</label>
       <div className="loan-limit">
-        <strong id={id+'-amount'}><span className="sr-only">대출 한도 </span>최대 {won(maximum)}</strong>
-        <HelpButton className="loan-limit-help" ref={trigger} aria-label="심사 기준과 한도"
-          aria-expanded={open} aria-controls={id} onClick={()=>setOpen(value=>!value)}/>
+        <strong id={limitId}><span className="sr-only">대출 한도 </span>최대 {won(maximum)}</strong>
+        <TermHelp label="심사 기준과 한도" iconOnly>{criteria}</TermHelp>
       </div>
     </div>
-    <section className="loan-limit-popover" id={id} aria-labelledby={id+'-title'} hidden={!open} tabIndex={open?0:undefined}>
-      <h3 id={id+'-title'}>심사 기준과 한도</h3>{children}
-    </section>
-  </div>;
-}
-function AmountField({id,amount,maximum,bank=false,disablePresets,error,criteria}){
-  const limitId=id+'-limit';
-  return <div className="loan-field">
-    <LoanAmountHeading id={limitId} inputId={id} maximum={maximum}>{criteria}</LoanAmountHeading>
-    <AmountInput id={id} value={amount} bank={bank} invalid={amount&&error} limitId={limitId+'-amount'}/>
+    <AmountInput id={id} value={amount} bank={bank} invalid={amount&&error} limitId={limitId}/>
     <div className="loan-presets" role="group" aria-label="대출 한도 기준 빠른 입력">{amountPresets.map(([label,share])=>{
       const value=Math.floor(maximum*share);
       return <button key={label} className="ui-control ui-compact" type="button" data-act={bank?'credit-preset':'loan-desk-preset'}
@@ -187,13 +165,12 @@ function Repayment({details,id,inputId,rate}){
 }
 
 function BankCriteria({status}){
-  return <ul>
-    <li>현재 순자산 {won(status.netWorth)}</li>
-    <li>순자산의 35%, 고정급 21일분, 300만원 중 가장 작은 금액이 한도야.</li>
-    <li>신청액의 한도 대비 비율과 이전 투자 손실에 따라 금리 범위가 달라져.</li>
-    <li>신청액 기준 예상 연 금리 {percent(status.aprMin)} ~ {percent(status.aprMax)}</li>
-    <li>하루 한 번 금리 제안을 받고, 한 주에 대출 한 건을 받을 수 있어.</li>
-  </ul>;
+  return <HelpRows rows={[
+    ['현재 순자산',won(status.netWorth)],
+    ['한도',null,'순자산과 고정급에 따라 최대 300만 원이야.'],
+    ['예상 연 금리',percent(status.aprMin)+' ~ '+percent(status.aprMax),'신청액과 이전 투자 손실에 따라 달라져.'],
+    ['대출 횟수','주 1건','금리는 하루 한 번 뽑을 수 있어.'],
+  ]}/>;
 }
 function RateMachine({offers,selected,spinning}){
   return <div className="loan-machine"><div className={'loan-reels '+(spinning?'spinning':'')} role="group" aria-label="은행별 연 금리 선택" aria-busy={spinning}>
@@ -280,11 +257,10 @@ function PrivateLoan({state}){
   else content=<LoanStep step="amount">
     <form id="loan-desk-form" data-mode="amount">
       <AmountField id="loan-desk-amount" amount={draft} maximum={deskLoanMaximum}
-        disablePresets={state.phase!=='open'||state.cursor>=288} error={draft?validation:''} criteria={<ul>
-          <li>한 번에 최대 {won(deskLoanMaximum)}까지 빌릴 수 있어.</li>
-          <li>{rollSummary()} 최대 {deskDieSize*2}%야.</li>
-          <li>이용 중인 대출을 갚으면 다시 신청할 수 있어.</li>
-        </ul>}/>
+        disablePresets={state.phase!=='open'||state.cursor>=288} error={draft?validation:''} criteria={<HelpRows rows={[
+          ['연 금리','최대 '+deskDieSize*2+'%',rollSummary()],
+          ['재신청',null,'이용 중인 대출을 갚으면 다시 신청할 수 있어.'],
+        ]}/>}/>
       <Action disabled={Boolean(validation)}>다음</Action></form></LoanStep>;
   return <div className="credit-page credit-loan-sheet loan-desk-loan">{content}</div>;
 }

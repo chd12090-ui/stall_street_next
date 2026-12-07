@@ -378,26 +378,43 @@ function playPat(at) {
 const slotVoices = new Set();
 const slotCues = new Set(['lever','reels','reelStop','noBingo','fortune','doubleBingo','jackpot']);
 const reelNotes = [392,494,587];
+const tutorialLightVoices = new Set();
+const tutorialLightCues = new Set(['tutorialLight','tutorialLightRoll']);
+const tutorialRollNotes = [293.66,392,493.88,392];
 let slotVersion = 0;
+let tutorialLightVersion = 0;
 
-function trackSlotVoices(...sources) {
+function trackVoices(voices, ...sources) {
   for (const source of sources) {
-    slotVoices.add(source);
+    voices.add(source);
     source.onended = () => {
-      slotVoices.delete(source);
+      voices.delete(source);
       source.disconnect();
     };
   }
 }
 
-export function stopFortuneAudio() {
-  slotVersion++;
-  for (const voice of slotVoices) {
+function stopVoices(voices) {
+  for (const voice of voices) {
     voice.onended = null;
     voice.stop();
     voice.disconnect();
   }
-  slotVoices.clear();
+  voices.clear();
+}
+
+function trackSlotVoices(...sources) {
+  trackVoices(slotVoices, ...sources);
+}
+
+export function stopFortuneAudio() {
+  slotVersion++;
+  stopVoices(slotVoices);
+}
+
+export function stopTutorialLightAudio() {
+  tutorialLightVersion++;
+  stopVoices(tutorialLightVoices);
 }
 
 const ritualSample = recording('/audio/ritual.mp3');
@@ -617,6 +634,37 @@ const cues = {
     ]) tone(at+delay, note, duration, 'sine', level, note, attack);
   },
   order: at => melody(at, [420,613], .055, .11, 'triangle', .058),
+  tutorialChartTick: at => {
+    tone(at, 286, .050, 'triangle', .092, 176, .002);
+    rattle(at, .028, 840, .067, {end:420,attack:.002});
+  },
+  tutorialPriceRise: at => {
+    tone(at, 522, .155, 'sine', .077, 782, .021);
+    for (const [index,note] of [659.25,880,1174.66].entries())
+      chime(at + .046 + index * .07, note, index === 2 ? .26 : .14, .105);
+  },
+  tutorialWelcome: at => {
+    for (const [index,note] of [392,523.25,659.25,1046.5].entries())
+      chime(at + index * .078, note, index === 3 ? .44 : .19, .092);
+    for (const note of [261.63,392,659.25])
+      tone(at + .224, note, .51, 'sine', .041, note, .022);
+  },
+  tutorialLight: (at, complete = false) => {
+    const note = complete ? 1046.5 : 659.25;
+    trackVoices(tutorialLightVoices,
+      tone(at, note * 1.5, .088, 'sine', .13, note * 1.67, .005),
+      ...chime(at + .065, note, complete ? .46 : .32, .115),
+    );
+    if (complete) trackVoices(tutorialLightVoices, tone(at + .074, note * .5, .36, 'sine', .058));
+  },
+  tutorialLightRoll: (at, {step, progress}) => {
+    const pitch = tutorialRollNotes[step % tutorialRollNotes.length] * 2 ** (.6 * progress);
+    const length = .097 - .034 * progress;
+    trackVoices(tutorialLightVoices,
+      tone(at, pitch, length, 'triangle', .088 + .042 * progress, pitch * .88, .005),
+      tone(at + .008, pitch * 2, length * .73, 'sine', .034 + .021 * progress, pitch * 1.6, .005),
+    );
+  },
   forecastReady: at => {
     const resolved = at + .37;
     const scan = noise(), band = context.createBiquadFilter(), level = context.createGain();
@@ -690,6 +738,7 @@ export function muteGame(value) {
       stopPaperAudio();
       stopRitualAudio();
       stopFortuneAudio();
+      stopTutorialLightAudio();
     }
     if (master) master.gain.setTargetAtTime(muted ? 0 : .58, context.currentTime, .012);
   }
@@ -720,17 +769,19 @@ export const answerSound = correct => correct ? 'fill' : 'guideWrong';
 export function playGameSound(name, detail) {
   const play = cues[name];
   const slot = slotCues.has(name);
-  if (!play || muted || (slot && globalThis.document?.hidden)) return;
+  const tutorialLight = tutorialLightCues.has(name);
+  if (!play || muted || ((slot || tutorialLight) && globalThis.document?.hidden)) return;
   try {
     const ctx = gameAudioContext();
     if (!ctx) return;
     if (ctx.state === 'running') play(ctx.currentTime + .02, detail);
     else {
       const requestedAt = performance.now();
-      const effectVersion = muteVersion, spin = slotVersion, page = paperVersion;
+      const effectVersion = muteVersion, spin = slotVersion, page = paperVersion, lights = tutorialLightVersion;
       void resumeAudio(ctx).then(() => {
         if (muteVersion !== effectVersion || performance.now() - requestedAt > 300) return;
         if (slot && (slotVersion !== spin || globalThis.document?.hidden)) return;
+        if (tutorialLight && (tutorialLightVersion !== lights || globalThis.document?.hidden)) return;
         if (name === 'paper' && page !== paperVersion) return;
         play(ctx.currentTime + .02, detail);
       }).catch(() => {});

@@ -271,7 +271,7 @@ export function SubcontractPage({state}){
     </div>
     <div className="workshop-upgrade-console subcontract-management">
       <dl className="subcontract-income">
-        <dt><TermHelp label="오늘 하청 수입">게임 시간 1초마다 수입이 쌓여. 자정에 성과급으로 입금돼.</TermHelp></dt>
+        <dt><TermHelp label="오늘 하청 수입" description="게임 시간 1초마다 수입이 쌓여. 자정에 성과급으로 입금돼."/></dt>
         <dd><SubcontractEarnings initial={state}/></dd>
       </dl>
       <div className="subcontract-controls">

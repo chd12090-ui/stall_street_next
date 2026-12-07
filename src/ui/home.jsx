@@ -4,6 +4,7 @@ import {investmentSummary, mentalLabel, nextSettlementWait, panelMoney, panelPro
 import {exchangeable} from '../game/market.mjs';
 import {characterPose, floorBleed, homeHandOrigin, homeHandSize, petDuration, whenHomePoseReady} from '../game/player-character.mjs';
 import {shortcutState} from '../game/election.mjs';
+import {stallMouseInterval} from '../game/stall-mouse.mjs';
 import {Icon,Sheet} from './controls.jsx';
 import {HomePoseArt, MentalBrain, PixelArt, StallMouse} from './home-art.jsx';
 import {HomePetCloseUp,HomePetScene,HomePetTail,useHomePetReaction} from './home-pet.jsx';
@@ -97,6 +98,7 @@ function todayAction(due) {
 function ElectionShortcut() {
   const {phase,caption,label}=shortcutState(Date.now());
   return <button className="pov-action pov-election" data-act="tab" data-tab="election"
+    data-election-day={caption==='D-Day'?'':undefined}
     data-voting={phase==='voting'?'':undefined} data-voted={phase==='voted'?'':undefined} aria-label={label}
     {...todayAction(phase==='voting')}>
     <Icon name="election-mark"/><span>대통령 선거</span><strong data-election-days="">{caption}</strong>
@@ -146,13 +148,14 @@ export function HomeHud({state,workshop=false,playing=false}){
 export function HomePage({state,options,avatar=0}) {
   const value=state.mental;
   const dayOpen=state.phase==='open';
-  const {latest,characterPreview}=options;
+  const {latest,characterPreview,onMouseCatch}=options;
+  const availableAt=(state.mouseCatches?.at(-1)?.visitAt??0)+stallMouseInterval;
   return <section className="pov-stage" aria-labelledby="pov-title">
     <h1 id="pov-title" className="pov-sr">변기투자</h1>
     <span id="home-today-action" hidden>오늘 할 일</span>
     <div className="pov-art-plane">
       <PixelArt id="room-stall" className="pov-art" width={160} height={320} eager/>
-      <StallMouse/>
+      <StallMouse key={state.resetId} availableAt={availableAt} onCatch={onMouseCatch}/>
       <figure className="pov-character-stage"><HomeCharacter key={state.resetId+':'+avatar} pose={characterPose(value,characterPreview)} avatar={avatar}/></figure>
     </div>
     <HomeHud state={state}/>

@@ -222,8 +222,10 @@ const dailyFunds=[
 // Older version 3 saves store arrays aligned to these exact earlier catalog sizes.
 export const previousListingCounts=[previousListings.length,listings.length,indexListings.length,earlierCatalog.length,
   catalog.length,catalog.length+dailyFunds.length];
-const companyStock=share('BTJH','009680','변기투자지주','Byeontu Holdings','mora','지주회사','2011-12-16',
-  25_000,4_000_000,300,1800,17_500,{companyStock:true,volatilityScale:.45});
+export const companyStockConsolidation=5;
+const companyStock=share('BTJH','009680','변기투자지주','Byeontu Holdings','mora','생활용품','2011-12-16',
+  25_000*companyStockConsolidation,4_000_000/companyStockConsolidation,300*companyStockConsolidation,
+  1800*companyStockConsolidation,17_500*companyStockConsolidation,{companyStock:true,volatilityScale:.45});
 // Switch the existing Korea funds at the continuous-market boundary without repricing earlier candles.
 const indexTracking={
   MOR2:{reference:['HRIDX'],factor:2,underlying:'한국지수'},
@@ -282,11 +284,12 @@ export function instrumentIndustryIds(asset,day){
 }
 export const quantityRound=q=>Number(q.toFixed(8));
 const wonCoinTick=p=>p>=2000000?1000:p>=1000000?500:p>=500000?100:p>=100000?50:p>=10000?10:p>=1000?1:p>=100?.1:.01;
+const wonStockTick=p=>p<2000?1:p<5000?5:p<20000?10:p<50000?50:p<200000?100:p<500000?500:1000;
 export const priceTick=(i,p)=>{
   const s=stocks[i];
   if(isSpot(s)&&s.currency==='KRW')return wonCoinTick(p);
   if(s.bond&&s.currency==='KRW')return 10;
-  if(s.currency==='KRW')return s.reference?(p<2000?1:5):p<2000?1:p<5000?5:p<20000?10:p<50000?50:p<200000?100:p<500000?500:1000;
+  if(s.currency==='KRW')return s.reference?(p<2000?1:5):wonStockTick(p);
   if(s.currency==='JPY')return p<3000?1:p<5000?5:p<30000?10:p<50000?50:100;
   if(s.currency==='VND')return p<10000?10:p<50000?50:100;
   if(s.currency==='INR')return .05;
@@ -294,5 +297,9 @@ export const priceTick=(i,p)=>{
 };
 const snapTick=(value,tick)=>Math.max(tick,Math.round(Math.round(value/tick)*tick*10000)/10000);
 export const snapPrice=(i,value)=>snapTick(value,priceTick(i,value));
-// The raw tape stays in its original KRW units for archived fund references.
-export const tapePrice=(i,value)=>stocks[i].tape?snapTick(value,wonCoinTick(value)):snapPrice(i,value);
+export function tapePrice(i,value){
+  if(stocks[i].tape)return snapTick(value,wonCoinTick(value));
+  // Preserve the historical price path and volatility under the new share unit.
+  if(stocks[i].companyStock)return snapTick(value,wonStockTick(value/companyStockConsolidation)*companyStockConsolidation);
+  return snapPrice(i,value);
+}

@@ -1,10 +1,10 @@
-import {useEffect,useRef,useState} from 'react';
+import {useState} from 'react';
 import {maxRaiseFor,negotiationAdSeconds,salaryHistory,salaryQuote,todaysNegotiation} from '../game/salary-negotiation.mjs';
 import {dayLabel} from '../game/clock-calendar.mjs';
 import {fmtMoney} from '../game/world.mjs';
 import {playGameSound} from '../game/game-audio.mjs';
 import {petCharacter,petDuration} from '../game/player-character.mjs';
-import {HelpButton,Icon} from './controls.jsx';
+import {HelpRows,Icon,TermHelp} from './controls.jsx';
 import {AdBody} from './extras.jsx';
 import {PetHand,PetTarget} from './petting.jsx';
 
@@ -56,33 +56,16 @@ function SalaryOffer({quote,onRaise,result}){
   const maxRaise=maxRaiseFor(target);
   const settled=result?.target===target;
   const comparison=settled?result:quote;
-  const [helpOpen,setHelpOpen]=useState(false);
-  const probability=useRef(null);
-  useEffect(()=>{
-    if(!helpOpen)return;
-    const closeOutside=event=>{
-      if(!probability.current?.contains(event.target))setHelpOpen(false);
-    };
-    document.addEventListener('pointerdown',closeOutside);
-    return ()=>document.removeEventListener('pointerdown',closeOutside);
-  },[helpOpen]);
   return <section className="salary-offer" aria-label={payTargets[target]+' 인상 제안'}>
     <div className="salary-picker">
       <div className="salary-terms">
         <div><label htmlFor="salary-rate">{result?'다음 요청 인상률':'요청 인상률'}</label><output htmlFor="salary-rate" aria-live="off">+{raise}%</output></div>
-        <div className="salary-probability" ref={probability}>
+        <div>
           <div className="salary-chance-label">
             <span id="salary-chance-label">{result?'다음 성공 확률':'성공 확률'}</span>
-            <HelpButton className="salary-help" aria-label="실패 보정 확률" aria-expanded={helpOpen}
-              aria-controls="salary-failure-bonus" aria-describedby={helpOpen?'salary-failure-bonus':undefined}
-              onClick={()=>setHelpOpen(!helpOpen)} onBlur={()=>setHelpOpen(false)} onKeyDown={event=>{
-                if(helpOpen&&event.key==='Escape'){
-                  event.preventDefault();event.stopPropagation();setHelpOpen(false);
-                }
-              }}/>
+            <TermHelp label="실패 보정 확률" iconOnly><HelpRows rows={[[ '실패 보정 확률', '+'+correction+'%p' ]]}/></TermHelp>
           </div>
           <strong id="salary-chance" aria-live="polite">{chance}%</strong>
-          <p className="salary-chance-hint" id="salary-failure-bonus" role="tooltip" hidden={!helpOpen}>실패 보정 확률 +{correction}%p</p>
         </div>
       </div>
       <div className="salary-scale">

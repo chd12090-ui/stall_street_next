@@ -33,16 +33,14 @@ const sectors=[
   ['energy','에너지·전력',['power','gas','electrical-equipment']],
   ['finance','금융',['banking','securities','insurance','credit-finance','payments']],
   ['health','헬스케어',['pharmaceuticals']],
-  ['consumer','소비재',['retail','food-manufacturing','agriculture','household-products']],
-  ['other','기타',['holding-companies']]
+  ['consumer','소비재',['retail','food-manufacturing','agriculture','household-products']]
 ];
 const sectorsByIndustry=new Map(sectors.flatMap(([id,,industries])=>industries.map(industry=>[industry,id])));
 const sectorLabels=new Map(sectors.map(([id,label])=>[id,label]));
 const sectorIds=industries=>[...new Set(industries.map(id=>sectorsByIndustry.get(id)).filter(Boolean))].slice(0,3);
 function stockSectorIds(asset){
   if(asset.kind!=='주식')return [];
-  const ids=sectorIds(asset.industryIds??[]);
-  return ids.length?ids:['other'];
+  return sectorIds(asset.industryIds??[]);
 }
 export function instrumentSectors(asset,day){
   const ids=asset.kind==='주식'?stockSectorIds(asset):sectorIds(instrumentIndustryIds(asset,day));
@@ -139,7 +137,7 @@ function historyData(s,i){
 }
 function flowData(s,i){
  const a=stocks[i],daily=chartBars(s,i,'D'),bars=daily.slice(-app.flowPeriod);
- const labels=isSpot(a)?['소액 계정','대형 계정','유동성 공급자']:
+ const labels=isSpot(a)?['개인','기업','외국냥']:
    a.market==='mora'?['개인','기관','외국인']:['개인','기관'];
  const totals=labels.map(()=>({net:0}));
  const fmt=n=>fmtUnit(n,a.currency);
@@ -152,6 +150,7 @@ function flowData(s,i){
  const high=Math.max(1,...totals.map(g=>Math.abs(g.net)));
  return {labels,totals,rows,high,fmt};
 }
+const availableValue=(value,format)=>Number.isFinite(value)?format(value):'자료 없음';
 function productInfo(s,i){
  const a=stocks[i];
  if(a.bond){
@@ -169,19 +168,37 @@ function productInfo(s,i){
    ],explanation:'콜은 기초자산 가격이 오를 때, 풋은 내릴 때 프리미엄이 올라가. 게임에서는 이 모의 프리미엄을 거래해.'};
  }
  const facts=fundFacts(s,i);
+ const amount=value=>availableValue(value,n=>shortValue(n,' '+currencies[a.currency].name));
  if(a.reference){
-   const {underlying,factor}=fundTracking(a,marketClock(s).day);
-   return {title:'ETF 정보',rows:[
-     ['1좌당 NAV',cash(facts.nav,a.currency)],['괴리율',percent(facts.premiumPct,true)],['일간 추종 배수',factor+'배'],
-     ['시가총액',fmtUnit(facts.marketCap,a.currency)],['보수비용 (연)',percent(facts.feePct)],['분배수익률',percent(facts.yieldPct)],
-   ],metadata:[
-     ['기초자산',underlying],['운용사',a.issuer||'—'],
-     ['운용자산',fmtUnit(facts.aum,a.currency)],['발행 좌수',number(a.units)+'좌'],
-   ],explanation:'기초자산의 전일 종가 대비 수익률을 표시된 배수만큼 추종해.'};
+   const {factor,reference}=fundTracking(a,marketClock(s).day);
+   const multiple=number(Math.abs(factor),2),direction=factor<0?'하락':'상승';
+   const trackingNote=factor===1?'추종 대상의 하루 수익률을 따라가도록 설계됐어.':
+     `추종 대상이 하루 1% 오르면 ${multiple}% ${direction}을 목표로 해. 여러 날의 수익률은 매일의 변동이 누적돼 달라질 수 있어.`;
+   return {title:'투자 지표',rows:[
+     ['추정 순자산가치',availableValue(facts.nav,n=>cash(n,a.currency)),'추종 대상의 시세로 추정한 ETF 1좌의 가치야. iNAV라고도 해.'],
+     ['괴리율',availableValue(facts.premiumPct,n=>percent(n,true)),'ETF 거래 가격이 1좌당 추정 가치보다 얼마나 높거나 낮은지 보여줘.'],
+     ['일간 추종 배수',(factor<0?'−':'')+multiple+'배',trackingNote],
+   ],metadataTitle:'운용 정보',metadata:[
+     ['운용사',a.issuer||'자료 없음'],
+     ['추정 순자산총액',amount(facts.aum),'1좌당 추정 가치에 상장 좌수를 곱한 금액이야.'],
+     ['시가총액',amount(facts.marketCap),'현재 거래 가격에 상장 좌수를 곱한 금액이야.'],
+     ['상장 좌수',availableValue(a.units,n=>number(n)+'좌')],
+     ['연 보수율',availableValue(facts.feePct,percent),'1년 기준 보수율이야. 추정 순자산가치에 매일 나눠 반영돼.'],
+     ['연 분배수익률',availableValue(facts.yieldPct,percent),'현재 거래 가격 대비 1좌당 연간 분배금 비율이야.'],
+   ],tracking:reference};
  }
- return {title:'현물 코인 정보',rows:[
-   ['시가총액',fmtUnit(facts.marketCap,a.currency),true],
-   ['유통량',number(a.circulating)+'개'],['최대 공급량',Number.isFinite(a.maxSupply)?number(a.maxSupply)+'개':'상한 없음'],
+ const supply=value=>availableValue(value,n=>shortValue(n,' 개',4));
+ const maxSupply=a.maxSupply===null?'상한 없음':supply(a.maxSupply);
+ const currencyName={KRW:'원화',USD:'미국 달러'}[a.currency]??currencies[a.currency].name;
+ return {title:'투자 지표',rows:[
+   ['시가총액',amount(facts.marketCap),'유통 중인 코인 전체를 현재 가격으로 평가한 금액이야.'],
+   ['유통량',supply(a.circulating),'시장에 풀려 있는 코인의 수량이야.'],
+   ['최대 공급량',maxSupply,a.maxSupply===null?'발행할 수 있는 코인 수량에 상한이 없어.':'발행할 수 있는 코인의 최대 수량이야.'],
+ ],metadataTitle:'거래 정보',metadata:[
+   ['거래 방식','현물','코인 자체를 사고파는 거래야.'],
+   ['거래 시장',markets[a.market].venue],
+   ['거래 통화',currencyName+' ('+a.currency+')','주문 금액을 계산하고 결제할 때 쓰는 통화야.'],
+   ['최소 주문 수량',number(a.lot,8)+' '+a.ticker,'한 번에 주문할 수 있는 가장 작은 수량이야.'],
  ]};
 }
 function newsMove(event,asset,day){

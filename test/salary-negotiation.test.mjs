@@ -26,9 +26,9 @@ test('a smaller raise improves the odds; each failure carries two points into th
   assert.equal(dailySalary(state),700_000);
   assert.equal(negotiateSalary(state,1,unused),false);
   assert.match(sheet(state),/협상 결렬/);
-  assert.match(sheet(state),/다음 성공 확률<\/span><button[^>]*aria-controls="salary-failure-bonus"/);
+  assert.match(sheet(state),/다음 성공 확률<\/span><span[^>]*><button[^>]*aria-label="실패 보정 확률 설명"[^>]*aria-controls=/);
   assert.match(sheet(state),/id="salary-chance"[^>]*>12%/);
-  assert.match(sheet(state),/role="tooltip" hidden="">실패 보정 확률 \+2%p/);
+  assert.match(sheet(state),/role="tooltip" hidden="".*?실패 보정 확률<\/span><strong class="help-row-value">\+2%p/);
   assert.match(sheet(state),/요청한 20% 인상안이 거절됐어\.<\/p><button[^>]*disabled/);
   assert.match(sheet(state),/<input id="salary-rate"[^>]+value="20"/);
   assert.doesNotMatch(sheet(state),/이번 성공 확률|다음 협상에는|<input[^>]*disabled/);
@@ -71,7 +71,7 @@ test('successful raises compound on actual daily pay from this settlement forwar
   assert.ok(loadable(state));
   assert.equal(dailySalary(state),865_200);
   assert.match(sheet(state),/<h3 id="salary-result-title">인상 합의<\/h3>/);
-  assert.match(sheet(state),/실패 보정 확률 \+0%p/);
+  assert.match(sheet(state),/실패 보정 확률<\/span><strong class="help-row-value">\+0%p/);
   assert.match(sheet(state),/요청한 3% 인상안이 받아들여졌어\.<\/p><button[^>]*disabled/);
   assert.match(sheet(state),/<button[^>]*disabled=""[^>]*>내일 다시 협상할 수 있어<\/button>/);
   assert.match(sheet(state),/협상 성공 시 일 고정급<\/dt><dd>865,200원<\/dd>/);

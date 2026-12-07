@@ -1,5 +1,7 @@
 import React, {memo,useEffect,useRef,useState} from 'react';
 import {characterPose,playerPoseSrc} from '../game/player-character.mjs';
+import {mouseFrameSize,mouseAtlasColumns,mouseFrames} from '../game/stall-mouse-frames.mjs';
+import {stallMouseInterval} from '../game/stall-mouse.mjs';
 
 const poseFrames={
   1:['home-proud','home-chin','home-lift','home-adjust','home-glint'],
@@ -42,51 +44,91 @@ export const PixelArt=memo(function PixelArt({id,className='',alt='',width,heigh
 
 // Switching between home and the workshop shares the same real-time cooldown.
 let nextMouseVisitAt=0;
-export function StallMouse() {
-  const sprite=useRef(null);
+const [mouseWidth,mouseHeight]=mouseFrameSize;
+const catchableLength=mouseFrames.slice(0,mouseFrames.findLastIndex(([,x])=>x!==undefined)+1)
+  .reduce((duration,[ms])=>duration+ms,0);
+
+export function StallMouse({availableAt,onCatch}) {
+  const scene=useRef(null),art=useRef(null),target=useRef(null),catchMouse=useRef(null);
   useEffect(()=>{
-    const image=sprite.current;
+    const sprite=scene.current,button=target.current;
+    const context=art.current.getContext('2d');
+    if(!context||!onCatch)return;
     const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-    let timer,releaseTimer;
-    function release() {
-      clearTimeout(releaseTimer);
-      image.hidden=true;
-      image.removeAttribute('src');
+    let timer,frameTimer,atlas;
+    function release(){
+      clearTimeout(frameTimer);
+      sprite.hidden=true;
+      button.hidden=true;
+      if(atlas)atlas.onload=atlas.onerror=null;
+      atlas=null;
+      catchMouse.current=null;
     }
-    function releaseAfterVisit() {
-      // Release the decoded frames after the floor visit ends.
-      clearTimeout(releaseTimer);
-      releaseTimer=setTimeout(release,5_000);
-    }
-    function visit() {
-      image.src='/art/pixel/stall-mouse.webp?floor';
-      image.hidden=false;
-      nextMouseVisitAt=performance.now()+90_000;
-      schedule();
-    }
-    function schedule() {
-      clearTimeout(timer);
-      if(document.hidden || motion.matches){
+    function visit(){
+      const image=atlas=new Image();
+      image.onload=()=>{
+        const visitAt=Date.now(),started=performance.now();
+        const closesAt=started+catchableLength;
+        nextMouseVisitAt=visitAt+stallMouseInterval;
+        schedule();
+        let index=0,changeAt=started+mouseFrames[0][0];
+        sprite.hidden=false;
+        button.disabled=false;
+        catchMouse.current=async()=>{
+          if(button.hidden||button.disabled||performance.now()>=closesAt)return;
+          button.disabled=true;
+          try{
+            if(await onCatch(visitAt)&&atlas===image)release();
+          }finally{
+            if(atlas===image)button.disabled=false;
+          }
+        };
+        function paint(){
+          const now=performance.now();
+          while(now>=changeAt){
+            if(++index===mouseFrames.length){release();return;}
+            changeAt+=mouseFrames[index][0];
+          }
+          const [,x,y]=mouseFrames[index];
+          context.clearRect(0,0,mouseWidth,mouseHeight);
+          context.drawImage(image,index%mouseAtlasColumns*mouseWidth,Math.floor(index/mouseAtlasColumns)*mouseHeight,
+            mouseWidth,mouseHeight,0,0,mouseWidth,mouseHeight);
+          button.hidden=x===undefined;
+          if(!button.hidden){
+            button.style.left=x/mouseWidth*100+'%';
+            button.style.top=y/mouseHeight*100+'%';
+          }
+          frameTimer=setTimeout(paint,Math.ceil(changeAt-now));
+        }
+        paint();
+      };
+      image.onerror=()=>{
         release();
-        return;
-      }
-      timer=setTimeout(visit,Math.max(5_000,nextMouseVisitAt-performance.now()));
+        nextMouseVisitAt=Date.now()+stallMouseInterval;
+        schedule();
+      };
+      image.src='/art/pixel/stall-mouse.webp?atlas';
     }
-    image.addEventListener('load',releaseAfterVisit);
-    image.addEventListener('error',release);
+    function schedule(){
+      clearTimeout(timer);
+      if(document.hidden||motion.matches){release();return;}
+      timer=setTimeout(visit,Math.max(5_000,Math.max(availableAt,nextMouseVisitAt)-Date.now()));
+    }
     schedule();
     document.addEventListener('visibilitychange',schedule);
     motion.addEventListener('change',schedule);
     return ()=>{
       clearTimeout(timer);
-      clearTimeout(releaseTimer);
-      image.removeEventListener('load',releaseAfterVisit);
-      image.removeEventListener('error',release);
+      release();
       document.removeEventListener('visibilitychange',schedule);
       motion.removeEventListener('change',schedule);
     };
-  },[]);
-  return <img ref={sprite} className="pov-stall-mouse" width="72" height="36" alt="" draggable={false} hidden/>;
+  },[availableAt,onCatch]);
+  return <div ref={scene} className="pov-stall-mouse" hidden>
+    <canvas ref={art} width={mouseWidth} height={mouseHeight} aria-hidden="true"/>
+    <button type="button" className="pov-mouse-target" ref={target} aria-label="쥐 잡기" hidden
+      onClick={()=>void catchMouse.current?.().catch(()=>{})}/>
+  </div>;
 }
 
 export function MentalBrain({value}) {

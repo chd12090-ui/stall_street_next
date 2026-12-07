@@ -6,8 +6,6 @@ import {StallIllustration} from './home-art.jsx';
 import {Select} from './dropdown.jsx';
 import {bindSelectionAudio} from '../game/game-audio.mjs';
 
-import {defaultNickname,limitNickname,nicknameLimit} from '../game/nickname.mjs';
-
 const screenWidthKey = 'stall-street:screen-width';
 const fixedWidths = ['360', '390', '412'];
 
@@ -55,20 +53,21 @@ function RoomCover({stage = 'entry', avatar, children}) {
   </main>;
 }
 
-export function RoomChoices({gate, state, nickname, setNickname, code, setCode}) {
+export function RoomChoices({gate, state, code, setCode}) {
   const {joining, pending, error, room, guestResume} = state;
   const busy = Boolean(pending);
   const guestLabel = guestResume ? '봇과 플레이 이어하기' : '혼자 봇과 플레이하기';
-  const composingName = useRef(false);
   const codeField = useRef(null);
   const joinChoice = useRef(null);
   const primary = useRef(null);
+  const resume = useRef(null);
   useLayoutEffect(() => {
     if (state.focus === 'code') codeField.current?.focus();
     if (state.focus === 'joinChoice') joinChoice.current?.focus({preventScroll:true});
     if (state.focus === 'primary') primary.current?.focus({preventScroll:true});
+    if (state.focus === 'resume') resume.current?.focus({preventScroll:true});
   }, [state.focus, error]);
-  const admit = action => gate.admit(action, nickname, code);
+  const admit = action => gate.admit(action, code);
   const joiningInvite = joining && Boolean(state.invitation) && code === state.invitation;
   return <form id="room-form" aria-busy={busy} onSubmit={event => {
     event.preventDefault();
@@ -80,12 +79,6 @@ export function RoomChoices({gate, state, nickname, setNickname, code, setCode})
         : <ScreenWidthPicker/>}
     </div>
     {joining && <p id="room-hint">{joiningInvite ? '초대 링크의 방 코드를 채워 뒀어.' : '친구가 보낸 방 코드를 입력해.'}</p>}
-    <label className="room-field"><span>닉네임 <small>(최대 {nicknameLimit}자)</small></span>
-      <input name="nickname" autoComplete="off" spellCheck={false} value={nickname}
-        onCompositionStart={()=>{composingName.current=true;}}
-        onCompositionEnd={event=>{composingName.current=false;setNickname(limitNickname(event.currentTarget.value));}}
-        onChange={event=>setNickname(composingName.current?event.target.value:limitNickname(event.target.value))} disabled={busy} />
-    </label>
     {joining && <label className="room-field" id="room-code-field">방 코드
       <input ref={codeField} name="code" autoComplete="off" autoCapitalize="characters" spellCheck={false}
         maxLength={48} placeholder="영문·숫자 16자리" value={code} required disabled={busy}
@@ -106,9 +99,10 @@ export function RoomChoices({gate, state, nickname, setNickname, code, setCode})
       <button type="button" className="ui-control" ref={joinChoice} data-room-join="" onClick={gate.join} disabled={busy}>참가하기</button>
     </div>}
     {!joining && room?.mode === 'multiplayer' &&
-      <div className="room-resume-wrap"><button type="button" className="ui-control ui-compact" data-room-resume="" onClick={() => admit('resume')} disabled={busy}>
+      <div className="room-resume-wrap"><button ref={resume} type="button" className="ui-control ui-compact" data-room-resume="" onClick={() => admit('resume')} disabled={busy}>
         {pending === 'resume' ? '방 확인 중…' : '기존 방으로 돌아가기'}
       </button></div>}
+    {!joining && <p className="room-settings-hint">닉네임은 친구 탭의 설정에서 바꿀 수 있어.</p>}
   </form>;
 }
 
@@ -169,7 +163,6 @@ function RetryGame({avatar}) {
 
 function Landing({gate, inviteUrl, roomSoundEnabled, roomGameAvatar, frame, onReady}) {
   const state = useSyncExternalStore(gate.subscribe, gate.getSnapshot, gate.getSnapshot);
-  const [nickname, setNickname] = useState(() => state.room?.nickname || defaultNickname());
   const [code, setCode] = useState(state.invitation);
   useEffect(() => {
     void gate.initialize();
@@ -191,11 +184,11 @@ function Landing({gate, inviteUrl, roomSoundEnabled, roomGameAvatar, frame, onRe
     case 'loading': return null;
     case 'game': return null;
     case 'tutorial': return <TutorialFlow sound={roomSoundEnabled()} progress={state.training}
-      onProgress={gate.rememberTraining} onSkip={()=>gate.finishGuide()} onFinish={()=>gate.finishGuide({home:true})}/>;
+      onProgress={gate.rememberTraining} onSkip={()=>gate.finishGuide()} onFinish={()=>gate.finishGuide({completed:true})}/>;
     case 'failed': return <RetryGame avatar={state.room?roomGameAvatar():0}/>;
     default: return <RoomCover avatar={state.room?roomGameAvatar():0} stage={state.page === 'waiting' ? 'wait' : state.joining ? 'join' : 'entry'}>{state.page === 'waiting'
       ? <WaitingRoom gate={gate} state={state} inviteUrl={inviteUrl} />
-      : <RoomChoices gate={gate} state={state} nickname={nickname} setNickname={setNickname} code={code} setCode={setCode} />}
+      : <RoomChoices gate={gate} state={state} code={code} setCode={setCode} />}
     </RoomCover>;
   }
 }
@@ -210,7 +203,11 @@ export async function mountLanding() {
     const gate = createRoomGate(session, {
       readUrl: () => new URL(location.href),
       replaceUrl: url => history.replaceState(history.state, '', url),
-      loadGame: () => import('../game/app.mjs'),
+      loadGame: (fromLobby, lobbyKey) => {
+        frame.toggleAttribute('data-lobby-play',fromLobby);
+        frame.dataset.lobbyTutorial=lobbyKey;
+        return import('../game/app.mjs');
+      },
     });
     const unbindSelectionAudio = bindSelectionAudio(roomRoot, session.roomSoundEnabled);
     root.render(<Landing gate={gate} inviteUrl={session.roomInviteUrl} roomSoundEnabled={session.roomSoundEnabled}

@@ -26,7 +26,7 @@ test('bank lending gates rate draws and disbursement behind amount and review st
   assert.match(first,/data-loan-stage="amount"/);
   assert.match(first,/빌릴 금액<\/label>.*?class="loan-limit".*?심사 기준과 한도/);
   assert.ok(first.includes('최대 '+cap.toLocaleString('ko-KR')+'원'));
-  assert.match(first,/class="loan-limit-popover"[^>]+hidden=""/);
+  assert.match(first,/class="term-hint help-popover"[^>]+hidden=""/);
   assert.doesNotMatch(first,/loan-request-total|<summary|loan-machine|credit-accept|최소 신청|1만원 단위/);
   const input=field('credit-amount','');
   for(const [label,value] of [['25%',Math.floor(cap/4)],['50%',Math.floor(cap/2)],['최대',cap]]){
@@ -85,7 +85,7 @@ test('private desk shows the amount before the tray and keeps a quote through ba
   const panel=()=>finance(state,'desk-loan');
   const first=panel(),input=field('loan-desk-amount','');
   assert.match(first,/data-loan-stage="amount"/);
-  assert.match(first,/빌릴 금액<\/label>.*?class="loan-limit".*?심사 기준과 한도.*?주사위 두 개의 합으로 연 금리를 정해\. 최대 40%야\./);
+  assert.match(first,/빌릴 금액<\/label>.*?class="loan-limit".*?심사 기준과 한도.*?최대 40%<\/strong><span class="help-row-description">주사위 두 개의 합으로 연 금리를 정해\./);
   assert.ok(first.includes('최대 '+deskLoanMaximum.toLocaleString('ko-KR')+'원'));
   assert.doesNotMatch(first,/loan-request-total|loan-desk-dice-tray|최소|단위|>500만<\/button>/);
   for(const [label,value] of [['25%',deskLoanMaximum/4],['50%',deskLoanMaximum/2],['최대',deskLoanMaximum]]){

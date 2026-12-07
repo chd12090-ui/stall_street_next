@@ -20,7 +20,7 @@ function ServiceForm({offer}){
         <Select aria-label="대상 친구" id={targetId} name="target" value={selected}>{targets.map(({value,label})=><option key={value} value={value}>{label}</option>)}</Select>
       </div>
       <dl className="desk-service-cost">
-        <div><dt>{terms?<TermHelp label="이용 비용">{terms}</TermHelp>:'이용 비용'}</dt><dd>{fmtMoney(cost)}</dd></div>
+        <div><dt>{terms?<TermHelp label="이용 비용" description={terms}/>:'이용 비용'}</dt><dd>{fmtMoney(cost)}</dd></div>
       </dl>
     </div>
     <dl className="desk-service-available"><div><dt>사용 가능한 돈</dt><dd>{fmtMoney(available)}</dd></div></dl>

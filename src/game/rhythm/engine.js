@@ -152,15 +152,16 @@ class SoundDesk {
       const timeout = new Promise(resolve => {
         timer = setTimeout(() => resolve(null), 8000);
       });
-      const decoded = this.prepareRecording(url).then(bytes => bytes && context.decodeAudioData(bytes.slice(0)));
+      const bytes = this.prepareRecording(url);
+      const {controller} = this.recordingBytes;
+      // Decoding takes ownership of the encoded buffer. Only an unused prefetch stays cached.
+      this.recordingBytes = null;
+      const decoded = bytes.then(data => data && context.decodeAudioData(data));
       const request = Promise.race([decoded,timeout]).catch(() => null).finally(() => clearTimeout(timer));
-      entry = this.recordingRequest = {url,context,request};
+      entry = this.recordingRequest = {url,context,request,controller};
     }
     const buffer = await entry.request;
-    if (!buffer && entry === this.recordingRequest) {
-      this.recordingRequest = null;
-      if (this.recordingBytes?.url === url) this.recordingBytes = null;
-    }
+    if (!buffer && entry === this.recordingRequest) this.recordingRequest = null;
     return buffer;
   }
 
@@ -439,7 +440,7 @@ export class RhythmEngine {
     if (!audible) return {audible:false,waitingAt:this.desk.context?.currentTime};
     if (chart.fixedAssemblyPay===undefined) void feverSample(this.desk.context).catch(() => {});
     if (!chart.recording) return {audible};
-    const buffer = await this.desk.loadRecording(chart.recording);
+    const buffer = this.recording ?? await this.desk.loadRecording(chart.recording);
     return {audible:Boolean(buffer) && this.desk.context.state === 'running',buffer};
   }
 
@@ -905,6 +906,7 @@ export class RhythmEngine {
   }
 
   releaseRoundAudio() {
+    this.desk.recordingRequest?.controller.abort();
     this.recording = this.following = this.desk.recordingRequest = null;
     this.desk.context?.removeEventListener('statechange',this._interrupted);
   }

@@ -66,7 +66,9 @@ test('game dates agree across the map, quote screens and report archive',()=>{
   assert.match(sentiment,/<small>Day 1<\/small>/);
   assert.match(sentiment,/<small>Day -1<\/small>/);
   assert.doesNotMatch(sentiment,/<small>[^<]*(시작|마감)[^<]*<\/small>/);
-  assert.match(page('info'),/<time class="bk-filing-label" dateTime="\d{4}-\d{2}-\d{2}" aria-hidden="true">\d{2}\.\d{2}<\/time>/i);
+  const info=page('info');
+  assert.match(info,/<time class="bk-filing-label" dateTime="\d{4}-\d{2}-\d{2}" aria-hidden="true">Day -?\d+<\/time>/i);
+  assert.doesNotMatch(info,/<time class="bk-filing-label"[^>]*>\d{2}\.\d{2}/);
 });
 
 test('workshop deposits appear in asset income and the daily report without duplicating old payslips',()=>{

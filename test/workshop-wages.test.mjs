@@ -66,7 +66,7 @@ test('combo pay reaches the first milestone at 20 and tapers to the cap at 100',
   }
 });
 
-test('the 15-second tutorial arrangement resolves on the final press and every successful seat pays 2,000 won', async () => {
+test('the 15-second tutorial arrangement resolves on the final press and every successful seat pays 20,000 won', async () => {
   const chart = TUTORIAL_CHART;
   const notes = makeScore(chart);
   const closingStep = notes.at(-1).beat*4;
@@ -92,13 +92,13 @@ test('the 15-second tutorial arrangement resolves on the final press and every s
     for (let i=0;i<55;i++) {
       const grade=i%2===0?'good':'perfect';
       const result=engine.judge({},grade,0,'input');
-      assert.equal(result.earned,2_000);
+      assert.equal(result.earned,20_000);
       assert.equal(result.kind,grade);
       assert.equal(result.fever,false);
     }
     assert.equal(engine.judge({},'miss',null,'late').earned,0);
     assert.equal(engine.judge(null,'miss',null,'stray').kind,'miss');
-    assert.equal(engine.getState().pay,110_000);
+    assert.equal(engine.getState().pay,1_100_000);
   } finally {
     engine.destroy();
     delete globalThis.document;

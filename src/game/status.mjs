@@ -87,6 +87,13 @@ export function householdLedger(s){
   for(const {day,step,minute,amount,seq} of s.homeGift?.deposits??[]){
     records.push({...entry('home-gift-'+seq,'home-gift','income','선물 상자 입금',day,step,[leg('KRW',amount)],seq),minute});
   }
+  if(s.companyStockRemainder){
+    const {day,step,amount,seq}=s.companyStockRemainder;
+    records.push(entry('company-stock-remainder','company-stock-remainder','trade','변투지주 단주 정산',day,step,[leg('KRW',amount)],seq));
+  }
+  for(const {day,step,minute,amount,seq} of s.mouseCatches??[]){
+    records.push({...entry('mouse-catch-'+seq,'mouse-catch','income','쥐 잡기 보상',day,step,[leg('KRW',amount)],seq),minute});
+  }
   for(const charge of [...(s.ritualCharges??[]),...(s.ritualPending?[s.ritualPending]:[])]){
     records.push(entry('ritual-'+charge.id,'ritual','living','살굿 제물 · '+stocks[symbolIndex[charge.code]].name,
       charge.day,charge.step,[leg('KRW',-charge.cost)],charge.seq));

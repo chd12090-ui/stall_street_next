@@ -4,12 +4,13 @@ import {householdLedger, householdSnapshot, investmentReturn, gainTone, signed, 
 import {currencies, fmtMoney} from '../game/world.mjs';
 import {workshopPayroll} from '../game/workshop-wages.mjs';
 import {homeGiftIncome} from '../game/home-gift.mjs';
+import {stallMouseIncome} from '../game/stall-mouse.mjs';
 import {balance,estimatedDepositInterest} from '../game/market.mjs';
 import {dailySalary} from '../game/salary-negotiation.mjs';
 import {recordedDepositInterest,recordedFixedPay,recordedPerformancePay} from '../game/living.mjs';
-import {baseDepositRate,dailyDepositRate} from '../game/mental-rules.mjs';
+import {dailyDepositRate} from '../game/mental-rules.mjs';
 import {benefitPercent} from '../game/mental-sheet.mjs';
-import {Icon,TermHelp} from './controls.jsx';
+import {HelpRows,Icon,TermHelp} from './controls.jsx';
 import {PixelArt} from './home-art.jsx';
 import {ShareButton} from './exchange-controls.jsx';
 
@@ -28,18 +29,18 @@ function AssetOverview({state}) {
   const {total,deposited}=workshopPayroll(state);
   const todayEarned=state.phase==='open'?deposited:0;
   const earned=state.history.reduce((sum,{bill})=>sum+(Number.isFinite(bill?.income)?bill.income:0)+recordedDepositInterest(bill),
-    todayEarned+homeGiftIncome(state));
+    todayEarned+homeGiftIncome(state)+stallMouseIncome(state));
   const closedBill=state.phase==='closed'?state.history.findLast(({day})=>day===state.day)?.bill:null;
   const interest=closedBill?recordedDepositInterest(closedBill):estimatedDepositInterest(state);
   const performancePay=closedBill?recordedPerformancePay(closedBill):total;
   return <>
     <section className="st-statement" aria-label="자산 명세">
-      <strong className="st-wealth-head"><TermHelp label="내 순자산">자산 합계에서 은행과 대부 창구에 갚을 돈을 뺀 금액이야. 갚을 돈에는 원금과 이자가 포함돼.</TermHelp></strong>
+      <strong className="st-wealth-head"><TermHelp label="내 순자산" description="자산 합계에서 갚을 돈(원금과 이자)을 뺀 금액이야."/></strong>
       <strong className="st-balance" data-status-net="">{won(snap.net)}</strong>
       <ShareButton kind="assets"/>
       <div className="st-breakdown">
         <span>예금<b>{deposit}</b></span>
-        <span><TermHelp label="자산 합계">원화 잔액, 원화로 환산한 외화 잔액, 보유 종목의 현재 평가액을 더한 금액이야.</TermHelp>
+        <span><TermHelp label="자산 합계" description="원화와 외화 잔액, 보유 종목의 현재 가치를 원화로 합친 금액이야."/>
           <b data-status-assets="">{won(snap.assetsTotal)}</b></span>
       </div>
     </section>
@@ -63,7 +64,9 @@ function AssetOverview({state}) {
     <section className="st-detail-group"><h2>소득 및 저축</h2>
       <dl className="st-data">
         <Detail label="예금">{deposit}</Detail>
-        <Detail label={<TermHelp label="이자">기본 일 {benefitPercent.format(baseDepositRate)}에 정신력 버프를 더해. 현재 일 {benefitPercent.format(dailyDepositRate(state.mental))}이고, 자정 직전 원화 잔액을 기준으로 입금돼.</TermHelp>}>{won(interest)}</Detail>
+        <Detail label={<TermHelp label="이자">
+          <HelpRows rows={[[ '일 이자율', benefitPercent.format(dailyDepositRate(state.mental)), '자정 직전 원화 잔액에 적용돼.' ]]}/>
+        </TermHelp>}>{won(interest)}</Detail>
         <Detail label="고정급">{won(recordedFixedPay(closedBill)??dailySalary(state))}</Detail>
         <Detail label="성과급">{won(performancePay)}</Detail>
         <Detail label="누적 소득">{won(earned)}</Detail>

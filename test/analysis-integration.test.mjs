@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {initial} from '../src/game/market.mjs';
 import {stocks,symbolIndex} from '../src/game/world.mjs';
 import {fundFacts} from '../src/game/broker-data.mjs';
-import {newsData,selectSymbol,valuationComparison} from '../src/game/broker.mjs';
-import {analyzeCompany,financialHistory,getValuation} from '../src/game/analysis-metrics.mjs';
+import {newsData,productInfo,selectSymbol,valuationComparison} from '../src/game/broker.mjs';
+import {analyzeCompany,financialHistory,getValuation,publishedFinancialHistory} from '../src/game/analysis-metrics.mjs';
 import {companyFilings,filingMarketTick,publicCompanyHistory} from '../src/game/company-filings.mjs';
+import {marketDayOffset,weekStart} from '../src/game/clock-calendar.mjs';
 import {quoteInfo} from '../src/game/tape.mjs';
 import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 
@@ -53,6 +54,28 @@ test('the financial overview compares published multiples and aggregates only co
   assert.equal(annual.at(-1).debtRatio,year.at(-1).closing.liabilities/year.at(-1).closing.equity*100);
 });
 
+test('week and month charts combine only released filings and use the latest available balance sheet',()=>{
+  const index=symbolIndex.BMEM,bundle=publicCompanyHistory(index,34*288+180,16);
+  const {weekly,monthly}=publishedFinancialHistory(bundle),latest=monthly.at(-1);
+  assert.equal(weekly.length,5);
+  assert.ok(weekly.every(({id,firstDay,lastDay})=>id===weekStart(firstDay)&&id===weekStart(lastDay)));
+  assert.deepEqual(monthly.map(row=>row.id),['2026-10','2026-11','2026-12']);
+  const december=bundle.history.filter(row=>row.publishedLabel.startsWith('2026-12'));
+  const total=(source,key)=>december.reduce((sum,row)=>sum+row[source][key],0);
+  const days=december.reduce((sum,row)=>sum+row.period.days,0);
+  const shares=december.reduce((sum,row)=>sum+row.shares.weightedAverage*row.period.days,0)/days;
+  assert.equal(latest.revenue,total('income','revenue'));
+  assert.equal(latest.revenueEstimate,total('estimate','revenue'));
+  assert.equal(latest.eps,total('income','commonIncome')/shares);
+  assert.equal(latest.debtRatio,bundle.current.closing.liabilities/bundle.current.closing.equity*100);
+  const published=bundle.current.publishedTick,day=Math.floor((published+marketDayOffset)/288);
+  const before=publishedFinancialHistory(publicCompanyHistory(index,published-1,16));
+  assert.equal(latest.lastDay,day);
+  assert.ok(before.monthly.at(-1).lastDay<day);
+  assert.equal(latest.revenue-before.monthly.at(-1).revenue,bundle.current.income.revenue);
+  assert.deepEqual(publishedFinancialHistory({current:null}),{weekly:[],monthly:[]});
+});
+
 test('instrument information uses metric tiles and period switches, and the chart lists tagged stories below its controls',async()=>{
   const {InstrumentInfo}=await loadJsx(new URL('../src/ui/exchange-panels.jsx',import.meta.url));
   const {MarketPage}=await loadJsx(new URL('../src/ui/exchange.jsx',import.meta.url));
@@ -68,17 +91,21 @@ test('instrument information uses metric tiles and period switches, and the char
   assert.doesNotMatch(tiles,/term-help/);
   const investmentHeading=info.match(/<header class="bk-finance-heading"><h2 id="bk-investment-heading">.*?<\/header>/)[0];
   assert.match(investmentHeading,/aria-label="투자 지표 설명" aria-expanded="false"/);
-  assert.deepEqual([...investmentHeading.matchAll(/role="listitem"><b>([^<]+):<\/b><span>/g)].map(([,label])=>label),
+  assert.deepEqual([...investmentHeading.matchAll(/role="listitem"><span class="help-row-label">([^<]+)<\/span>/g)].map(([,label])=>label),
     ['시가총액','배당수익률','ROE']);
   const valuationHeading=info.match(/<header class="bk-finance-heading"><h2 id="bk-valuation-heading">.*?<\/header>/)[0];
   assert.match(valuationHeading,/aria-label="가치평가지표 설명" aria-expanded="false"/);
-  assert.match(valuationHeading,/산업 평균:<\/b><span>같은 산업에서 동일한 기간/);
-  assert.deepEqual([...valuationHeading.matchAll(/role="listitem"><b>([^<]+):<\/b><span>/g)].map(([,label])=>label),
+  assert.match(valuationHeading,/산업 평균<\/span><span class="help-row-description">같은 산업의 다른 종목이 같은 기간에 기록한 평균 배수/);
+  assert.deepEqual([...valuationHeading.matchAll(/role="listitem"><span class="help-row-label">([^<]+)<\/span>/g)].map(([,label])=>label),
     ['PER','PBR','PSR','산업 평균']);
   assert.ok(!valuationHeading.includes(publicCompanyHistory(index,state).profile.group));
   assert.match(info,/>주당순이익<.*>매출</);
   assert.match(info,/>부채비율<.*>유동비율</);
-  assert.match(info,/aria-label="실적 조회 기간".*?aria-pressed="true">분기<\/button>.*?aria-pressed="false">연간<\/button>/);
+  for(const title of ['실적','재무','안정성']){
+    const periods=info.match(new RegExp('aria-label="'+title+' 조회 기간"[^>]*>.*?<\\/div>'))[0];
+    assert.match(periods,/aria-pressed="true">주별<\/button>.*?aria-pressed="false">월별<\/button>/);
+  }
+  assert.match(info,/class="bk-filing-caption">공시일 기준 <strong>Day/);
   assert.match(info,/<dl class="bk-filing-values bk-filing-pair"><div data-series="0"><dt>예상치<\/dt><dd>[^<]+<\/dd><\/div><div data-series="1"><dt>매출<\/dt>/);
   assert.match(info,/<b data-below="true"[^>]*>[\d.,]+%<\/b>/);
   assert.doesNotMatch(info.split('id="bk-stability"')[1],/bk-filing-values/);
@@ -99,17 +126,46 @@ test('instrument information uses metric tiles and period switches, and the char
   const todayChart=renderView(MarketPage,{state:today,assetId:index});
   assert.match(todayChart,/data-value="dispatch-2555-0">(?:(?!<\/button>).)*<small>30분 전<\/small>/);
   assert.match(todayChart,/data-value="f3-payrolls-0">(?:(?!<\/button>).)*<small>Day -2<\/small>/);
+});
 
-  for(const code of ['USL2','USI2','AMIDX']){
-    const etf=renderView(InstrumentInfo,{state,index:symbolIndex[code]});
-    assert.match(etf,/^<div class="bk-financials"><section[^>]*aria-labelledby="bk-etf-heading"/);
-    const [metrics,operation]=[...etf.matchAll(/<dl class="bk-investment-metrics[^"]*">(.*?)<\/dl>/g)].map(match=>match[1]);
-    assert.equal(metrics.match(/<div>/g).length,6);
-    assert.equal(operation.match(/<div>/g).length,4);
-    assert.match(metrics,/>1좌당 NAV<.*>괴리율<.*>일간 추종 배수</);
-    assert.match(operation,/>기초자산<.*>운용사<.*>운용자산<.*>발행 좌수</);
-    assert.match(etf,/<summary[^>]*>(기초자산 보기|구성자산과 기준 비중)<\/summary>/);
-  }
+test('ETF and coin instrument sheets distinguish their valuation, tracking and trading terms',async()=>{
+  const {InstrumentInfo,TradeActivityPanel}=await loadJsx(new URL('../src/ui/exchange-panels.jsx',import.meta.url));
+  const state={...initial(),day:9,cursor:182};
+  const render=code=>renderView(InstrumentInfo,{state,index:symbolIndex[code]});
+  const terms=(html,className)=>[...html.match(new RegExp('<dl class="'+className+'">(.*?)</dl>'))[1].matchAll(/<dt>([^<]+)<\/dt>/g)]
+    .map(([,label])=>label);
+
+  const inverse=render('USI2');
+  assert.deepEqual(terms(inverse,'bk-investment-metrics'),['추정 순자산가치','괴리율','일간 추종 배수']);
+  assert.deepEqual(terms(inverse,'bk-product-details'),['운용사','추정 순자산총액','시가총액','상장 좌수','연 보수율','연 분배수익률']);
+  for(const title of ['투자 지표','운용 정보','추종 대상'])assert.ok(inverse.includes('aria-label="'+title+' 설명"'));
+  assert.match(inverse,/<dd>−2배<\/dd>/);
+  assert.match(inverse,/하루 1% 오르면 2% 하락/);
+  assert.match(render('USL2'),/하루 1% 오르면 2% 상승/);
+  assert.match(inverse,new RegExp('data-act="symbol" data-id="'+symbolIndex.AMIDX+'".*?bk-fund-name">미국지수'));
+  assert.doesNotMatch(inverse,/기준 비중|나머지 .*종목/);
+  const basket=render('AMIDX');
+  assert.match(basket,/<div class="bk-fund-basis"><span>15종<\/span><span>기준 비중<\/span><\/div>/);
+  const members=basket.match(/<ul class="bk-fund-members">(.*?)<\/ul>/)[1];
+  assert.equal((members.match(/<li>/g)||[]).length,15);
+  assert.doesNotMatch(basket,/<details|<summary|동일가중/);
+
+  const earlyState={...state,day:-11};
+  const unlisted=productInfo(earlyState,symbolIndex.USL2);
+  assert.deepEqual(unlisted.rows.map(([,value])=>value),['자료 없음','자료 없음','2배']);
+  assert.equal(unlisted.metadata.find(([label])=>label==='연 분배수익률')[1],'자료 없음');
+
+  const coin=render('BIT'),coinFacts=fundFacts(state,symbolIndex.BIT);
+  assert.equal(coinFacts.marketCap,coinFacts.price*stocks[symbolIndex.BIT].circulating);
+  assert.deepEqual(terms(coin,'bk-investment-metrics'),['시가총액','유통량','최대 공급량']);
+  assert.deepEqual(terms(coin,'bk-product-details'),['거래 방식','거래 시장','거래 통화','최소 주문 수량']);
+  assert.match(coin,/aria-label="투자 지표 설명".*aria-label="거래 정보 설명"/);
+  assert.match(coin,/<dd>현물<\/dd>.*<dd>미국 달러 \(USD\)<\/dd>.*<dd>0\.0001 NYAN<\/dd>/);
+  assert.doesNotMatch(coin,/배당수익률|추종 대상/);
+  assert.match(render('ETH'),/<dd>상한 없음<\/dd>.*<dd>원화 \(KRW\)<\/dd>/);
+  const activity=renderView(TradeActivityPanel,{state,index:symbolIndex.BIT});
+  assert.match(activity,/<div class="bk-flow-bars">.*?<span>개인<\/span>.*?<span>기업<\/span>.*?<span>외국냥<\/span>/);
+  assert.match(activity,/<thead><tr><th scope="col">기준일<\/th><th scope="col">개인<\/th><th scope="col">기업<\/th><th scope="col">외국냥<\/th>/);
 });
 
 test('settlement opens a dedicated breakdown from the button beside confirmation',async()=>{

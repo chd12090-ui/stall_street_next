@@ -113,16 +113,20 @@ export async function voteInElection(candidate,onStart) {
 }
 
 export function shortcutState(now=Date.now()) {
-  const ballot=snapshot?.ballot?.endsAt>now?snapshot.ballot:null;
-  const phase=ballot?(ballot.ownVote?'voted':'voting'):'scheduled';
-  const target=ballot?ballot.endsAt-1:snapshot?.nextStartsAt;
-  const days=Number.isFinite(target)?gameTime(target).day-gameTime(now).day:-1;
-  if(days<0)return {phase,caption:'—',label:'대통령 선거 · 일정 확인 중'};
-  const action=ballot?'마감':'시작';
-  const status=phase==='voted'?' · 투표 완료':phase==='voting'?' · 투표 중':'';
-  const caption=days?'D-'+days:'D-DAY';
-  const label='대통령 선거'+status+' · '+(days?action+'까지 '+days+'일':'오늘 '+action);
-  return {phase,caption,label};
+  const {ballot,lastResult,nextStartsAt,nextEndsAt}=snapshot??{};
+  const ballotOpen=ballot?.startsAt<=now&&now<ballot.endsAt;
+  if(ballotOpen||(nextStartsAt<=now&&now<nextEndsAt)){
+    const voted=ballotOpen&&Boolean(ballot.ownVote);
+    return {phase:voted?'voted':'voting',caption:'D-Day',label:'대통령 선거 · '+(voted?'투표 완료':'투표 중')};
+  }
+  const today=gameTime(now).day;
+  const resultToday=[ballot?.endsAt,nextEndsAt,lastResult?.endsAt].some(
+    closedAt=>Number.isFinite(closedAt)&&closedAt<=now&&gameTime(closedAt).day===today
+  );
+  if(resultToday)return {phase:'result',caption:'당선결과',label:'대통령 선거 · 당선결과'};
+  const days=Number.isFinite(nextStartsAt)?gameTime(nextStartsAt).day-today:-1;
+  if(days<0)return {phase:'scheduled',caption:'—',label:'대통령 선거 · 일정 확인 중'};
+  return {phase:'scheduled',caption:days?'D-'+days:'D-Day',label:'대통령 선거 · '+(days?'시작까지 '+days+'일':'오늘 시작')};
 }
 
 export const canRepairOldBallot=state=>Boolean(state?.resetId&&!state.electionResetVersion&&!state.electionReset&&snapshot?.ballot?.ownVote&&snapshot.ballot.endsAt>Date.now());

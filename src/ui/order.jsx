@@ -110,7 +110,7 @@ export function OrderScreen({state,modal,math,guide}){
           </dl>
         </div>
       </div>
-      {guide&&<p id="guide-order-submit" className="tutorial-exchange-cue">{guide.hint}</p>}
+      {guide&&<p id="guide-order-submit" className="tutorial-cue">{guide.hint}</p>}
       <button type="button" className="trade-submit ui-control" data-act={guide?undefined:'submit-order'}
         data-guide-target={guide?'':undefined} aria-describedby={guide?'guide-order-submit':undefined}
         data-guide-sound={guide?'order':undefined} onClick={guide?.onBuy}

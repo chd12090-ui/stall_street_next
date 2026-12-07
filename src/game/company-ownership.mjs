@@ -1,4 +1,4 @@
-import {symbolIndex} from './securities-data.mjs';
+import {quantityRound,symbolIndex} from './securities-data.mjs';
 import {firstGameDay} from './clock-calendar.mjs';
 
 export const ownershipCode='BTJH';
@@ -18,6 +18,7 @@ export function ownershipWeek(openingDay,today,requested,closed=false){
 // an older intraday upload can be corrected when an offline player returns.
 export function companyHoldingHistory(state){
   const i=symbolIndex[ownershipCode],opening=firstGameDay(state),rows=[];
+  const {tutorialShare,companyStockRemainder}=state;
   const resets=new Map();
   for(const receipt of state.rehabilitationSettlements??[])resets.set(receipt.day,receipt);
   let held=0;
@@ -34,7 +35,15 @@ export function companyHoldingHistory(state){
     for(const sale of record.bill?.sales??[]){
       if(sale.i===i){held-=Math.abs(sale.qty);changed=true;}
     }
-    if(changed)rows.push([record.day,Math.max(0,held)]);
+    if(tutorialShare?.day===record.day&&(!reset||tutorialShare.seq>reset.seq)){
+      held++;
+      changed=true;
+    }
+    if(companyStockRemainder?.day===record.day&&(!reset||companyStockRemainder.seq>reset.seq)){
+      held-=companyStockRemainder.qty;
+      changed=true;
+    }
+    if(changed)rows.push([record.day,Math.max(0,Math.floor(quantityRound(held)))]);
   }
   if(opening<state.day&&rows[0]?.[0]!==opening)rows.unshift([opening,0]);
   rows.push([state.day,state.holdings[i]??0]);

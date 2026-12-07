@@ -69,7 +69,7 @@
 .bk-detail-tabs {border-bottom:1px solid var(--px-rule)}
 .broker .bk-detail-tabs button {color:var(--px-muted)}
 .broker .bk-detail-tabs button.active {color:var(--control-active);border-bottom:3px solid var(--control-active)}
-.bk-note,.bk-explain p,.bk-stat dt,.bk-table thead,.bk-story small{color:var(--px-muted)}
+.bk-note,.bk-stat dt,.bk-table thead,.bk-story small{color:var(--px-muted)}
 .broker .bk-segment {background:var(--px-soft);border:1px solid var(--px-rule)}
 .bk-table :is(th,td),.bk-metrics>div {border-color:var(--px-rule)}
 .bk-stat dd,.bk-table th,.bk-metrics dd,.bk-story b,

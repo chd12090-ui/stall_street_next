@@ -43,11 +43,11 @@ export function tradingSnapshot(state,capturedAt){
 }
 
 const botStrategies={
-  'bot-bid':{core:[['MOON',22],['ARC',8]],companyLot:72,traded:'NOVA',qty:3,buyMinute:45,sellMinute:220},
-  'bot-rebound':{core:[['VOLT',34],['MART',20]],companyLot:48,traded:'RAIL',qty:8,buyMinute:570,sellMinute:855},
-  'bot-scale':{core:[['HRIDX',25],['AMIDX',9]],companyLot:56,rebalance:true,traded:'MOON',qty:11,buyMinute:510,sellMinute:935},
-  'bot-dividend':{core:[['VOLT',28],['MART',23]],companyLot:120,traded:'HARB',qty:4,buyMinute:655,sellMinute:1070},
-  'bot-chart':{core:[['NOVA',8],['RAIL',19]],companyLot:30,traded:'ARC',qty:5,buyMinute:275,sellMinute:680},
+  'bot-bid':{core:[['MOON',22],['ARC',8]],companyLot:14,traded:'NOVA',qty:3,buyMinute:45,sellMinute:220},
+  'bot-rebound':{core:[['VOLT',34],['MART',20]],companyLot:9,traded:'RAIL',qty:8,buyMinute:570,sellMinute:855},
+  'bot-scale':{core:[['HRIDX',25],['AMIDX',9]],companyLot:11,rebalance:true,traded:'MOON',qty:11,buyMinute:510,sellMinute:935},
+  'bot-dividend':{core:[['VOLT',28],['MART',23]],companyLot:24,traded:'HARB',qty:4,buyMinute:655,sellMinute:1070},
+  'bot-chart':{core:[['NOVA',8],['RAIL',19]],companyLot:6,traded:'ARC',qty:5,buyMinute:275,sellMinute:680},
 };
 // The new strategy starts on the game's release day for this feature. Earlier
 // closes and the already-published profit rankings keep their original trades.

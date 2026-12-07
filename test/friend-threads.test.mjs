@@ -77,8 +77,8 @@ test('friends show the room actions and five independent bot chats',async t=>{
   assert.doesNotMatch(waiting,/<h1[^>]*>친구<\/h1>|i-ownership/);
   const {day,minute,cursor}=gameTime(Date.UTC(2026,11,5,3));
   const trader={...initial(),day,cursor,wallMinute:minute,clockMode:'kst'};
-  trader.holdings[symbolIndex.BTJH]=100;
-  assert.match(communityPage('',trader),/승리확률<\/span><strong>23%<\/strong>/);
+  trader.holdings[symbolIndex.BTJH]=20;
+  assert.match(communityPage('',trader),/승리확률<\/span><strong>24%<\/strong>/);
   const tower=communityPage('ownership',trader);
   assert.match(tower,/<footer class="ownership-dock">.*ownership-roster-open[^>]*>.*주주 명부/);
   assert.doesNotMatch(tower,/주차|이전 주|다음 주/);
@@ -192,12 +192,14 @@ test('friend subpages use the shared back control and link to their parent',()=>
 
 
 test('the React ballot shows the live candidates, records a vote and restores the saved choice',async t=>{
-  const now=Date.UTC(2026,10,23,3),{day}=gameTime(now);
+  let now=Date.UTC(2026,10,23,3);
+  const {day}=gameTime(now);
   t.mock.method(Date,'now',()=>now);
   const at=date=>actualTimestamp(gameDayStart(date));
-  const start=at(day),roundId=start+10_000;
-  const rows={openingDay:day-2,ballot:{startsAt:start,endsAt:at(day+2),roundId,number:1,ownVote:null,votes:0},
-    terms:[],lastResult:null,history:[],nextNumber:2,nextStartsAt:at(day+14),nextEndsAt:at(day+16)};
+  const start=at(day),close=at(day+2),roundId=start+10_000;
+  const rows={openingDay:day-2,ballot:null,terms:[],lastResult:null,history:[],
+    nextNumber:1,nextStartsAt:start,nextEndsAt:close};
+  now=at(day-1);
   const previous=globalThis.localStorage,values=new Map();
   globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
   t.after(()=>{globalThis.localStorage=previous;});
@@ -217,10 +219,21 @@ test('the React ballot shows the live candidates, records a vote and restores th
   const state={...initial(),day,openingDay:day-2,clockMode:'kst'},page=()=>renderView(ElectionPage,{state});
   const home=()=>renderView(HomePage,{state,options:{}});
   const voteDue=/data-tab="election"[^>]*data-today-action=""/;
+  const electionDay=/data-tab="election"[^>]*data-election-day=""/;
   bindElectionCalendar(state);
   assert.doesNotMatch(home(),voteDue);
   await refreshElection();
+  assert.equal(shortcutState(now).caption,'D-1');
+  assert.doesNotMatch(home(),electionDay);
+  now=start;
+  assert.equal(shortcutState(now).caption,'D-Day');
+  assert.equal(shortcutState(close-1).caption,'D-Day');
+  assert.equal(shortcutState(close).caption,'당선결과');
+  Object.assign(rows,{ballot:{startsAt:start,endsAt:close,roundId,number:1,ownVote:null,votes:0},
+    nextNumber:2,nextStartsAt:at(day+14),nextEndsAt:at(day+16)});
+  await refreshElection();
   assert.match(home(),voteDue);
+  assert.match(home(),electionDay);
   assert.equal(page().match(/data-act="election-vote"/g).length,2);
   assert.match(page(),/aria-label="기호 1">1<\/span><h3>조현덕<\/h3>.*?aria-label="조현덕에게 한 표" data-act="election-vote" data-value="progressive"/);
   assert.match(page(),/aria-label="기호 2">2<\/span><h3>윤준오<\/h3>.*?aria-label="윤준오에게 한 표" data-act="election-vote" data-value="conservative"/);
@@ -234,12 +247,19 @@ test('the React ballot shows the live candidates, records a vote and restores th
   assert.match(historyPanel(),/^<summary(?: [^>]*)?>이전 선거<\/summary><section class="election-presidency"><span>현 정부<\/span><b>공석<\/b><\/section><p[^>]+>첫 선거 결과 공표 대기<\/p>$/);
   assert.equal((page().match(/class="election-presidency"/g)||[]).length,1);
   assert.match(page(),/선거 규칙<\/summary>.*<details class="election-history">/);
-  assert.equal(shortcutState(now).caption,'D-1');
+  assert.equal(shortcutState(now).caption,'D-Day');
   assert.ok((await voteInElection('progressive')).stamped);
   await refreshElection();
   assert.doesNotMatch(home(),voteDue);
   assert.match(page(),/내가 투표한 후보 · 조현덕/);
   assert.doesNotMatch(page(),/data-act="election-vote"/);
+  assert.match(home(),electionDay);
+  now=at(day+1);
+  assert.equal(shortcutState(now).caption,'D-Day');
+  assert.match(home(),electionDay);
+  now=close;
+  assert.equal(shortcutState(now).caption,'당선결과');
+  assert.doesNotMatch(home(),electionDay);
   rows.lastResult={number:1,startsAt:start,endsAt:at(day+2),progressive:1,conservative:0,winner:'progressive'};
   rows.history=[rows.lastResult];
   rows.terms=[{candidate:'progressive',effectiveAt:at(day+2)}];
@@ -249,12 +269,15 @@ test('the React ballot shows the live candidates, records a vote and restores th
   assert.match(page(),/<h1>제 1대 대통령 선거<\/h1>/);
   assert.match(historyPanel(),/현 정부<\/span><b[^>]+>조현덕 대통령\(시민미래당\)<\/b>.*?조현덕 당선.*?조현덕<\/dt><dd>1표.*?윤준오<\/dt><dd>0표/);
   assert.match(page(),/결과 공표<\/span><p[^>]+><time[^>]+>Day 5<\/time>/);
+  assert.equal(shortcutState(at(day+3)-1).caption,'당선결과');
+  now=at(day+3);
+  assert.equal(shortcutState(now).caption,'D-11');
   rows.publishedToday=false;
   await refreshElection();
   assert.match(page(),/<h1>제 2대 대통령 선거<\/h1>/);
   assert.match(page(),/>Day 17<\/time> ~ <time[^>]+>Day 18<\/time>/);
   assert.doesNotMatch(page(),/최근 개표|위에 표시된 이틀|\d+월 \d+일|[월화수목금토일]요일|\d{2}:\d{2}|KST/);
-  assert.equal(shortcutState(now).caption,'D-14');
+  assert.equal(shortcutState(now).caption,'D-11');
   assert.doesNotMatch(home(),voteDue);
   // A late joiner or a member who restarted sees the shared vote in their own Day labels.
   const otherCalendar=renderView(ElectionPage,{state:{...state,openingDay:day}});

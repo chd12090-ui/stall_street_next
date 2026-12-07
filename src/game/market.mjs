@@ -5,11 +5,12 @@ import {emptyCredit,reviewCredit,drawOffers,acceptOffer,rejectOffers,payCredit,o
 import {borrowAtDesk,clearDeskLoan,closeLoanDeskDay,deskLoanBalance,loadableLoanDesk,repayAtDesk} from './loan-desk.mjs';
 import {accountTick,civilDate,continuousTradingDay,gameDayStart,gameTimestamp,marketClock,marketElapsed,tradeKey,usesKst,weekdayIndex} from './clock-calendar.mjs';
 import {marketPrints} from './market-ticks.mjs';
-import {previousListingCounts,tapePrice,nyangUnitsPerLegacyCoin} from './securities-data.mjs';
+import {previousListingCounts,tapePrice,nyangUnitsPerLegacyCoin,companyStockConsolidation} from './securities-data.mjs';
 import {dailySalary,startingDailySalary,validSalaryRecord} from './salary-negotiation.mjs';
 import {validRehabilitationSave} from './rehabilitation-record.mjs';
 import {validHomePetRecovery} from './home-pet-recovery.mjs';
 import {validHomeGift} from './home-gift.mjs';
+import {validMouseCatches} from './stall-mouse.mjs';
 import {workshopPayroll,validWorkshopSave} from './workshop-wages.mjs';
 import {migrateSubcontractRates,workshopInvestmentOffer,validWorkshopPurchases} from './workshop-investment.mjs';
 import {fortuneSymbols,bingoReduction,canDrawFortune,fortuneGridFor,isFortuneGrid,spinGrid} from './fortune-rules.mjs';
@@ -28,7 +29,7 @@ const cashSequence=s=>(s.cashSequence=(s.cashSequence||0)+1);
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 const toward=(v,target,step)=>v+Math.sign(target-v)*Math.min(Math.abs(target-v),step);
 export const initial=()=>({
-  version:3,saleHistoryVersion:1,nyangUnits:true,bitcoinCurrency:'USD',day:0,phase:'open',cash:ECON.initial,wallets:freshWallets(),mental:75,holdings:zeroes(),costs:zeroes(),costsKRW:zeroes(),basisEstimated:flags(),
+  version:3,saleHistoryVersion:1,nyangUnits:true,companyStockUnits:true,bitcoinCurrency:'USD',day:0,phase:'open',cash:ECON.initial,wallets:freshWallets(),mental:75,holdings:zeroes(),costs:zeroes(),costsKRW:zeroes(),basisEstimated:flags(),
   orders:zeroes(),ordered:flags(),cursor:0,orderPrices:blanks(),orderFees:zeroes(),fills:[],expired:[],fxLog:[],startWealth:ECON.initial,
   startingCapital:ECON.initial,startingDailySalary,
   luck:null,discount:0,discountToday:0,weekendRebate:0,weekendLog:[],cashSequence:0,profit:0,realizedKRW:0,credit:emptyCredit(),history:[],
@@ -309,6 +310,16 @@ function updatePosition(s,i,qty,amount,rate){
     return estimated?{realizedKRW,estimated:true}:{realizedKRW};
   }
 }
+export function grantTutorialShare(state){
+  if(state.tutorialShare)return state;
+  const i=symbolIndex.BTJH,price=quoteAt(state,i);
+  if(!Number.isSafeInteger(price)||price<=0)return null;
+  const next={...state,holdings:state.holdings.slice(),costs:state.costs.slice(),costsKRW:state.costsKRW.slice()};
+  updatePosition(next,i,1,price,1);
+  next.startWealth+=price;
+  next.tutorialShare={day:state.day,step:state.cursor,seq:cashSequence(next),value:price};
+  return next;
+}
 const cashScale={MR:10000,AD:10,LM:10,HA:800};
 const aliases={MR:'KRW',AD:'USD',LM:'GBP',HA:'JPY'};
 const shareScale=[10,10,10,10,2,2,2,10,10,8,8,.0064,.08,10,10,10,10,10,10,10,2,2];
@@ -431,26 +442,8 @@ function migrateMarketSupport(s,changingBitcoin,retiredWallets){
   }
   return s;
 }
-function upgradeCoinUnits(state){
-  // The same listing slot and total cost basis survive the split, including in shared rooms.
-  const factor=nyangUnitsPerLegacyCoin;
-  const revised={...state,nyangUnits:true};
-  for(const key of ['holdings','orders','orderPrices']){
-    revised[key]=state[key].slice();
-    const value=state[key][bitcoin];
-    // Retain an existing limit exactly. Future fills still use the new public price tick.
-    if(value!=null)revised[key][bitcoin]=key==='orderPrices'?value/factor:quantityRound(value*factor);
-  }
-  function rows(list){
-    return list.map(r=>{
-      if(r.i!==bitcoin){
-        return [symbolIndex.BITF,symbolIndex.BIT2,symbolIndex.BITI].includes(r.i)?{...r,name:stocks[r.i].name}:r;
-      }
-      const changed={...r,name:stocks[bitcoin].name,qty:quantityRound(r.qty*factor)};
-      for(const key of ['price','limit'])if(Number.isFinite(r[key]))changed[key]=r[key]/factor;
-      return changed;
-    });
-  }
+function mapSavedTrades(state,rows){
+  const revised={...state};
   for(const key of ['fills','expired','cancelled'])if(state[key])revised[key]=rows(state[key]);
   revised.history=state.history.map(day=>{
     const record={...day};
@@ -460,6 +453,62 @@ function upgradeCoinUnits(state){
   });
   return revised;
 }
+function upgradeCoinUnits(state){
+  // The same listing slot and total cost basis survive the split, including in shared rooms.
+  const factor=nyangUnitsPerLegacyCoin;
+  const revised=mapSavedTrades(state,list=>list.map(row=>{
+    if(row.i!==bitcoin){
+      return [symbolIndex.BITF,symbolIndex.BIT2,symbolIndex.BITI].includes(row.i)?{...row,name:stocks[row.i].name}:row;
+    }
+    const changed={...row,name:stocks[bitcoin].name,qty:quantityRound(row.qty*factor)};
+    for(const key of ['price','limit'])if(Number.isFinite(row[key]))changed[key]=row[key]/factor;
+    return changed;
+  }));
+  revised.nyangUnits=true;
+  for(const key of ['holdings','orders','orderPrices']){
+    revised[key]=state[key].slice();
+    const value=state[key][bitcoin];
+    // Retain an existing limit exactly. Future fills still use the new public price tick.
+    if(value!=null)revised[key][bitcoin]=key==='orderPrices'?value/factor:quantityRound(value*factor);
+  }
+  return revised;
+}
+function upgradeCompanyUnits(state){
+  if(state.companyStockUnits)return state;
+  const i=symbolIndex.BTJH,ratio=companyStockConsolidation;
+  const revised=mapSavedTrades(state,list=>list.map(row=>{
+    if(row.i!==i)return row;
+    const changed={...row,qty:quantityRound(row.qty/ratio)};
+    for(const key of ['price','limit'])if(Number.isFinite(row[key]))changed[key]=row[key]*ratio;
+    return changed;
+  }));
+  revised.companyStockUnits=true;
+  if(state.holdings[i]){
+    revised.holdings=state.holdings.slice();
+    const adjusted=state.holdings[i]/ratio,remainder=quantityRound(adjusted-Math.floor(adjusted));
+    revised.holdings[i]=adjusted;
+    if(remainder){
+      for(const key of ['costs','costsKRW','basisEstimated'])revised[key]=state[key].slice();
+      const value=Math.round(remainder*(quoteAt(revised,i)??stocks[i].base));
+      updatePosition(revised,i,-remainder,value,1);
+      revised.cash+=value;
+      revised.companyStockRemainder={day:state.day,step:state.cursor,seq:cashSequence(revised),qty:remainder,amount:value};
+    }
+  }
+  if(state.orders[i]){
+    for(const key of ['orders','orderPrices','ordered','orderFees','orderAutoFx','orderTime'])if(state[key])revised[key]=state[key].slice();
+    const lots=state.orders[i]/ratio;
+    const price=state.orderPrices[i];
+    revised.orders[i]=quantityRound(lots);
+    revised.orderPrices[i]=price===null?null:snapPrice(i,price*ratio);
+    if(Math.abs(lots)<1)expire(revised,i,state.cursor,'변투지주 주식 단위 조정');
+    else revised.orders[i]=Math.trunc(lots);
+  }
+  return revised;
+}
+function upgradeShareUnits(state){
+  return upgradeCompanyUnits(state.nyangUnits?state:upgradeCoinUnits(state));
+}
 export function upgrade(saved){
   const old=migrateSubcontractRates(saved);
   if(old.version===3){
@@ -467,7 +516,7 @@ export function upgrade(saved){
     const needsListings=old.holdings.length<stocks.length;
     const changingBitcoin=old.bitcoinCurrency!=='USD';
     const retiredWallets=retiredCurrencies.filter(c=>balance(old,c)>0);
-    if(old.friendNotes===undefined&&old.expenseStart===undefined&&old.impulseDue===undefined&&old.saleHistoryVersion===1&&Number.isSafeInteger(old.realizedKRW)&&!needsListings&&!changingBitcoin&&!retiredWallets.length&&!old.orders.some((qty,i)=>blockedBuy(i,qty))&&credit===old.credit&&old.weekendLog&&Number.isSafeInteger(old.cashSequence))return old.nyangUnits?old:upgradeCoinUnits(old);
+    if(old.friendNotes===undefined&&old.expenseStart===undefined&&old.impulseDue===undefined&&old.saleHistoryVersion===1&&Number.isSafeInteger(old.realizedKRW)&&!needsListings&&!changingBitcoin&&!retiredWallets.length&&!old.orders.some((qty,i)=>blockedBuy(i,qty))&&credit===old.credit&&old.weekendLog&&Number.isSafeInteger(old.cashSequence))return upgradeShareUnits(old);
     const upgraded={...old,credit,weekendLog:old.weekendLog??[],cashSequence:old.cashSequence??0};
     delete upgraded.friendNotes;
     delete upgraded.expenseStart;
@@ -482,7 +531,7 @@ export function upgrade(saved){
     }
     if(upgraded.saleHistoryVersion!==1||!Number.isSafeInteger(upgraded.realizedKRW))restoreSaleHistory(upgraded);
     const supported=migrateMarketSupport(upgraded,changingBitcoin,retiredWallets);
-    return supported.nyangUnits?supported:upgradeCoinUnits(supported);
+    return upgradeShareUnits(supported);
   }
   const s={...initial(),...old,version:3,bitcoinCurrency:'USD',cash:oldToWon(old.cash),wallets:freshWallets(),cursor:old.phase==='closed'?288:old.cursor||0,
     holdings:zeroes(),costs:zeroes(),costsKRW:zeroes(),basisEstimated:flags(),orders:zeroes(),ordered:flags(),orderPrices:blanks(),
@@ -921,6 +970,6 @@ export function loadable(s){
     finite(s.mentalConnectionReduction)&&s.mentalConnectionReduction>=0&&s.mentalConnectionReduction<=baseDecayRate);
   const validLegacyDebit=spending===undefined||!!spending&&Number.isSafeInteger(spending.day)&&spending.day<=s.day&&
     Number.isSafeInteger(spending.total)&&spending.total>=0;
-  return !modern||validHomePetRecovery(s)&&validHomeGift(s.homeGift,s.day)&&validLegacyDebit&&validMentalFocus(s)&&validActivity&&validMentalClock&&validMentalBuff&&validMentalRecovery&&validMentalConnection&&validConnectionReduction&&
+  return !modern||validHomePetRecovery(s)&&validHomeGift(s.homeGift,s.day)&&validMouseCatches(s)&&validLegacyDebit&&validMentalFocus(s)&&validActivity&&validMentalClock&&validMentalBuff&&validMentalRecovery&&validMentalConnection&&validConnectionReduction&&
     loadableCredit(s.credit,live)&&loadableLoanDesk(s.loanDesk)&&arr(s.costs,v=>finite(v)&&v>=0)&&arr(s.costsKRW,v=>finite(v)&&v>=0)&&arr(s.basisEstimated,v=>typeof v==='boolean')&&arr(s.ordered,v=>typeof v==='boolean');
 }

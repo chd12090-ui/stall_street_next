@@ -9,7 +9,7 @@ import {legacyRitualOrphan,sharedRitualRepairDue} from '../game/game-progress.mj
 import {sharedRituals} from '../game/ritual-room.mjs';
 import {ritualQuote,ritualUsedToday} from '../game/ritual.mjs';
 import {CompanyMark,Select} from './exchange-controls.jsx';
-import {HelpButton} from './controls.jsx';
+import {TermHelp} from './controls.jsx';
 import {PetTarget} from './petting.jsx';
 
 const targets=stocks.filter(asset=>ritualTarget(asset.code));
@@ -107,36 +107,10 @@ function RitualStage({started,finished,canPet,sound,prepareDance}) {
 }
 
 function OfferingTerms({offer,chance,recorded}){
-  const [open,setOpen]=useState(null);
-  const anchor=useRef(null);
-  useEffect(()=>{
-    if(!open)return;
-    const trigger=anchor.current;
-    const outside=event=>{if(!trigger.parentElement?.contains(event.target))setOpen(null);};
-    function escape(event){
-      if(event.key==='Escape'){setOpen(null);trigger.focus({preventScroll:true});}
-    }
-    document.addEventListener('pointerdown',outside);
-    document.addEventListener('focusin',outside);
-    document.addEventListener('keydown',escape);
-    return ()=>{
-      document.removeEventListener('pointerdown',outside);
-      document.removeEventListener('focusin',outside);
-      document.removeEventListener('keydown',escape);
-    };
-  },[open]);
-  function term(id,label,value,note){
-    const active=open===id,hintId='ritual-hint-'+id;
-    return <div><dt>{label}
-      <HelpButton className="ritual-help" aria-label={label+' 설명'} aria-expanded={active} aria-controls={hintId}
-        aria-describedby={active?hintId:undefined} onClick={event=>{anchor.current=event.currentTarget;setOpen(active?null:id);}}/>
-      <span className="ritual-hint" id={hintId} role="note" hidden={!active}>{note}</span>
-    </dt><dd>{value}</dd></div>;
-  }
+  const costNote=recorded?'결제할 때 확정된 금액이야.':fmtMoney(ritualBaseCost)+' + 총자산의 '+ritualCostPercent+'% + 선택한 회사 시가총액의 '+ritualMarketCapPercent+'%';
   return <dl className="ritual-terms">
-    {term('cost','제물',fmtMoney(offer.cost),recorded?'결제할 때 확정된 금액이야.':
-      fmtMoney(ritualBaseCost)+' + 총자산의 '+ritualCostPercent+'% + 선택한 회사 시가총액의 '+ritualMarketCapPercent+'%')}
-    {term('mental','정신력',ritualPercent(offer.mental),'보유 정신력을 모두 써.')}
+    <div><dt><TermHelp label="제물" description={costNote}/></dt><dd>{fmtMoney(offer.cost)}</dd></div>
+    <div><dt><TermHelp label="정신력" description="보유 정신력을 모두 써."/></dt><dd>{ritualPercent(offer.mental)}</dd></div>
     <div><dt>성공 확률</dt><dd>{chance}%</dd></div>
     <div><dt>가격 충격</dt><dd>{maximumImpact}</dd></div>
   </dl>;

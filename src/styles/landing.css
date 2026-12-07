@@ -90,7 +90,7 @@
 .room-width-picker .dropdown{min-inline-size:84px;font-variant-numeric:tabular-nums}
 .room-panel p{color:var(--px-muted);font:500 var(--body-size)/1.5 var(--ui);margin:6px 0 14px;word-break:keep-all}
 .room-field{display:grid;gap:6px;margin:var(--page-gutter) 0 0;color:var(--px-ink);font-size:var(--body-size);font-weight:700}
-.room-field small{color:var(--px-muted);font-weight:500}
+.room-panel .room-settings-hint{margin:10px 0 0;font-size:var(--type-note)}
 .room-field input{
   width:100%;padding:9px 11px;min-height:var(--control-regular);border:1px solid var(--px-line);border-radius:0;
   color:var(--px-ink);background:var(--control-paper);font:500 var(--type-lead)/1.35 var(--ui);scroll-margin-block:10px

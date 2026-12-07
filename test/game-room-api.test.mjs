@@ -123,20 +123,20 @@ test('51 percent records the first room victory when the holding is synced',asyn
   const owner=await host(),friend=await join(newGuest(),owner.room,'금고냥');
   const claim={action:'claim'};
   await start(owner);
-  await syncCompanyPosition(owner,2_039_999);
+  await syncCompanyPosition(owner,407_999);
   const before=await accepted(call(companyRegister,owner));
   assert.equal(before.victory,null);
   assert.equal(before.chair,null);
   assert.equal((await call(companyRegister,owner,claim)).status,409);
-  await syncCompanyPosition(owner,2_040_000,now+1000);
+  await syncCompanyPosition(owner,408_000,now+1000);
   // Selling before anyone opens the register doesn't change the result.
   await syncCompanyPosition(owner,0,now+2000);
-  await syncCompanyPosition(friend,2_100_000,now+2000);
+  await syncCompanyPosition(friend,420_000,now+2000);
   const view=await accepted(call(companyRegister,friend,undefined,now+2000));
   assert.equal(view.members.find(member=>member.number===1).shares,0);
   assert.equal(view.victory.rule,'majority');
-  assert.equal(view.victory.issued,4_000_000);
-  assert.deepEqual(view.victory.winners,[{id:'member-1',name:view.members[0].nickname,shares:2_040_000}]);
+  assert.equal(view.victory.issued,800_000);
+  assert.deepEqual(view.victory.winners,[{id:'member-1',name:view.members[0].nickname,shares:408_000}]);
   assert.equal(view.chair,null);
   assert.equal((await call(companyRegister,friend,claim,now+2000)).status,409);
   assert.equal((await accepted(call(companyRegister,owner,undefined,now+2000))).chair,'available');
@@ -149,23 +149,23 @@ test('51 percent records the first room victory when the holding is synced',asyn
 test('the entire issued float can elect a plurality, including joint winners on a tie',async()=>{
   const owner=await host(),friend=await join(newGuest(),owner.room,'금고냥'),third=await join(newGuest(),owner.room,'소액냥');
   await start(owner);
-  await syncCompanyPosition(owner,1_960_000);
-  await syncCompanyPosition(friend,1_240_000);
-  await syncCompanyPosition(third,799_999);
+  await syncCompanyPosition(owner,392_000);
+  await syncCompanyPosition(friend,248_000);
+  await syncCompanyPosition(third,159_999);
   assert.equal((await accepted(call(companyRegister,owner))).victory,null);
-  await syncCompanyPosition(third,800_000,now+1000);
+  await syncCompanyPosition(third,160_000,now+1000);
   const {victory,chair}=await accepted(call(companyRegister,owner,undefined,now+1000));
   assert.equal(victory.rule,'all-shares');
-  assert.deepEqual(victory.winners.map(winner=>[winner.id,winner.shares]),[['member-1',1_960_000]]);
+  assert.deepEqual(victory.winners.map(winner=>[winner.id,winner.shares]),[['member-1',392_000]]);
   assert.equal(chair,'available');
   assert.equal((await accepted(call(companyRegister,friend,undefined,now+1000))).chair,null);
 
   const secondRoom=await host(),secondFriend=await join(newGuest(),secondRoom.room,'텍스냥');
   await start(secondRoom);
-  await Promise.all([syncCompanyPosition(secondRoom,2_000_000),syncCompanyPosition(secondFriend,2_000_000)]);
+  await Promise.all([syncCompanyPosition(secondRoom,400_000),syncCompanyPosition(secondFriend,400_000)]);
   const joint=(await accepted(call(companyRegister,secondRoom))).victory;
   assert.equal(joint.rule,'all-shares');
-  assert.deepEqual(joint.winners.map(winner=>[winner.id,winner.shares]).sort(),[['member-1',2_000_000],['member-2',2_000_000]]);
+  assert.deepEqual(joint.winners.map(winner=>[winner.id,winner.shares]).sort(),[['member-1',400_000],['member-2',400_000]]);
   assert.equal((await accepted(call(companyRegister,secondRoom,{action:'claim'}))).chair,'claimed');
   assert.equal((await accepted(call(companyRegister,secondFriend))).chair,'available');
   assert.equal((await accepted(call(companyRegister,secondFriend,{action:'claim'}))).chair,'claimed');
@@ -175,7 +175,7 @@ test('the entire issued float can elect a plurality, including joint winners on 
 test('restarting a solo run clears its victory record',async()=>{
   const guest=newGuest(),opened=await accepted(call(rooms,guest,{action:'guest',requestId:crypto.randomUUID()}));
   const solo={...guest,room:opened.code};
-  await syncCompanyPosition(solo,2_040_000);
+  await syncCompanyPosition(solo,408_000);
   assert.equal((await accepted(call(companyRegister,solo))).victory?.rule,'majority');
   assert.equal((await accepted(call(companyRegister,solo,{action:'claim'}))).chair,'claimed');
   const resetId=crypto.randomUUID();

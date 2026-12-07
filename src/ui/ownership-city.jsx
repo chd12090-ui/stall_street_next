@@ -2,6 +2,8 @@ import {memo,useLayoutEffect,useRef} from 'react';
 
 const sceneWidth=216;
 const streetHeight=121;
+const wideStreetWidth=260;
+const wideStreetHeight=233;
 const skySpeed=.23;
 const lightLevels=12;
 const lightFrameMs=125;
@@ -272,6 +274,7 @@ export const OwnershipCity=memo(function OwnershipCity({scrollRef}){
 });
 
 function paintStreet(ctx){
+  const {width,height}=ctx.canvas,edge=(sceneWidth-width)/2;
   const paint=(color,...shapes)=>{
     ctx.fillStyle=color;
     for(const [x,y,w,h] of shapes)ctx.fillRect(x,y,w,h);
@@ -301,10 +304,12 @@ function paintStreet(ctx){
     ctx.globalAlpha=1;
   }
 
+  ctx.save();
+  ctx.translate(-edge,0);
   // The pavement catches the same blue-grey light as the tower glazing.
-  paint('#354a55',[0,59,216,40]);
-  paint('#2d434f',[0,59,216,6],[0,72,216,1],[0,84,216,1]);
-  paint('#3d515a',[0,73,216,1],[0,85,216,1]);
+  paint('#354a55',[edge,59,width,40]);
+  paint('#2d434f',[edge,59,width,6],[edge,72,width,1],[edge,84,width,1]);
+  paint('#3d515a',[edge,73,width,1],[edge,85,width,1]);
   for(let y=63;y<96;y+=2){
     const spread=(y-63)/2;
     for(const x of [44-spread,82-spread/2,134+spread/2,173+spread]){
@@ -312,11 +317,31 @@ function paintStreet(ctx){
     }
   }
   for(const x of [13,203])lightPool(x,78,19,12,.14);
-  paint('#233641',[0,99,216,22]);
-  paint('#647473',[0,95,216,1]);
-  paint('#506467',[0,96,216,3]);
-  paint('#192e3b',[0,99,216,3]);
+  paint('#233641',[edge,99,width,height-99]);
+  paint('#647473',[edge,95,width,1]);
+  paint('#506467',[edge,96,width,3]);
+  paint('#192e3b',[edge,99,width,3]);
   paint('#485c62',[0,114,21,1],[47,114,25,1],[97,114,25,1],[147,114,25,1],[197,114,19,1]);
+
+  if(height>streetHeight){
+    // Keep the original curb and continue the asphalt up to the near sidewalk.
+    paint('#273943',[edge,124,width,38]);
+    paint('#253640',[edge,162,width,40]);
+    paint('#20323c',[edge,200,width,4]);
+    for(const x of [-11,34,79,166,211])paint('#48595d',[x,156,25,2]);
+    for(const x of [12,204])lightPool(x,111,24,11,.10);
+    const crossing=[119,126,135,146,159,174,191];
+    crossing.forEach((y,i)=>{
+      const x=123-i,stripeWidth=26+i*3,stripeHeight=2+Math.floor(i/2);
+      paint('#526466',[x,y,stripeWidth,stripeHeight]);
+      paint('#45575b',[x,y+stripeHeight,stripeWidth,1]);
+    });
+    paint('#556768',[edge,204,width,1]);
+    paint('#3f535b',[edge,205,width,4]);
+    paint('#334852',[edge,209,width,height-209]);
+    paint('#3c5059',[edge,218,width,1],[edge,230,width,1]);
+    for(const x of [-6,31,68,105,142,179,216])paint('#2c414b',[x,209,1,24]);
+  }
 
   // The lobby sits behind the pillars. The edge and canopy cast onto that recess.
   paint('#233843',[22,3,176,58],[194,6,6,53]);
@@ -422,16 +447,18 @@ function paintStreet(ctx){
     paint('#96a99f',[x-4,46,10,1]);
     paint('#b1bdb0',[x-2,46,6,1]);
   }
+  ctx.restore();
 }
 
-export function OwnershipEntrance(){
+export function OwnershipEntrance({wide=false}){
   const street=useRef(null);
+  const width=wide?wideStreetWidth:sceneWidth,height=wide?wideStreetHeight:streetHeight;
   useLayoutEffect(()=>{
     const ctx=street.current.getContext('2d');
     if(ctx)paintStreet(ctx);
-  },[]);
+  },[width,height]);
   return <div className="tower-entrance" aria-hidden="true">
-    <canvas ref={street} width={sceneWidth} height={streetHeight}/>
-    <span className="tower-nameplate">변투지주</span>
+    <canvas ref={street} width={width} height={height}/>
+    <span className="tower-nameplate" style={wide?{insetBlockStart:8.7*streetHeight/height+'%'}:undefined}>변투지주</span>
   </div>;
 }

@@ -12,17 +12,19 @@ const code = 'ABCD2345EFGH6789';
 const gameRoom = {code, nickname: '테스트', mode: 'multiplayer', started: true, participants: 2, host: true};
 const waitingRoom = {...gameRoom, started: false, participants: 1};
 
-function fixture(t, {room = null, search = '', guide = 'done', practice = null} = {}) {
+function fixture(t, {room = null, search = '', guide = 'done', practice = null, lobby = room ? null : 'done'} = {}) {
   let url = new URL('https://stall.example/' + search);
   const restore = Promise.withResolvers();
   const app = Promise.withResolvers();
   const appStarted = Promise.withResolvers();
-  let gameLoads = 0;
+  const gameEntries = [];
+  const lobbyKey = 'lobby-tutorial';
+  const checkpoints = new Map([[code, typeof guide === 'number' ? {page: guide, practice} : guide], [lobbyKey, lobby]]);
   const session = {
     guideRunKey: () => code,
-    getGuideProgress: () => guide,
-    getGuideCheckpoint: () => typeof guide === 'number' ? {page: guide, practice} : guide,
-    saveGuideProgress: (page, key, nextPractice) => { guide = page; practice = nextPractice ?? null; },
+    lobbyTutorialKey: () => lobbyKey,
+    getGuideCheckpoint: key => checkpoints.get(key) ?? null,
+    saveGuideProgress: (page, key, nextPractice) => checkpoints.set(key, page === 'done' ? page : {page, practice: nextPractice}),
     getRoomSession: () => room,
     normalizeRoomCode,
     restoreRoom: () => restore.promise,
@@ -33,7 +35,7 @@ function fixture(t, {room = null, search = '', guide = 'done', practice = null} 
   const gate = createRoomGate(session, {
     readUrl: () => new URL(url),
     replaceUrl: next => { url = next; },
-    loadGame: () => { gameLoads++; appStarted.resolve(); return app.promise; },
+    loadGame: fromLobby => { gameEntries.push(fromLobby); appStarted.resolve(); return app.promise; },
   });
   t.after(gate.dispose);
   function view() {
@@ -41,10 +43,10 @@ function fixture(t, {room = null, search = '', guide = 'done', practice = null} 
     return state.page === 'waiting'
       ? renderView(WaitingRoom, {gate, state, inviteUrl: () => ''})
       : state.page === 'choices'
-        ? renderView(RoomChoices, {gate, state, nickname: '', code: state.invitation})
+        ? renderView(RoomChoices, {gate, state, code: state.invitation})
         : '';
   }
-  return {gate, session, restore, app, appStarted, state: gate.getSnapshot, view, url: () => url, loads: () => gameLoads};
+  return {gate, session, lobbyKey, restore, app, appStarted, state: gate.getSnapshot, view, url: () => url, loads: () => gameEntries.length, gameEntries};
 }
 
 test('the landing stays hidden through automatic room restoration and game initialization', async t => {
@@ -61,16 +63,21 @@ test('the landing stays hidden through automatic room restoration and game initi
   await mounted;
   assert.equal(f.state().page, 'game');
   assert.equal(f.url().hash, '#market/0');
+  assert.deepEqual(f.gameEntries, [false]);
 });
 
 test('the landing exposes the three room choices and the screen-width picker', async t => {
   const f = fixture(t);
   await f.gate.initialize();
   assert.equal(f.state().page, 'choices');
-  assert.match(f.view(), /닉네임 <small>\(최대 6자\)<\/small><\/span><input [^>]*\bname="nickname"/);
+  assert.doesNotMatch(f.view(), /<input\b/);
+  assert.match(f.view(), /닉네임은 친구 탭의 설정에서 바꿀 수 있어\./);
   assert.match(f.view(), /<h2 id="room-heading">게임 시작<\/h2><label class="room-width-picker"><span>가로 크기<\/span>.*role="combobox"[^>]+aria-label="가로 크기".*>자동<\/span>/);
   for (const size of [360,390,412]) assert.ok(f.view().includes('<option value="' + size + '">' + size + 'px</option>'));
   for (const label of ['혼자 봇과 플레이하기', '방 만들기', '참가하기']) assert.ok(f.view().includes('>' + label + '<'), label);
+  f.gate.join();
+  assert.match(f.view(), /<input[^>]*\bname="code"/);
+  assert.equal((f.view().match(/<input\b/g) ?? []).length, 1);
 });
 
 test('the landing appears after the server rejects a previously saved room', async t => {
@@ -97,7 +104,7 @@ test('a rejected room resume clears the stale room button', async t => {
   await f.gate.initialize();
   assert.match(f.view(), /기존 방으로 돌아가기/);
   f.restore.resolve(null);
-  await f.gate.admit('resume', '테스트', '');
+  await f.gate.admit('resume');
   assert.equal(f.state().page, 'choices');
   assert.equal(f.state().room, null);
   assert.equal(f.state().focus, 'primary');
@@ -126,7 +133,7 @@ test('a returning guest enters immediately as a solo player', async t => {
   };
   await f.gate.initialize();
   f.app.resolve();
-  await f.gate.admit('guest', '손님', '');
+  await f.gate.admit('guest');
   assert.deepEqual(actions, ['guest']);
   assert.equal(f.state().page, 'game');
   assert.equal(f.state().focus, 'game');
@@ -134,17 +141,26 @@ test('a returning guest enters immediately as a solo player', async t => {
 
 test('a solo run can resume from the landing while a reset shows the new-game label', async t => {
   const room = {...gameRoom, mode: 'guest', participants: 1};
-  const checkpoint = fixture(t, {room, search: '?lobby=1', guide: 1, practice: restorePractice()});
+  const checkpoint = fixture(t, {room, search: '?lobby=1'});
   await checkpoint.gate.initialize();
   assert.match(checkpoint.view(), />봇과 플레이 이어하기</);
   checkpoint.restore.resolve(room);
-  await checkpoint.gate.admit('guest', '테스트', '');
-  assert.equal(checkpoint.state().page, 'tutorial');
-  assert.equal(checkpoint.state().training.step, 'work');
+  checkpoint.app.resolve();
+  await checkpoint.gate.admit('guest');
+  assert.equal(checkpoint.state().page, 'game');
 
-  const reset = fixture(t, {room, search: '?lobby=1', guide: null});
+  const reset = fixture(t, {room, search: '?tutorial=1', guide: null});
   await reset.gate.initialize();
+  assert.equal(reset.state().page, 'tutorial');
+  assert.equal(reset.state().training.step, 'work');
+  assert.equal(reset.loads(), 0);
+  reset.gate.finishGuide();
   assert.match(reset.view(), />혼자 봇과 플레이하기</);
+  assert.equal(reset.url().search, '?lobby=1');
+  reset.restore.resolve(room);
+  reset.app.resolve();
+  await reset.gate.admit('guest');
+  assert.equal(reset.state().page, 'game');
 });
 
 test('the host can start after a second player joins', async t => {
@@ -167,14 +183,13 @@ test('an invited player stays in the lobby until the host starts the game', asyn
   t.mock.timers.enable({apis: ['setTimeout']});
   const f = fixture(t, {search: '?room=' + code});
   const guest = {...gameRoom, started: false, host: false};
-  f.session.enterRoom = ({action, code: joinedCode}) => {
-    assert.equal(action, 'join');
-    assert.equal(joinedCode, code);
+  f.session.enterRoom = admission => {
+    assert.deepEqual(admission, {action: 'join', code});
     return guest;
   };
   await f.gate.initialize();
   assert.equal(f.state().invitation, code);
-  await f.gate.admit('join', '참가자', code);
+  await f.gate.admit('join', code);
   assert.equal(f.state().page, 'waiting');
   assert.doesNotMatch(f.view(), /data-room-play=/);
   f.session.refreshRoom = () => ({...guest, started: true});
@@ -220,11 +235,11 @@ test('an expired solo save requires a new start choice before creating another g
   f.app.resolve();
   await f.gate.initialize();
   assert.match(f.view(), />봇과 플레이 이어하기</);
-  await f.gate.admit('guest', '손님', '');
+  await f.gate.admit('guest');
   assert.deepEqual(actions, []);
   assert.match(f.view(), /이어 할 게임을 찾지 못했어/);
   assert.match(f.view(), />혼자 봇과 플레이하기</);
-  await f.gate.admit('guest', '손님', '');
+  await f.gate.admit('guest');
   assert.deepEqual(actions, ['guest']);
   assert.equal(f.state().page, 'game');
 });
@@ -235,7 +250,7 @@ test('refresh after correcting an invite code restores the waiting room actually
   await f.gate.initialize();
   assert.equal(f.state().invitation, code);
   f.session.enterRoom = ({code: admitted}) => { assert.equal(admitted, actual.code); return actual; };
-  await f.gate.admit('join', '손님', 'qwer 2345 tyuf 6789');
+  await f.gate.admit('join', 'qwer 2345 tyuf 6789');
   assert.equal(f.state().page, 'waiting');
   assert.equal(f.url().searchParams.get('room'), actual.code);
   const reopened = fixture(t, {room: actual, search: f.url().search});
@@ -245,88 +260,131 @@ test('refresh after correcting an invite code restores the waiting room actually
   assert.equal(reopened.state().room.code, actual.code);
 });
 
-test('first solo admission opens the workshop exercise and skipping loads the game once', async t => {
-  const f = fixture(t, {guide: null, search: '?lobby=1'});
-  f.session.enterRoom = () => ({...gameRoom, mode: 'guest'});
+test('the first visit starts the workshop before admission and skipping opens the room selection', async t => {
+  const f = fixture(t, {guide: null, lobby: null});
+  let admissions = 0;
+  f.session.enterRoom = () => {
+    admissions++;
+    return {...gameRoom, mode: 'guest'};
+  };
   await f.gate.initialize();
-  await f.gate.admit('guest', '치즈냥', '');
+  await f.gate.admit('guest');
   assert.equal(f.state().page, 'tutorial');
-  assert.equal(f.session.getGuideProgress(), 0);
+  assert.equal(admissions, 0);
   assert.equal(f.loads(), 0);
-  assert.equal(f.url().search, '');
-  assert.deepEqual(f.state().training,{version:4,step:'work',pay:0});
-  f.gate.rememberTraining({step:'market',pay:800});
-  assert.deepEqual(f.session.getGuideCheckpoint(),{page:0,practice:{version:4,step:'market',pay:800}});
-  const entering = f.gate.finishGuide();
-  await f.gate.finishGuide();
+  assert.deepEqual(f.state().training, {version:5,step:'work',pay:0});
+  f.gate.rememberTraining({step:'work',pay:80_000});
+  assert.deepEqual(f.session.getGuideCheckpoint(f.lobbyKey), {page:0,practice:{version:5,step:'work',pay:80_000}});
+  f.gate.rememberTraining({step:'market',pay:160_000});
+  assert.deepEqual(f.session.getGuideCheckpoint(f.lobbyKey), {page:0,practice:{version:5,step:'market',pay:160_000}});
+
+  f.gate.finishGuide();
+  f.gate.finishGuide({completed: true});
   f.gate.rememberTraining({step:'work',pay:0});
+  assert.equal(f.state().page, 'choices');
+  assert.equal(f.loads(), 0);
+  assert.equal(f.url().search, '?lobby=1');
+  assert.equal(f.session.getGuideCheckpoint(f.lobbyKey), 'done');
+
   f.app.resolve();
-  await entering;
+  await f.gate.admit('guest');
+  assert.equal(admissions, 1);
   assert.equal(f.state().page, 'game');
-  assert.equal(f.loads(), 1);
-  assert.equal(f.session.getGuideProgress(), 'done');
+  assert.deepEqual(f.gameEntries, [true]);
 });
 
-test('the first guide for an invited player starts after the room has started', async t => {
+test('a first-time invite keeps its code through the tutorial and enters the game after the host starts', async t => {
   t.mock.timers.enable({apis: ['setTimeout']});
-  const f = fixture(t, {guide: null, search: '?room=' + code});
+  const f = fixture(t, {guide: null, lobby: null, search: '?room=' + code});
   f.session.enterRoom = () => ({...waitingRoom, host: false});
   await f.gate.initialize();
-  await f.gate.admit('join', '참가자', code);
+  assert.equal(f.state().page, 'tutorial');
+  f.gate.finishGuide({completed: true});
+  assert.equal(f.state().page, 'choices');
+  assert.equal(f.state().invitation, code);
+  assert.equal(f.state().focus, 'code');
+  assert.equal(f.url().searchParams.get('room'), code);
+  await f.gate.admit('join', code);
   assert.equal(f.state().page, 'waiting');
-  assert.equal(f.session.getGuideProgress(), null);
+  assert.equal(f.loads(), 0);
+
   f.session.refreshRoom = () => ({...gameRoom, host: false});
+  f.app.resolve();
   t.mock.timers.tick(2000);
   await new Promise(setImmediate);
-  assert.equal(f.state().page, 'tutorial');
-  assert.equal(f.session.getGuideProgress(), 0);
-  assert.equal(f.loads(), 0);
+  assert.equal(f.state().page, 'game');
+  assert.deepEqual(f.gameEntries, [true]);
 });
 
-test('unfinished legacy exercises open the new workshop without losing the deep link', async t => {
+test('unfinished legacy exercises open the new workshop and continue to room selection', async t => {
   for(const practice of [null,restorePractice({evidence:'freight'}),{evidence:'freight',qty:2,filled:true}]){
     const f=fixture(t,{guide:2,practice,room:gameRoom,search:'#market/0'});
     f.restore.resolve(gameRoom);
     await f.gate.initialize();
     assert.equal(f.state().page,'tutorial');
-    assert.deepEqual(f.state().training,{version:4,step:'work',pay:0});
-    f.app.resolve();
-    await f.gate.finishGuide();
+    assert.deepEqual(f.state().training,{version:5,step:'work',pay:0});
     assert.equal(f.url().hash,'#market/0');
+    f.gate.finishGuide();
+    assert.equal(f.state().page,'choices');
+    assert.equal(f.url().hash,'');
   }
 });
 
 test('onboarding resumes the exchange or ownership finale and retains the earned wages',async t=>{
-  for(const step of ['invite','market','detail','buy','filled','wait','rise','news','ownership']){
-    const practice={version:4,step,pay:480};
+  for(const step of ['invite','market','detail','buy','filled','wait','rise','news','ownership','reward']){
+    const practice={version:5,step,pay:180_000};
     const f=fixture(t,{guide:0,practice,room:gameRoom});
     f.restore.resolve(gameRoom);
     await f.gate.initialize();
     assert.deepEqual(f.state().training,practice);
   }
+  const old=fixture(t,{guide:0,practice:{version:4,step:'buy',pay:6_000},room:gameRoom});
+  old.restore.resolve(gameRoom);
+  await old.gate.initialize();
+  assert.deepEqual(old.state().training,{version:5,step:'work',pay:60_000});
   const stale=fixture(t,{guide:0,practice:{version:4,step:'rise',pay:0},room:gameRoom});
   stale.restore.resolve(gameRoom);
   await stale.gate.initialize();
-  assert.deepEqual(stale.state().training,{version:4,step:'work',pay:0});
+  assert.deepEqual(stale.state().training,{version:5,step:'work',pay:0});
 });
 
-test('a fresh run restored through a deep link also shows onboarding', async t => {
-  const f = fixture(t, {guide: null, room: gameRoom, search: '#market/0'});
-  f.restore.resolve(gameRoom);
+test('the saved tutorial resumes before room selection on reload', async t => {
+  const practice = {version:5,step:'work',pay:80_000};
+  const f = fixture(t, {lobby:{page:0,practice}});
   await f.gate.initialize();
   assert.equal(f.state().page, 'tutorial');
-  assert.equal(f.state().training.step,'work');
-  f.app.resolve();
-  await f.gate.finishGuide();
-  assert.equal(f.url().hash, '#market/0');
+  assert.deepEqual(f.state().training, practice);
+  assert.equal(f.loads(), 0);
 });
 
-test('starting at the end of the guide opens home even after entering through a deep link', async t => {
-  const f=fixture(t,{guide:null,room:gameRoom,search:'#market/0'});
-  f.restore.resolve(gameRoom);
+test('finishing after reset saves the pre-room reward even when a different room is chosen', async t => {
+  const f = fixture(t, {guide:null, room:gameRoom, search:'?tutorial=1#market/0'});
   await f.gate.initialize();
+  const solo = {...gameRoom, mode:'guest', code:'QWER2345TYUF6789', participants:1};
+  const saved = [];
+  const saveGuideProgress = f.session.saveGuideProgress;
+  f.session.saveGuideProgress = (page,key,value) => {
+    saved.push({page,key,value});
+    saveGuideProgress(page,key,value);
+  };
+
+  f.gate.finishGuide({completed:true});
+
+  assert.deepEqual(saved, [{page:'done',key:f.lobbyKey,value:{reward:true}}]);
+  assert.equal(f.state().page, 'choices');
+  assert.equal(f.state().room, gameRoom);
+  assert.equal(f.url().search, '?lobby=1');
+  assert.equal(f.url().hash, '');
+  assert.equal(f.loads(), 0);
+  assert.equal(f.state().focus, 'resume');
+  assert.match(f.view(), />기존 방으로 돌아가기</);
+
+  f.session.enterRoom = () => solo;
   f.app.resolve();
-  await f.gate.finishGuide({home:true});
-  assert.equal(f.state().page,'game');
-  assert.equal(f.url().hash,'#home');
+  await f.gate.admit('guest');
+  assert.equal(f.state().page, 'game');
+  assert.equal(f.state().room, solo);
+  assert.equal(f.url().search, '');
+  assert.deepEqual(f.gameEntries, [true]);
+  assert.equal(saved.length, 1);
 });

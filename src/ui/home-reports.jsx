@@ -1,18 +1,18 @@
 import React from 'react';
 import {dayLabel} from '../game/clock-calendar.mjs';
-import {mentalBurdenCap, mentalDebtBurdenCap, mentalConnectionReduction, estimatedDepositInterest, creditStatus} from '../game/market.mjs';
+import {estimatedDepositInterest, creditStatus} from '../game/market.mjs';
 import {benefitPercent, scoreLabel, sheetValues} from '../game/mental-sheet.mjs';
-import {bingoReductions} from '../game/fortune-rules.mjs';
 import {mentalBenefits} from '../game/mental-rules.mjs';
 import {closedAmounts, reviewValues} from '../game/day-report.mjs';
 import {homeGiftIncome} from '../game/home-gift.mjs';
+import {stallMouseIncome} from '../game/stall-mouse.mjs';
 import {workshopPayroll} from '../game/workshop-wages.mjs';
 import {dailySalary} from '../game/salary-negotiation.mjs';
 import {activityValue} from '../game/investment-activity.mjs';
 import {deskLoanBalance} from '../game/loan-desk.mjs';
 import {recordedDepositInterest, recordedWageDeposits} from '../game/living.mjs';
 import {fmtMoney,stocks} from '../game/world.mjs';
-import {Icon,LabDialog,TermHelp} from './controls.jsx';
+import {HelpRows,Icon,LabDialog,TermHelp} from './controls.jsx';
 import {Select} from './exchange-controls.jsx';
 import {MentalBrain} from './home-art.jsx';
 import {MentalRecovery} from './mental-recovery.jsx';
@@ -27,17 +27,17 @@ function MentalField({name,value}) {
   return <span data-mental-field={name}>{value}</span>;
 }
 
-function MentalCalculation({values}) {
-  const capNote=cap=>'최대 '+cap+'p야. 순자산이 0 이하면 상한을 써.';
-  return <TermHelp label="시간당 정신력 변화 계산" iconOnly>
-    <span className="lab-calculation">
-      <span><strong>기본 정신력 소모 {values.base}</strong> 다른 효과를 적용하기 전의 시간당 변화야.</span>
-      <span><strong>투자 영향 {values.investment}</strong> 당일 순손실 ÷ 순자산 × 기본 소모. 실현손익과 평가손익 변동, 배당을 합쳐 손실일 때만 적용해. {capNote(mentalBurdenCap)}</span>
-      <span><strong>대출 부담 {values.debt}</strong> 은행과 대부 잔액 ÷ 순자산 × 기본 소모. {capNote(mentalDebtBurdenCap)}</span>
-      <span><strong>접속 버프 {values.connection}</strong> 게임 화면을 보는 동안 시간당 소모가 {mentalConnectionReduction}p 줄어.</span>
-      {values.avatar&&<span><strong>아바타 버프 {values.avatar}</strong> 착용한 고양이의 효과야.</span>}
-      <span><strong>운세뽑기 {values.fortune}</strong> 빙고가 0·1·2·3줄이면 시간당 총소모가 각각 {bingoReductions.join('·')}% 줄어. 자정까지 적용돼.</span>
-    </span>
+function MentalRateHelp({values}) {
+  const factors=[
+    ['기본 소모',values.base],
+    ['투자 영향',values.investment,'오늘 투자에서 손해를 보면 더 줄어.'],
+    ['대출 부담',values.debt,'대출이 남아 있으면 더 줄어.'],
+    ['접속 버프',values.connection,'게임 화면을 보는 동안 소모를 줄여.'],
+    ['아바타 버프',values.avatar],
+    ['운세 뽑기',values.fortune,'빙고 효과는 자정까지 이어져.'],
+  ];
+  return <TermHelp label="시간당 정신력 변화" iconOnly>
+    <HelpRows rows={factors.filter(([,value])=>value!==null)}/>
   </TermHelp>;
 }
 
@@ -82,7 +82,7 @@ export function MentalBody({state,onRecover}) {
           <span>{values.rateCaption}</span><span className="lab-rate-reading"><b>
             {values.rateDirection&&<i className="lab-rate-arrow" data-direction={values.rateDirection} aria-hidden="true"/>}
             {field('rate')}
-          </b><MentalCalculation values={values}/></span>
+          </b><MentalRateHelp values={values}/></span>
         </div>
       </div>
     </div>
@@ -107,7 +107,7 @@ export function DaySlip({title, date, tag, leading, centered=false, focusHeading
 }
 
 export function DayReview({state}) {
-  const {otherExpenses,rehabilitation,giftIncome,workshopDeposited,values}=reviewValues(state);
+  const {otherExpenses,rehabilitation,giftIncome,mouseIncome,workshopDeposited,values}=reviewValues(state);
   const field=name=><span data-day-field={name}>{values[name]}</span>;
   return <div className="day-summary">
     <dl className="day-balance">
@@ -116,21 +116,16 @@ export function DayReview({state}) {
     </dl>
     <section className="day-midnight" aria-label="예상 정산">
       <dl className="day-cash-flow">
-        <Line data-day-extra="" label={<TermHelp label="지출">
-          {otherExpenses.length?<>오늘 빠져나간 금액이야.
-            <span className="day-extra-items">{otherExpenses.map(([name,amount])=><span key={name}>{name}<b>{won(-amount)}</b></span>)}</span>
-          </>:<>오늘 지출은 0원이야. 설비 강화, 직원 고용, 살굿, 암시장 구매, 보고서 발급, 협박, 환전 비용, 납부한 대출 이자가 여기에 들어가.</>}
+        <Line data-day-extra="" label={<TermHelp label="지출" description="오늘 기록된 지출이 없어.">
+          {otherExpenses.length>0?<HelpRows rows={otherExpenses.map(([name,amount])=>[name,won(-amount)])}/>:null}
         </TermHelp>}>{field('extra')}</Line>
         {rehabilitation>0&&<Line label="받은 회생 지원금">{field('rehabilitation')}</Line>}
         {giftIncome>0&&<Line label="선물 상자 입금">{field('giftIncome')}</Line>}
+        {mouseIncome>0&&<Line label="쥐 잡기 보상">{field('mouseIncome')}</Line>}
         {workshopDeposited>0&&<Line label="받은 작업 성과급">{field('workshopDeposited')}</Line>}
-        <Line label={<TermHelp label="예금 이자 입금 예정">자정 직전 원화 잔액에 그날의 일 이자율을 곱해 입금해.</TermHelp>}>{field('interest')}</Line>
-        <Line label={<TermHelp label="고정급 입금 예정">
-          게임 시각 00:00에 들어오는 일 고정급이야. 급여 협상에서 합의한 금액이 반영돼.
-        </TermHelp>}>{field('income')}</Line>
-        <Line label={<TermHelp label="성과급 입금 예정">
-          하청 수입은 게임 시각 00:00에 들어와. 직접 조립해서 번 성과급은 작업을 마칠 때 바로 들어와.
-        </TermHelp>}>{field('workshopPay')}</Line>
+        <Line label={<TermHelp label="예금 이자 입금 예정" description="자정 직전 원화 잔액에 이자가 붙어."/>}>{field('interest')}</Line>
+        <Line label={<TermHelp label="고정급 입금 예정" description="일 고정급은 자정에 들어와."/>}>{field('income')}</Line>
+        <Line label={<TermHelp label="성과급 입금 예정" description="하청 수입은 자정에, 직접 번 성과급은 작업을 마칠 때 들어와."/>}>{field('workshopPay')}</Line>
       </dl>
       <dl className="day-cash-flow day-net"><Line label="예상 합계">{field('net')}</Line></dl>
     </section>
@@ -181,7 +176,7 @@ function SettlementDate({state,row}){
 }
 
 function ClosedReport({row,amounts,spending}) {
-  const {bill,refund,dividends,rehabilitation,giftIncome,repayment,bankInterest,deskInterest,sales}=amounts;
+  const {bill,refund,dividends,rehabilitation,giftIncome,mouseIncome,repayment,bankInterest,deskInterest,sales}=amounts;
   const bondInterest=(row.dividends??[]).reduce((sum,r)=>sum+(stocks[r.i]?.bond?r.amountKRW:0),0);
   const bank=row.credit,desk=row.loanDesk,conversions=bill?.conversions??[],wages=recordedWageDeposits(bill);
   return <><ReportSection title="소득 및 저축">
@@ -189,12 +184,13 @@ function ClosedReport({row,amounts,spending}) {
       {wages.length?wages.map(({type,title,amount})=><Line key={type} label={title}>{won(amount)}</Line>):
         <Line label="입금 내역">기록 없음</Line>}
     </ReportSection>
-    {(dividends>0||refund>0||rehabilitation>0||giftIncome>0)&&<ReportSection title="기타 입금">
+    {(dividends>0||refund>0||rehabilitation>0||giftIncome>0||mouseIncome>0)&&<ReportSection title="기타 입금">
       {dividends>bondInterest&&<Line label="받은 배당금 (원화로)">{won(dividends-bondInterest)}</Line>}
       {bondInterest>0&&<Line label="받은 채권 이자 (원화로)">{won(bondInterest)}</Line>}
       {refund>0&&<Line label="식비 환급">{won(refund)}</Line>}
       {rehabilitation>0&&<Line label="회생 지원금">{won(rehabilitation)}</Line>}
       {giftIncome>0&&<Line label="선물 상자 입금">{won(giftIncome)}</Line>}
+      {mouseIncome>0&&<Line label="쥐 잡기 보상">{won(mouseIncome)}</Line>}
     </ReportSection>}
     <ReportSection title="소비">
       {spending.map(([label,amount])=><Line key={label} label={label}>{won(amount)}</Line>)}
@@ -220,8 +216,9 @@ export function SettlementSummary({state,day,notices=[],detailed=false}) {
   const row=state.history.find(record=>record.day===day)??state.history.at(-1);
   const amounts=row?closedAmounts(state,row):null;
   const spending=amounts?settlementSpending(amounts):[];
+  const irregularIncome=amounts?amounts.giftIncome+amounts.mouseIncome:0;
   const income=Number.isFinite(amounts?.bill?.income)?
-    amounts.bill.income+recordedDepositInterest(amounts.bill)+amounts.giftIncome:amounts?.giftIncome||undefined;
+    amounts.bill.income+recordedDepositInterest(amounts.bill)+irregularIncome:irregularIncome||undefined;
   const leading=row?<SettlementDate state={state} row={row}/>:<span className="day-slip-date">{dayLabel(state)}</span>;
   const pastNotices=row?(state.intimidationNotices??[]).filter(notice=>notice.day===row.day&&!notices.some(current=>current.id===notice.id)):[];
   const visibleNotices=[...notices,...pastNotices];
@@ -245,11 +242,12 @@ export function SettlementSummary({state,day,notices=[],detailed=false}) {
 
 function OpenReport({state}) {
   const {total,deposited}=workshopPayroll(state);
-  const giftIncome=homeGiftIncome(state,state.day);
+  const giftIncome=homeGiftIncome(state,state.day),mouseIncome=stallMouseIncome(state,state.day);
   return <>
     <ReportSection title="오늘 내역">
       {deposited>0&&<Line label="받은 작업 성과급">{won(deposited)}</Line>}
       {giftIncome>0&&<Line label="선물 상자 입금">{won(giftIncome)}</Line>}
+      {mouseIncome>0&&<Line label="쥐 잡기 보상">{won(mouseIncome)}</Line>}
       <Line label="예금 이자 입금 예정">{won(estimatedDepositInterest(state))}</Line>
       <Line label="고정급 입금 예정">{won(dailySalary(state))}</Line>
       <Line label="성과급 입금 예정">{won(total-deposited)}</Line>

@@ -62,19 +62,13 @@
 }
 .salary-terms>div,.salary-comparison>div{min-width:0}
 .salary-terms :is(label,.salary-chance-label){display:flex;align-items:center;min-height:24px;color:var(--salary-muted);font-weight:var(--control-label-weight)}
-.salary-probability{position:relative}
-.salary-chance-label{gap:1px;word-break:keep-all}
-.salary-help{
-  flex:none;display:grid;place-items:center start;width:24px;height:24px;
-  padding:0 0 0 2px;border:0;background:transparent;color:var(--salary-brass);cursor:pointer
+.salary-chance-label{
+  --help-border:var(--salary-edge);--help-background:var(--salary-field);
+  --help-text:var(--salary-ink);--help-muted:var(--salary-muted);--help-shadow:#131b1c;
+  gap:1px;word-break:keep-all
 }
-.salary-help:focus-visible{outline:2px solid var(--salary-focus);outline-offset:-2px}
-.salary-chance-hint{
-  position:absolute;z-index:1;inset-inline-end:0;bottom:calc(100% + 3px);padding:6px 9px;
-  border:1px solid var(--salary-edge);background:var(--salary-field);color:var(--salary-ink);
-  box-shadow:2px 2px #131b1c;font-size:var(--body-size);white-space:nowrap
-}
-.salary-terms :is(output,strong){display:block;margin-top:2px;font:normal var(--page-title)/1.3 var(--pixel)}
+.salary-chance-label .help-button{color:var(--salary-brass)}
+.salary-terms>div>:is(output,strong){display:block;margin-top:2px;font:normal var(--page-title)/1.3 var(--pixel)}
 .salary-terms output{color:var(--salary-brass)}
 .salary-scale{min-width:0;margin-block-start:-6px}
 #salary-rate{
