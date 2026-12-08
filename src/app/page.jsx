@@ -1,6 +1,7 @@
 import GameRoot from '@/components/GameRoot';
 
 export default function Page() {
-  // 똥d asdads asdasd
+  // HI nice
+
   return <GameRoot />;
 }
