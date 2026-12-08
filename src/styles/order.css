@@ -1,0 +1,112 @@
+#overlay[data-dialog="trade"]{padding:0;background:var(--color-bg)}
+:is(#overlay .trade-screen,.trade-screen[data-guided-order]){
+  --trade-accent:var(--color-rise);
+  display:flex;flex-direction:column;
+  height:100%;max-height:none;overflow:hidden;padding:var(--screen-safe-top) 0 0;border:0;box-shadow:none;
+  background:var(--color-bg);color:var(--color-text);animation:none
+}
+#overlay .trade-screen[data-side="sell"]{--trade-accent:var(--color-fall)}
+#frame .trade-heading{
+  display:grid;flex:none;grid-template-columns:var(--control-regular) minmax(0,1fr) var(--control-regular);
+  padding-inline:var(--page-gutter)
+}
+.trade-heading .detail-back{color:var(--px-muted)}
+.trade-body{
+  display:flex;flex:1 1 auto;flex-direction:column;gap:10px;min-height:0;overflow:auto;
+  padding:6px var(--page-gutter) 14px;scrollbar-width:thin;overscroll-behavior:contain
+}
+.trade-quote{
+  display:grid;justify-items:center;gap:1px;min-width:0;
+  font:400 var(--body-size)/1.25 var(--ui);font-variant-numeric:tabular-nums;text-align:center
+}
+.trade-quote h2{
+  max-width:100%;margin:0;font:inherit;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.trade-quote-values{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap}
+.trade-quote small{font-size:var(--type-note)}
+.trade-rise{color:var(--color-rise)}
+.trade-fall{color:var(--color-fall)}
+.trade-even{color:var(--color-text-muted)}
+.trade-switch{--switch-track:var(--color-primary-subtle);border:1px solid var(--color-border)}
+.trade-switch::before{background:var(--control-active);border-color:var(--control-active)}
+.trade-switch button{
+  min-height:38px;padding:4px 6px;color:var(--color-text-muted);font-size:var(--body-size);font-weight:650
+}
+.trade-switch button[aria-pressed=true]{color:var(--color-white)}
+.trade-switch button:disabled{opacity:.45}
+:is(.trade-modes,.trade-quantity-switch){justify-self:start;min-block-size:var(--control-compact)}
+:is(.trade-modes,.trade-quantity-switch) button{padding:3px 9px;font-size:var(--type-note);white-space:nowrap}
+.trade-quantity-switch{grid-template-columns:auto repeat(3,minmax(0,1fr));max-width:100%}
+.trade-quantity-switch button:disabled{opacity:.55;cursor:default}
+.trade-fields{border:1px solid var(--color-divider)}
+.trade-card{display:grid;gap:6px;padding:8px 10px 10px}
+.trade-card+.trade-card{border-block-start:1px solid var(--color-divider)}
+.trade-auto-fx{
+  position:relative;display:flex;align-items:center;align-self:flex-start;gap:6px;
+  min-block-size:var(--control-compact);margin-block-start:-4px;
+  font-size:var(--body-size);color:var(--color-text);cursor:pointer
+}
+.trade-auto-fx-mark{
+  display:grid;place-items:center;inline-size:16px;block-size:16px;
+  color:var(--control-on-active);border:1px solid var(--control-border);background:var(--control-paper)
+}
+.trade-auto-fx-mark .ico{--is:12px;visibility:hidden}
+.trade-auto-fx input:checked+.trade-auto-fx-mark{border-color:var(--control-active);background:var(--control-active)}
+.trade-auto-fx input:checked+.trade-auto-fx-mark .ico{visibility:visible}
+.trade-auto-fx input:focus-visible+.trade-auto-fx-mark{outline:2px solid var(--focus-ring);outline-offset:2px}
+.trade-quantity-value{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px;min-width:0}
+#order-max{color:#626262;font-size:var(--type-note);font-weight:400;font-variant-numeric:tabular-nums}
+.trade-cancel{
+  min-height:28px;padding:2px 4px;color:var(--color-text-muted);font-size:var(--type-note);
+  font-weight:650;text-decoration:underline;text-underline-offset:3px
+}
+.trade-input-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px}
+.trade-number{
+  display:flex;align-items:baseline;min-width:0;max-width:100%;
+  font:700 clamp(19px,calc(5.4 * var(--game-vw)),22px)/1.35 var(--ui);letter-spacing:-.02em;font-variant-numeric:tabular-nums
+}
+/* Measure the displayed digits and punctuation in the input font so the unit follows the caret. */
+.trade-input-width{position:relative;min-width:12px;padding-inline-end:1px;overflow:hidden;white-space:pre}
+.trade-input-width>span{visibility:hidden}
+.trade-number input{
+  position:absolute;inset:0;width:100%;height:100%;padding:0;
+  border:0;border-radius:0;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;font-variant-numeric:inherit
+}
+.trade-number input:focus-visible{outline:0;box-shadow:inset 0 -2px var(--color-focus)}
+.trade-unit{flex:none;white-space:nowrap}
+.trade-stepper{display:flex;gap:5px}
+#frame .trade-card .ui-control{--control-fill:var(--color-primary-subtle);border:0}
+#frame .trade-stepper .ui-control{
+  inline-size:var(--control-regular);min-block-size:var(--control-compact);font-size:18px;line-height:1
+}
+@media (hover:hover){
+  .trade-switch button:enabled[aria-pressed=false]:hover{color:var(--color-text)}
+  :is(.trade-modes,.trade-quantity-switch) button:enabled[aria-pressed=false]:hover{background:var(--color-hover)}
+}
+.trade-pending{
+  display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;
+  border-bottom:1px solid var(--color-divider);color:var(--color-text-muted);font-size:var(--type-note)
+}
+.trade-estimate{display:grid;gap:6px;margin:0;font-size:var(--body-size);font-variant-numeric:tabular-nums}
+.trade-estimate>div,.trade-total{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.trade-estimate dt,.trade-total dt{color:var(--color-text-muted)}
+.trade-estimate dd,.trade-total dd{margin:0;font-weight:650;text-align:end;overflow-wrap:anywhere}
+.trade-total-panel{
+  display:grid;gap:6px;padding-block-start:9px;
+  border-top:1px dashed var(--color-divider)
+}
+.trade-total{margin:0;font-size:var(--body-size);font-variant-numeric:tabular-nums}
+.trade-total dd{font-size:var(--section-title);font-weight:750}
+.trade-message{margin:0;color:var(--color-rise);font-size:var(--type-note);font-weight:650}
+.trade-footer{
+  display:grid;flex:none;gap:clamp(16px,3dvh,24px);
+  padding:0 var(--page-gutter) var(--screen-bottom)
+}
+.trade-review{display:grid;gap:10px;max-height:42dvh;overflow:auto;scrollbar-width:thin}
+#frame .trade-submit.ui-control{
+  --control-fill:var(--trade-accent);--control-edge:var(--trade-accent);--control-text:var(--color-white);
+  width:100%;font-size:15px;font-weight:700
+}
+@media (max-height:540px){
+  .trade-total-panel{padding-block-start:6px}
+}

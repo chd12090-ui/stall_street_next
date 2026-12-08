@@ -1,0 +1,82 @@
+.subcontract-page{font:normal var(--body-size)/1.45 var(--ui)}
+.subcontract-scene{
+  flex:none;display:grid;grid-template-areas:"scene";min-width:0;
+  background:#39443a
+}
+.subcontract-heading{
+  grid-area:scene;align-self:start;z-index:1;min-width:0;
+  padding:var(--screen-safe-top) var(--page-gutter) 0;
+  text-shadow:1px 2px #303930
+}
+.subcontract-heading h1{white-space:nowrap}
+.subcontract-heading .detail-back:is(:hover,:active){background:#35423b}
+.subcontract-wallet{
+  display:inline-flex;align-items:center;gap:5px;color:var(--upgrade-accent);font-weight:700;
+  white-space:nowrap
+}
+.subcontract-wallet .ico{--is:15px;filter:drop-shadow(1px 1px #303930)}
+.subcontract-room{
+  grid-area:scene;display:block;width:100%;height:auto;
+  margin-top:max(0px,calc(var(--screen-safe-top) - 44px));
+  image-rendering:pixelated;pointer-events:none
+}
+.subcontract-room :is(.packing-paw,.packing-head,.sorting-head,.sorting-paw,.sorting-nut,.inspection-tail,.inspection-head){
+  animation-duration:var(--crew-beat);animation-timing-function:steps(1,end);animation-iteration-count:infinite
+}
+.packing-paw{animation-name:packing-press}
+.packing-right{animation-delay:calc(var(--crew-beat) * -.5)}
+.packing-head{animation-name:packing-nod}
+@keyframes packing-press{
+  0%,50%,100%{transform:translateY(0)}15%,40%{transform:translateY(2px)}65%,85%{transform:translateY(-2px)}
+}
+@keyframes packing-nod{
+  0%,50%,100%{transform:translateY(0)}15%,65%{transform:translateY(1px)}
+}
+.sorting-head{animation-name:sorting-watch}
+.sorting-paw{animation-name:sorting-swat}
+.sorting-nut{animation-name:sorting-roll}
+@keyframes sorting-watch{
+  0%,70%,100%{transform:translate(0,0)}24%,50%{transform:translate(-2px,1px)}
+}
+@keyframes sorting-swat{
+  0%,46%,100%{transform:translate(0,0)}12%{transform:translate(1px,-2px)}
+  24%{transform:translate(-5px,0)}34%{transform:translate(-3px,0)}
+}
+@keyframes sorting-roll{
+  0%,93%,100%{transform:translateX(0)}24%{transform:translateX(-3px)}
+  30%{transform:translateX(-6px)}37%,55%{transform:translateX(-8px)}
+  66%{transform:translateX(-7px)}78%{transform:translateX(-5px)}86%{transform:translateX(-2px)}
+}
+.inspection-head{animation-name:inspection-sniff}
+.inspection-tail{animation-name:inspection-tail-flick}
+@keyframes inspection-sniff{
+  0%,75%,100%{transform:none}17%{transform:translate(-2px,2px)}
+  32%,54%{transform:translate(-5px,6px)}44%{transform:translate(-4px,4px)}64%{transform:translate(-2px,3px)}
+}
+@keyframes inspection-tail-flick{
+  0%,48%,100%{transform:translateX(0)}55%,67%{transform:translateX(2px)}61%{transform:translateX(-1px)}
+}
+.shelf-sleeper{animation:shelf-breathe 4.8s steps(1,end) infinite}
+@keyframes shelf-breathe{0%,68%,100%{transform:translateY(0)}32%{transform:translateY(-1px)}}
+.subcontract-embers{animation:subcontract-kiln 3.6s steps(1,end) infinite}
+@keyframes subcontract-kiln{0%,76%,100%{opacity:.72}31%,85%{opacity:1}53%{opacity:.86}}
+/* Parcels travel one belt width on the scene's native pixel grid. */
+.subcontract-parcel{animation:subcontract-dispatch var(--dispatch-period) steps(208,end) infinite}
+@keyframes subcontract-dispatch{to{transform:translateX(208px)}}
+@media(prefers-reduced-motion:reduce){
+  .subcontract-room *{animation-play-state:paused}
+}
+.subcontract-management{padding-block-end:var(--page-bottom)}
+.subcontract-income{display:flex;align-items:baseline;justify-content:space-between;gap:4px 8px;flex-wrap:wrap}
+.subcontract-income dt{color:var(--upgrade-muted)}
+.subcontract-income strong{color:var(--upgrade-accent);font:normal var(--type-lead)/1.35 var(--pixel)}
+.subcontract-controls{display:grid;gap:9px}
+.subcontract-control{
+  min-width:0;display:grid;gap:8px;padding:10px 11px;
+  border:1px solid var(--upgrade-rule);background:#2b3d37;box-shadow:0 2px #1b2e2a
+}
+.subcontract-control[data-kind="productivity"]{--upgrade-accent:#b5d7b6;--upgrade-bevel:#78977a}
+.subcontract-control h2{display:flex;align-items:center;gap:6px}
+.subcontract-control h2 .ico{--is:17px;color:var(--upgrade-accent)}
+.subcontract-control .i-crew{--pic:url('/art/glyphs/workshop-crew.svg')}
+.subcontract-control .workshop-upgrade-effect{padding-block:6px}

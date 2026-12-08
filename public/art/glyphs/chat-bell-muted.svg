@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <clipPath id="gap"><path d="M4 0h12v12zM0 4v12h12z"/></clipPath>
+  <g clip-path="url(#gap)">
+    <path fill-rule="evenodd" d="M7 1h2v1h2v1h1v1h1v5h1v1h1v3H1v-3h1V9h1V4h1V3h1V2h2zM6 4v1H5v5H4v1h8v-1h-1V5h-1V4z"/>
+    <path d="M6 14h4v1H9v1H7v-1H6z"/>
+  </g>
+  <path d="m1 2 1-1 13 13-1 1z"/>
+</svg>

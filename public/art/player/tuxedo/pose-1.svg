@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" width="140" height="212" viewBox="0 0 140 212" fill="none">
+<g id="fixture">
+<g id="floor-shadow" data-part="floor-shadow" fill="#36493D" opacity=".34">
+<path id="pedestal-cast" data-part="pedestal-cast" transform="translate(0 60)" d="M24 131H31V128H76V126H88V125H98V123H112V122H121V124H124V127H120V130H111V132H102V135H100V140H95V142H89V145H38V144H30V142H26V139H23V136H24Z" />
+<path data-part="cat-cast" transform="translate(0 60)" d="M44 116H56V118H82V116H94V118H96V124H92V126H98V124H116V126H118V128H110V130H108V128H106V126H100V128H106V132H100V134H36V132H38V130H40V128H42V124H36V122H38V120H42V118H44Z" />
+</g>
+<g id="porcelain" data-part="porcelain" transform="translate(0 60)">
+<path fill="#CED2BA" d="M64 0H132V4H136V12H132V48H128V74H60V12H56V4H64Z" />
+<path fill="#E6E2C5" d="M64 12H124V48H120V68H64Z M64 0H132V4H136V8H60V4H64Z" />
+<path fill="#758577" d="M108 12H120V16H116V20H108Z" />
+<path fill="#CED2BA" d="M4 72H92V68H116V64H128V76H124V84H120V88H112V96H104V104H96V112H88V124H92V128H96V136H88V137H32V136H24V132H28V128H32V108H28V100H20V96H16V92H12V88H8V84H4V80H0V76H4Z" />
+<path fill="#E6E2C5" d="M12 84H104V88H100V92H96V96H88V100H80V108H76V124H80V128H84V132H32V128H36V108H32V100H28V96H20V92H16V88H12Z" />
+<path fill="#E6E2C5" d="M0 72H4V68H96V64H128V68H132V76H124V80H112V84H16V80H8V76H0Z M28 132H92V136H28Z" />
+</g>
+<g data-part="seat-shadow" transform="translate(0 60)" fill="#36493D" opacity=".34">
+<path d="M22 66H106V68H104V70H100V76H92V78H20V74H24V70H22Z" />
+<path id="phone-shadow" data-part="phone-shadow" d="M1 72H5V70H27V71H33V73H35V75H32V76H15V75H8V74H1Z" />
+</g>
+</g>
+<g id="cat">
+<g data-part="body" transform="translate(8 48) scale(4)">
+<path fill="#424a50" d="M18 18H20V17H21V15H22V13H23V12H23V10H22V9H20V9H20V8H19V8H19V7H20V6H23V6H24V7H25V8H26V9H26V11H25V12H24V13H23V15H22V17H21V18H20V19H19V20H18Z" />
+<path fill="#30383e" d="M19 7h2v1h-2Z M20 8h1v1h-1Z" />
+<path fill="#424a50" d="M4 2H11V3H13V5H14V6H17V7H18V8H19V9H20V10H21V12H22V15H23V18H22V20H20V21H8V20H5V19H3V18H2V16H2V10H3V5H4Z" />
+<path fill="#eee5d0" d="M3 18h4v1h-4Z M5 19h6v1h-6Z M8 20h3v1h-3Z" />
+<path fill="#eee5d0" d="M4 4H9V5H10V7H9V9H8V11H6V12H5V11H4V10H3V7H4Z" />
+<path fill="#424a50" d="M4 12H7V13H7V18H6V19H6V21H2V21H2V20H3V19H3V15H4Z" />
+<path fill="#eee5d0" d="M3 18h3v2h-3Z M2 20h4v1h-4Z" />
+<path fill="#424a50" d="M8 12H11V13H11V18H10V20H9V21H6V21H6V20H7V19H7V15H8Z" />
+<path fill="#eee5d0" d="M7 19h3v1h-3Z M6 20h3v1h-3Z" />
+<path fill="#30383e" d="M6 17h1v3h-1Z M16 10h3v1h-3Z M18 11h2v1h-2Z" />
+</g>
+<g id="face" data-part="head" transform="translate(5 20) scale(4)">
+<path fill="#424a50" d="M1 0H3V1H4V2H5V3H6V4H12V3H13V2H14V1H15V0H17V5H18V7H19V11H18V13H16V14H14V15H12V16H6V15H4V14H2V13H1V11H0V7H1Z" />
+<path fill="#eee5d0" d="M8 6h2v3h-2Z M8 9h3v2h-3Z M5 11h9v3h-9Z M6 14h7v1h-7Z M6 15h6v1h-6Z" />
+<path fill="#eee5d0" d="M5 10H8V11H10V10H13V12H14V13H12V14H10V15H7V14H5V13H4V11H5Z" />
+<path fill="#956752" d="M8 10h2v1h-2Z" />
+<path fill="#423633" d="M8 11h1v1h-1Z M8 12h2v1h-2Z" />
+</g>
+<g id="shades" data-part="head" transform="translate(5 20) scale(4)">
+<path fill="#252b2c" d="M0 7h18v1h-18Z M3 8h5v2h-5Z M10 8h5v2h-5Z M4 10h3v1h-3Z M11 10h3v1h-3Z" />
+<path fill="#778379" d="M4 7h2v1h-2Z M11 7h2v1h-2Z" />
+</g>
+</g>
+<g id="phone" transform="translate(0 114) scale(3)">
+<path fill="#3F4D47" d="M0 0H6V1H7V2H8V3H9V4H10V6H4V5H3V4H2V3H1V2H0Z" />
+<g id="phone-back">
+<path fill="#697D71" d="M0 0H6V1H7V2H8V3H9V4H10V5H4V4H3V3H2V2H1V1H0Z" />
+<path fill="#293C34" d="M2 1H3V2H2Z M4 2H5V3H4Z" />
+</g>
+</g>
+<defs data-home-idle="">
+<g id="reclined-fixture">
+<use href="#floor-shadow" />
+<use href="#porcelain" />
+<path fill="#36493D" opacity=".34" d="M4 130h36v-2h56v4h-4v4h-8v3H17v-3H8v-2H4z" />
+</g>
+<g id="lounging-body" data-part="body">
+<g opacity="var(--home-idle-tail,1)">
+<path fill="#30383e" d="M19 30H25V29H28V28H30V26H31V24H33V23H34V27H33V29H32V30H30V31H28V32H24V33H19Z" />
+<path fill="#30383e" d="M32 24H33V23H34V25H32Z" />
+</g>
+<path fill="#30383e" d="M5 22H8V23H10V24H12V25H18V26H21V29H13V28H10V27H8V26H6V25H5Z" />
+<path fill="#6b747a" d="M5 22H8V23H9V24H8V25H6V24H5Z" />
+<path fill="#424a50" d="M23 16H29V17H31V19H32V23H31V25H30V26H29V27H28V28H26V29H25V30H23V31H21V32H18V33H12V32H9V31H6V30H4V29H3V27H4V26H7V27H10V28H12V26H13V25H15V24H16V23H18V22H19V20H20V19H22V17H23Z" />
+<path fill="#eee5d0" d="M19 21h4v1h-4Z M18 22h5v3h-5Z M4 26h3v1h-3Z M3 27h6v2h-6Z M4 29h5v1h-5Z" />
+<path fill="#eee5d0" d="M23 17H28V19H27V20H28V22H26V24H24V25H20V26H18V25H19V23H20V21H21V19H23Z" />
+<path fill="#30383e" d="M10 29H12V28H14V27H16V26H18V27H17V28H16V29H14V30H11V31H10Z" />
+<path fill="#30383e" d="M28 24H30V25H28Z M26 26H29V27H26Z" />
+</g>
+<g id="lounging-phone" data-part="body">
+<use href="#phone-back" x="3" y="23" />
+<path fill="#424a50" d="M5 27H8V28H10V30H7V29H5Z" />
+<path fill="#eee5d0" d="M5 27h3v2h-3Z" />
+<path fill="#eee5d0" d="M4 26H6V27H7V28H6V29H4V28H3V27H4Z" />
+</g>
+<g id="lounging-head" data-part="head" transform="translate(0 -1)">
+<path fill="#424a50" d="M18 5H20V6H21V8H22V9H23V10H26V11H28V12H30V11H32V10H34V13H33V15H32V17H33V20H32V21H30V22H28V23H24V22H21V21H19V20H17V19H16V17H15V14H16V12H17V9H18Z" />
+<path fill="#eee5d0" d="M23 13h2v1h-2Z M20 14h5v4h-5Z M20 18h4v1h-4Z M20 19h7v2h-7Z M22 21h5v1h-5Z" />
+<path fill="#69585c" d="M19 7H20V9H21V10H19Z M32 12H33V13H32V14H31V13H32Z" />
+<path fill="#eee5d0" d="M18 16H21V17H23V18H25V17H27V18H28V20H26V21H22V20H20V19H18Z" />
+<path fill="#956752" d="M21 16H23V17H24V18H22V17H21Z" />
+<path fill="#423633" d="M22 18H23V19H25V18H26V20H22Z" />
+</g>
+<g id="lounging-shades" data-part="head" transform="translate(0 -1)">
+<path fill="#252b2c" d="M16 12H20V13H24V14H28V15H31V16H33V17H30V18H28V19H26V18H25V17H24V15H22V16H21V17H19V16H18V15H17V13H16Z" />
+<path fill="#859084" d="M18 13H20V14H18Z M26 15H28V16H26Z" />
+</g>
+<g id="lounging-far-arm" data-part="body">
+<path fill="#424a50" d="M16 18H19V19H20V21H21V22H23V21H25V20H27V23H26V24H24V25H22V26H17V25H15V24H13V23H12V21H13V20H14V19H16Z" />
+<path fill="#eee5d0" d="M25 20h2v1h-2Z M24 21h3v2h-3Z" />
+<path fill="#6b747a" d="M16 18H18V19H19V20H17V21H16V22H15V23H13V21H14V20H15V19H16Z" />
+<path fill="#30383e" d="M13 23H16V24H18V25H20V24H23V25H22V26H17V25H15V24H13Z M19 21H20V22H22V23H20V22H19Z" />
+<path fill="#eee5d0" d="M25 20H27V22H26V23H24V21H25Z" />
+</g>
+<g id="lounging-folded-arm" data-part="body">
+<path fill="#525d64" d="M27 21H30V23H29V24H28V25H25V26H22V27H19V26H18V25H20V24H23V23H25V22H27Z" />
+<path fill="#eee5d0" d="M18 24H21V25H22V26H20V27H18V26H17V25H18Z" />
+<path fill="#30383e" d="M25 25H28V26H25Z M22 26H25V27H22Z" />
+</g>
+<g id="lounging-rising-arm" data-part="body">
+<path fill="#424a50" d="M26 18H28V19H29V20H30V23H29V25H27V26H25V25H24V23H25V20H26Z" />
+<path fill="#eee5d0" d="M26 18H28V19H29V21H27V20H25V19H26Z" />
+<path fill="#30383e" d="M26 25H28V26H26Z" />
+</g>
+<g id="lounging-rim-arm" data-part="body">
+<path fill="#424a50" d="M30 14H32V15H33V19H32V21H31V23H30V24H29V25H27V24H26V22H27V20H28V18H29V16H30Z" />
+<path fill="#eee5d0" d="M30 14H32V15H33V17H31V16H29V15H30Z" />
+<path fill="#30383e" d="M27 24H30V25H27Z" />
+</g>
+<g id="lounging-lap">
+<use href="#lounging-body" />
+<use href="#lounging-phone" />
+</g>
+<g id="home-proud" transform="translate(-12 0) scale(4)">
+<use href="#lounging-lap" />
+<use href="#lounging-head" />
+<use href="#lounging-shades" />
+<use href="#lounging-far-arm" />
+<use href="#lounging-folded-arm" />
+</g>
+<g id="home-chin" transform="translate(-12 0) scale(4)">
+<use href="#lounging-lap" />
+<use href="#lounging-head" y="-1" />
+<use href="#lounging-shades" y="-1" />
+<use href="#lounging-far-arm" y="-1" />
+<use href="#lounging-folded-arm" y="-1" />
+</g>
+<g id="home-lift" transform="translate(-12 0) scale(4)">
+<use href="#lounging-lap" />
+<use href="#lounging-head" />
+<use href="#lounging-shades" />
+<use href="#lounging-far-arm" />
+<use href="#lounging-rising-arm" />
+</g>
+<g id="home-adjust" data-part="eyelids" transform="translate(-12 0) scale(4)">
+<use href="#lounging-lap" />
+<use href="#lounging-head" />
+<path fill="#d7bb82" d="M18 14H20V15H18Z M25 16H27V17H25Z" />
+<use href="#lounging-shades" y="-1" />
+<use href="#lounging-far-arm" />
+<use href="#lounging-rim-arm" />
+</g>
+<g id="home-glint">
+<use href="#home-adjust" />
+<path transform="translate(-12 0) scale(4)" fill="#E6E2C5" d="M18 11H20V12H19V13H18Z M26 13H27V14H26Z" />
+</g>
+</defs>
+</svg>

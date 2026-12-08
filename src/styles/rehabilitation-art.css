@@ -1,0 +1,12 @@
+.rehab-alley-art,.rehab-alley-wall,.rehab-paper-actors{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated
+}
+.rehab-paper-actors{
+  background-image:url("/art/pixel/rehab-ddakji.webp");background-repeat:no-repeat
+}
+.rehab-paper-poses{
+  inset:auto;background-image:url("/art/pixel/rehab-paper-poses.webp")
+}
+#frame[data-player-avatar="1"] .rehab-paper-poses{background-image:url("/art/pixel/rehab-paper-poses-smoke.webp")}
+#frame[data-player-avatar="2"] .rehab-paper-poses{background-image:url("/art/pixel/rehab-paper-poses-calico.webp")}
+#frame[data-player-avatar="3"] .rehab-paper-poses{background-image:url("/art/pixel/rehab-paper-poses-tuxedo.webp")}

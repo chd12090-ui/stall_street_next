@@ -1,0 +1,73 @@
+.tutorial-mascot{
+  --guide-ink:var(--color-primary);
+  --guide-paper:var(--color-surface);
+  --guide-line:var(--color-border);
+  --guide-inset:clamp(14px,4.5cqw,18px);
+  --guide-portrait:clamp(104px,35cqw,132px);
+  --guide-overlap:calc(var(--guide-portrait) * 8 / 140 + 4px);
+  flex:none;
+  padding:calc(var(--guide-portrait) * 80 / 140 + 5px) var(--page-gutter) var(--screen-bottom);
+}
+.tutorial-mascot[data-overlay]{
+  position:absolute;inset:0;z-index:1;
+  display:grid;align-items:end;justify-items:center;
+  background:rgb(24 42 32 / 63%);
+}
+.tutorial-mascot-card{
+  position:relative;isolation:isolate;min-inline-size:0;inline-size:100%;
+}
+[data-overlay].tutorial-mascot .tutorial-mascot-card{
+  animation:tutorial-mascot-arrive .24s steps(4,end) both;
+}
+.tutorial-mascot-art{
+  display:block;height:auto;overflow:visible;
+  position:absolute;z-index:-1;pointer-events:none;inset-inline-start:calc(var(--guide-inset) - var(--guide-portrait) * 6 / 140);
+  inset-block-end:calc(100% - var(--guide-overlap));width:var(--guide-portrait);
+  filter:drop-shadow(2px 3px 0 rgb(24 42 32 / 40%));
+}
+.tutorial-mascot-art .tutorial-mascot-cat{transform-origin:50% 90%;transform-box:fill-box}
+[data-mood="celebrate"] .tutorial-mascot-cat{animation:tutorial-mascot-leap .48s steps(7,end) both}
+[data-mood="celebrate"] .tutorial-mascot-spark{animation:tutorial-mascot-glint .54s steps(5,end) both}
+.tutorial-mascot-copy{color:var(--color-text-muted);line-height:1.5;word-break:keep-all}
+.tutorial-mascot-content{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:14px var(--guide-inset);
+  background:var(--guide-paper);color:var(--guide-ink);
+  border:1px solid var(--guide-line);border-block-start:3px solid var(--guide-ink);
+  box-shadow:3px 3px 0 rgb(24 42 32 / 32%);
+}
+.tutorial-mascot h2{
+  outline:0;
+  font:normal var(--section-title)/1.35 var(--pixel);
+  word-break:keep-all;overflow-wrap:anywhere;
+}
+.tutorial-mascot :is(button,.tutorial-mascot-wait){width:100%;margin-block-start:16px}
+.tutorial-mascot-wait{
+  display:grid;place-items:center;min-block-size:var(--control-regular);
+  color:var(--guide-ink);font:normal var(--section-title)/1 var(--pixel);letter-spacing:.12em
+}
+.tutorial-mascot-wait span{animation:tutorial-mascot-dots 1.25s step-end infinite}
+@keyframes tutorial-mascot-dots{
+  0%,80%,100%{clip-path:inset(0)}
+  20%,60%{clip-path:inset(0 33.333% 0 0)}
+  40%{clip-path:inset(0 66.667% 0 0)}
+}
+@keyframes tutorial-mascot-arrive{
+  from{transform:translateY(10px);opacity:0.2}
+  to{transform:none;opacity:1}
+}
+@keyframes tutorial-mascot-leap{
+  0%{transform:scaleY(.92)}
+  45%{transform:translateY(-5px) scaleY(1.03)}
+  72%{transform:translateY(1px) scaleY(.95)}
+  100%{transform:none}
+}
+@keyframes tutorial-mascot-glint{
+  from{opacity:0}
+  40%,to{opacity:1}
+}
+@media(prefers-reduced-motion:reduce){
+  [data-overlay].tutorial-mascot .tutorial-mascot-card,
+  [data-mood="celebrate"] .tutorial-mascot-cat,
+  [data-mood="celebrate"] .tutorial-mascot-spark,
+  .tutorial-mascot-wait span{animation:none}
+}

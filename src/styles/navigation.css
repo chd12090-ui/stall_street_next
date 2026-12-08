@@ -1,0 +1,18 @@
+.feed-switch{padding:var(--page-top) var(--page-gutter) var(--page-gap);background:var(--page)}
+.section-switch{display:flex;border:1px solid var(--px-line);background:var(--px-sheet)}
+nav.section-switch button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:calc(var(--control-height) - 2px);padding:5px 13px;line-height:1.25;font-size:var(--body-size);font-weight:700}
+.section-switch button+button{border-inline-start:1px solid var(--px-rule)}
+nav.section-switch [aria-current=page]{
+  background:var(--section-selected-bg,#39564c);color:var(--section-selected-text,var(--scene-text));
+  box-shadow:inset 0 -4px var(--section-selected-shadow,var(--px-pine))
+}
+.section-switch .ico{--is:17px}
+.detail-back{
+  display:grid;place-items:center;flex:none;width:44px;height:44px;
+  margin-inline-start:-8px;padding:0;background:none
+}
+.detail-back .ico{--is:22px;transform:rotate(90deg)}
+.detail-back:active{background:var(--px-soft)}
+.detail-title{display:flex;align-items:center;gap:5px;min-width:0}
+@media(hover:hover){.detail-back:hover{background:var(--px-soft)}}
+@container game-width (max-width:360px){nav.section-switch button{padding-inline:10px}}

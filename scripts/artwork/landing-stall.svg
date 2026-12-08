@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="488" viewBox="-288 -122 768 488" shape-rendering="crispEdges">
+  <title>열린 화장실 칸과 사내 공고</title>
+  <desc>가운데 칸의 문이 오른쪽 경첩에서 안으로 열려 있다. 왼쪽 칸막이의 사각 휴지함 아래로 종이 한 장이 나와 있고 옆 칸에는 근무시간 중 주식 금지 공고가 붙어 있다.</desc>
+  <defs>
+    <pattern id="wall-tile" patternUnits="userSpaceOnUse" width="16" height="23" x="8" y="6">
+      <rect width="16" height="23" fill="#bac2ac"/>
+      <path fill="#9ea893" d="M0 0h16v1H1v22H0z"/>
+    </pattern>
+    <!-- The floor, partition sides and their exposed top/bottom edges share (96,119). -->
+    <clipPath id="floor"><path d="M-288 180h768v186h-768z"/></clipPath>
+  </defs>
+
+  <!-- One continuous rear wall and floor remain visible above and underneath the dividers. -->
+  <!-- Native scene pixels keep every grout line one pixel wide, even above the rail. -->
+  <svg x="-288" y="-122" width="768" height="304" viewBox="0 0 576 228">
+    <rect width="576" height="228" fill="url(#wall-tile)"/>
+  </svg>
+  <path fill="#758577" d="M-288 176h768v4h-768z"/>
+  <path fill="#b3bda6" d="M-288 175h768v1h-768z"/>
+  <g clip-path="url(#floor)">
+    <path fill="#87938a" d="M-288 180h768v186h-768z"/>
+    <g fill="none" stroke="#78897d" stroke-width="1">
+      <path d="M-288 187H480M-288 198H480M-288 214H480M-288 236H480M-288 268H480M-288 315H480"/>
+      <path d="M-192 180l-878 186m910-186-781 186m813-186-683 186m715-186-585 186m617-186-488 186m520-186-390 186m422-186-293 186m325-186-195 186m227-186-98 186M96 180v186m32-186 98 186m-66-186 195 186m-163-186 293 186m-261-186 390 186m-358-186 488 186m-456-186 585 186m-553-186 683 186"/>
+    </g>
+  </g>
+
+  <!-- Side partitions stand clear of the floor. The flat faces meet the tiled wall directly. -->
+  <path fill="#a3ad94" d="M53 72l17 19v78l-17 32z"/>
+  <path fill="#687f72" d="M138 72l-17 19v78l17 32z"/>
+  <path fill="#77887b" d="M66 177h5l-14 34-5 2z"/>
+
+  <!-- Same folded-paper dispenser as the home stall (draw_public_stall.py).
+       Its receding edges project to the room vanishing point (96,119). -->
+  <g id="paper-dispenser">
+    <path fill="#687e70" d="M63.5 123.5 55 124.75 55 138.75 63.5 134.5Z"/>
+    <path fill="#ced2b9" d="M63.5 122.75 55 123.75 59.75 123.75 67.5 122.75Z"/>
+    <path fill="#718678" d="M55 123.75 59.75 123.75 59.75 137.25 55 137.25Z"/>
+    <path fill="#a8b2a0" d="M67.5 122.75 59.75 123.75 59.75 137.25 67.5 133.5Z"/>
+    <path fill="#5d7164" d="M66.75 130.25 60.5 132.75 60.5 134.5 66.75 131.75Z"/>
+    <path fill="#c6c7af" d="M67 131.75 60.75 134.5 60.75 141.5 67 137.5Z"/>
+    <path fill="#e6e2c5" d="M67 131.75 60.75 134.5 60.75 140.75 67 137Z"/>
+  </g>
+
+  <!-- Contact shadows run across the same tiled floor as the open cubicle. -->
+  <g fill="#78887c">
+    <path d="M-288 214H50l-5 3h-333zM135 214h345v3H130z"/>
+    <!-- The free corner sits deeper in the stall; the near end meets the hinge foot. -->
+    <path id="door-floor-shadow" d="M92 202 141 215 136 218 88 204Z"/>
+  </g>
+
+  <!-- Neighbouring closed doors in the same row establish the scale and construction of the open one. -->
+  <path fill="#92a38c" d="M-288 77H45v124h-333z"/>
+
+  <!-- Visible hardware on the neighbouring closed stall. -->
+  <path fill="#a9b6a0" d="M34 135h6v10h-6z"/>
+  <path fill="#5d7868" d="M35 136h4v3h-4z"/>
+  <path fill="#bd8d77" d="M35 136h3v2h-3z"/>
+  <path fill="#7b9380" d="M29 142h9v2h-9z"/>
+  <path fill="#c4cdb5" d="M29 141h9v2h-9z"/>
+
+  <path fill="#8a9e8a" d="M147 76h333v125H147z"/>
+  <!-- A second joint is visible on wide screens. -->
+  <path fill="#425f50" d="M226 77h3v124h-3z"/>
+  <path fill="#68836e" d="M230 73h8v129h-8z"/>
+  <path fill="#acbba3" d="M230 73h8v2h-8z"/>
+  <path fill="#768f7a" d="M233 202h3v10h-3z"/>
+  <path fill="#556e60" d="M231 212h7v2h-7z"/>
+
+  <!-- Narrow pilasters have exposed levelling feet and head brackets; there is no threshold. -->
+  <g fill="#5a7160">
+    <path d="M47 201h4v14h-4zm92 0h4v14h-4z"/>
+    <path d="M44 215h10v2H44zm92 0h10v2h-10z"/>
+  </g>
+  <path fill="#acb6a1" d="M48 201h2v13h-2zm92 0h2v13h-2z"/>
+  <path fill="#8b9c87" d="M45 214h8v2h-8zm92 0h8v2h-8z"/>
+  <path fill="#577360" d="M44 71h10v132H44zm91 0h11v132h-11z"/>
+  <path fill="#76927c" d="M45 72h6v128h-6zm91 0h7v128h-7z"/>
+  <path fill="#99af98" d="M44 71h10v2H44zm91 0h11v2h-11z"/>
+  <path fill="#798d79" d="M44 200h10v3H44zm91 0h11v3h-11z"/>
+  <!-- Slender overhead brace sits on saddles with daylight below it. -->
+  <path fill="#68816d" d="M-288 61h768v3h-768z"/>
+  <path fill="#b3bfaa" d="M-288 60h768v1h-768z"/>
+  <path fill="#7d9380" d="M47 64h4v7h-4zm92 0h4v7h-4zM232 64h4v9h-4z"/>
+
+  <!-- The notice is taped flat to the matte door of the next stall. -->
+  <g transform="translate(161 115) scale(.84)" font-family="'Apple SD Gothic Neo','Noto Sans CJK KR','Malgun Gothic',sans-serif" text-anchor="middle" shape-rendering="geometricPrecision">
+    <path fill="#6e856f" d="M1 1h33v47H1z"/>
+    <path fill="#ece9d4" d="M0 0h33v47H0z"/>
+    <path fill="#d5d7bc" d="M2-1h5v3H2zm24 0h5v3h-5z"/>
+    <text x="16.5" y="8" font-size="4.5" font-weight="700" fill="#4c5b4f">공 고</text>
+    <path fill="#83907b" d="M3 10h27v.6H3z"/>
+    <text x="16.5" y="19" font-size="6.1" font-weight="700" fill="#35483e">근무시간 중</text>
+    <text x="16.5" y="27" font-size="6.65" font-weight="700" fill="#35483e">주식 금지</text>
+    <path fill="#acb19b" d="M4 33h25v.5H4z"/>
+    <text x="14" y="42" font-size="3.9" fill="#566958">총무과</text>
+    <path fill="none" stroke="#a56d59" stroke-width=".7" d="M25 38h4v4h-4z"/>
+    <path fill="#a56d59" d="M26 39h.55v1h.9v-1h.6v2h-2z"/>
+  </g>
+  <!-- The neighbouring closed door's indicator and pull, mounted at its free edge. -->
+  <path fill="#9fb09a" d="M150 137h6v10h-6z"/>
+  <path fill="#576f60" d="M151 138h4v4h-4z"/>
+  <path fill="#bb9079" d="M151 139h3v2h-3z"/>
+  <path fill="#ced2b9" d="M152 144h7v2h-7z"/>
+</svg>
