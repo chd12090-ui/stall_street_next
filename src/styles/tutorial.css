@@ -1,6 +1,7 @@
 #overlay[data-dialog="tutorial-replay"]{padding:0}
 .training-flow{
   --tutorial-top:max(var(--screen-safe-top),8px);
+  --tutorial-toolbar-bottom:calc(var(--tutorial-top) + var(--control-compact) + 6px);
   --tutorial-inactive-opacity:.32;
   --tutorial-cue-gap:18px;
   --tutorial-guide-accent:#90652c;
@@ -9,15 +10,26 @@
 }
 .training-flow[data-training-step="work"]{background:#a6b5a2}
 .training-view{flex:1;min-block-size:0;outline:0;position:relative;display:flex;flex-direction:column}
-#frame .training-skip{
+.training-toolbar{
   position:absolute;z-index:5;inset-block-start:var(--tutorial-top);
-  inset-inline-end:var(--page-gutter);min-inline-size:56px;opacity:.5;
+  inset-inline:var(--page-gutter);display:flex;align-items:center;pointer-events:none
+}
+.training-view[data-trading]>.training-stage{padding-block-start:calc(var(--tutorial-toolbar-bottom) + 10px)}
+.training-toolbar>.dropdown,.training-toolbar>.training-skip{pointer-events:auto}
+#frame .training-skip,#frame .training-language{
+  opacity:.5;
   --control-paper:var(--px-paper);--control-border:var(--px-line)
+}
+#frame .training-skip{margin-inline-start:auto;min-inline-size:56px}
+@container game-width (max-width:355px){
+  #frame .training-toolbar button.training-language.ui-compact{--control-pad-start:6px;padding-inline-end:19px}
+  #frame .training-toolbar button.training-language::after{right:3px;width:12px}
+  .training-language .dropdown-value{gap:4px}
 }
 .training-loading{margin:auto;font-weight:650;color:var(--px-muted)}
 .training-work-notice{
-  position:absolute;inset-block-start:var(--tutorial-top);inset-inline-start:var(--page-gutter);
-  max-inline-size:calc(100% - 2 * var(--page-gutter) - 64px);word-break:keep-all;
+  position:absolute;inset-block-start:var(--tutorial-toolbar-bottom);
+  inset-inline-start:var(--page-gutter);max-inline-size:calc(100% - 2 * var(--page-gutter));word-break:keep-all;
   background:var(--px-pine);color:var(--scene-text);padding:7px 9px
 }
 .training-stage{flex:1;min-block-size:0;position:relative;display:flex;flex-direction:column}

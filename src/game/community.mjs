@@ -1,20 +1,30 @@
-import {getRoomSession,roomFetch} from './room-session.mjs';
+import {getRoomSession,roomFetch,roomStorageKey} from './room-session.mjs';
+import {normalizeRoomCode} from './room-code.mjs';
 import {articleById,stocks,symbolIndex} from './world.mjs';
 import {testFriend} from './test-friends.mjs';
 import {reactions} from './friend-threads.mjs';
 const api='./api/friends';
-export const publishedTime=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'});
 const chatDay=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'numeric',day:'numeric'});
 const chatDate=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'short',day:'numeric'});
-const chatTime=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+export const chatTime=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 let snapshot=null, earlier=[], more=false, revision=0, reading=false, writing=false, notice='', retry=null;
 const drafts=new Map();
 const draftKey=view=>testFriend(view)?view:'chat';
 export const setChatDraft=(value,view)=>drafts.set(draftKey(view),value);
-export const chatCode=input=>{
-  const code=String(input??'').trim().toUpperCase();
-  return /^[A-HJ-NP-Z2-9]{16}$/.test(code)?code:'';
-};
+export const chatCode=normalizeRoomCode;
+
+export const chatMuteKey=thread=>roomStorageKey('stall-street:chat-muted:'+thread);
+export function isChatMuted(thread){
+  try{return localStorage.getItem(chatMuteKey(thread))==='1';}catch{return false;}
+}
+export function setChatMuted(thread,muted){
+  if(thread!=='chat'&&!testFriend(thread))return false;
+  try{
+    if(muted)localStorage.setItem(chatMuteKey(thread),'1');
+    else localStorage.removeItem(chatMuteKey(thread));
+    return true;
+  }catch{return false;}
+}
 
 export function communityRoute(id){
   return id==='chat'||id==='ownership'||testFriend(id)?id:'';

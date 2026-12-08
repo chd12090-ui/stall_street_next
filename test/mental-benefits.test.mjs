@@ -91,7 +91,13 @@ test('the closing won balance earns the daily deposit rate exactly once as separ
   const firstReport=renderView(SettlementSummary,{state,detailed:true});
   assert.match(firstReport,/<dt>예금 이자 입금 예정<\/dt><dd>120,000원<\/dd>/);
   const forecast=renderView(AssetsPage,{state});
-  assert.match(forecast,/소득 및 저축.*<dt>예금<\/dt><dd>20,000,000원<\/dd>.*aria-label="이자 설명".*120,000원.*고정급/);
+  const help=forecast.match(/<header class="st-detail-heading">(.*?)<\/header>/)?.[1]??'';
+  assert.match(help,/aria-label="저축 및 소득 설명"/);
+  assert.deepEqual(Array.from(help.matchAll(/class="help-row-label">([^<]+)</g),match=>match[1]),
+    ['예금','이자','고정급','성과급','누적 소득']);
+  assert.match(help,/120,000원.*0\.6%/);
+  assert.doesNotMatch(forecast,/aria-label="이자 설명"/);
+  assert.match(forecast,/예금<\/span><strong>20,000,000원<\/strong>.*이자<\/dt><dd>120,000원<\/dd>.*고정급/);
   assert.equal(syncLiveClock(state,midnight).rolled,true);
   assert.equal(syncLiveClock(state,midnight+1_000).rolled,false);
   const {bill}=state.history[0];

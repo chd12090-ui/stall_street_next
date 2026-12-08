@@ -1,14 +1,15 @@
 """Bake the lobby on the cat's pixel grid and draw the three field-guide props."""
 from io import BytesIO
 from pathlib import Path
+from shutil import which
 import subprocess
-from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 
 from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
 
-ART = Path(__file__).resolve().parents[1] / 'public' / 'art'
+ROOT = Path(__file__).resolve().parents[1]
+ART = ROOT / 'public' / 'art'
 ORIGINALS = Path(__file__).resolve().parent / 'artwork'
 SVG = '{http://www.w3.org/2000/svg}'
 ET.register_namespace('', SVG[1:-1])
@@ -32,21 +33,27 @@ def lettering(image, label, center, size, ink, max_width=None):
     image.paste(ink, (round(x-mask.width/2), round(y-mask.height/2)), mask)
 
 
+def render_scene_pixels(root, size):
+    # Rasterize directly on the shared pixel grid before enlarging the artwork.
+    root.set('width', str(size[0]))
+    root.set('height', str(size[1]))
+    if which('inkscape'):
+        command = ['inkscape', '--pipe', '--export-type=png', '--export-png-antialias=0', '--export-filename=-']
+    else:
+        render = "require('sharp')(require('node:fs').readFileSync(0)).png().toBuffer().then(bytes => process.stdout.write(bytes))"
+        command = ['node', '-e', render]
+    png = subprocess.run(command, input=ET.tostring(root), stdout=subprocess.PIPE, cwd=ROOT, check=True).stdout
+    with Image.open(BytesIO(png)) as image:
+        return image.convert('RGBA')
+
+
 def lobby():
     root = ET.parse(ORIGINALS / 'landing-stall.svg').getroot()
     notice = next(group for group in root.iter(SVG+'g') if group.find(SVG+'text') is not None)
     for label in list(notice.findall(SVG+'text')):
         notice.remove(label)
     notice.set('shape-rendering', 'crispEdges')
-    with TemporaryDirectory() as temp:
-        temp = Path(temp)
-        source, target = temp/'stall.svg', temp/'stall.png'
-        ET.ElementTree(root).write(source, encoding='utf-8')
-        # Sample each scene pixel as one solid material at its centre.
-        subprocess.run(['inkscape', str(source), '--export-width=576', '--export-png-antialias=0',
-                        '--export-filename='+str(target)], check=True)
-        with Image.open(target) as bitmap:
-            background = bitmap.convert('RGB')
+    background = render_scene_pixels(root, (576, 366)).convert('RGB')
     # One scene texel spans 1⅓ drawing units, matching a four-unit pixel on the scaled cat.
     # A finer grid only for the printed strokes keeps the small Korean notice legible.
     scene = background.resize((1728, 1098), Image.Resampling.NEAREST)
@@ -63,14 +70,8 @@ def lobby():
 
 
 def lobby_door():
-    source = ORIGINALS/'landing-stall-door.svg'
-    with TemporaryDirectory() as temp:
-        target = Path(temp)/'door.png'
-        # The door's 72 × 144 viewport is aligned to the same 1⅓-unit scene grid.
-        subprocess.run(['inkscape', str(source), '--export-width=54', '--export-png-antialias=0',
-                        '--export-filename='+str(target)], check=True)
-        with Image.open(target) as bitmap:
-            door = bitmap.convert('RGBA').resize((162, 324), Image.Resampling.NEAREST)
+    root = ET.parse(ORIGINALS/'landing-stall-door.svg').getroot()
+    door = render_scene_pixels(root, (54, 108)).resize((162, 324), Image.Resampling.NEAREST)
     door.save(ART/'player/landing-stall-door.webp', lossless=True, method=6)
 
 

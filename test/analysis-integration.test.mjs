@@ -197,7 +197,7 @@ test('settlement opens a dedicated breakdown from the button beside confirmation
   const detail=renderView(SettlementSummary,{state:withHistory,day:4,detailed:true});
   assert.match(detail,/<h2 id="dialog-title"[^>]*>정산 상세<\/h2>/);
   assert.match(detail,/<option value="4" selected="">Day 3<\/option>/);
-  assert.match(detail,/<h3>소득 및 저축<\/h3>.*?고정급 입금<\/dt><dd>100,000원.*?성과급 입금<\/dt><dd>20,000원.*?<h3>기타 입금<\/h3>.*?받은 배당금/);
+  assert.match(detail,/<h3>저축 및 소득<\/h3>.*?고정급 입금<\/dt><dd>100,000원.*?성과급 입금<\/dt><dd>20,000원.*?<h3>기타 입금<\/h3>.*?받은 배당금/);
   const spending=detail.match(/<h3>소비<\/h3>(.*?)<\/section>/)?.[1];
   assert.ok(spending);
   assert.deepEqual([...spending.matchAll(/<dt>([^<]+)<\/dt><dd>([^<]+)<\/dd>/g)].map(match=>match.slice(1)),[

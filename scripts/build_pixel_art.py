@@ -9,7 +9,7 @@ from draw_pixel_animals import COUNTRY_CATS, GUIDE_CATS, LEADER_OUTFITS, face_pi
 from draw_loan_office import lender, office_counter, paint_intimidation, paint_office
 from draw_newsstand import draw_kiosk, seller
 from draw_public_stall import DRIP_MS, stall_frames
-from draw_stall_mouse import mouse_visit
+from draw_stall_mouse import mouse_catch, mouse_visit
 from draw_slot_jackpot import jackpot_sheet
 from draw_venues import draw_venues
 from draw_pixel_scenes import PAPER, SIZE, bank_counter, box, clerk, scene, slab, stroke
@@ -36,6 +36,8 @@ def save_loop(name, render, poses=PROP_POSES, durations=PROP_MS):
 
 def save_stall_mouse():
     frames, timing = mouse_visit()
+    caught = mouse_catch()
+    frames.extend(frame for frame, _ in caught)
     width, height = frames[0].size
     columns = 8
     rows = (len(frames) + columns - 1) // columns
@@ -50,6 +52,7 @@ def save_stall_mouse():
         '// Each frame contains its duration and, when catchable, the center of its hit area.\n'
         f'export const mouseFrameSize=[{width},{height}];\n'
         f'export const mouseAtlasColumns={columns};\n'
+        f'export const mouseCatchDurations={json.dumps([ms for _, ms in caught])};\n'
         f'export const mouseFrames=[\n{entries}\n];\n',
         encoding='utf-8',
     )

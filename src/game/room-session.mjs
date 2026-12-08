@@ -2,10 +2,16 @@ import {displayNickname,validNickname,nicknameHint} from './nickname.mjs';
 import {equippedAvatar,validFriendAvatar} from './friend-avatar.mjs';
 import {finishDeskCharge} from './desk-charges.mjs';
 import {lastGuidePage} from './field-guide-model.mjs';
+import {normalizeRoomCode} from './room-code.mjs';
 import {gameApiFetch} from '../storage/game-api-client.mjs';
+
+export {normalizeRoomCode};
+export const roomRemovedEvent='stall-room-removed';
 
 const prefix='stall-street:guest:1:';
 const guestKey=prefix+'identity', currentKey=prefix+'room';
+const roomForMode=mode=>currentKey+':'+mode;
+const roomStorage=['sessionStorage','localStorage'];
 const guestPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 let activeRoom=null,activeGuest=null,activeScope='',progressId='';
 // A restored local room is allowed offline. Only a live server response can
@@ -119,10 +125,6 @@ function locked(key,callback){
   return globalThis.navigator?.locks?navigator.locks.request(key,callback):callback();
 }
 
-export function normalizeRoomCode(input){
-  const code=String(input??'').replace(/[\s-]/g,'').toUpperCase();
-  return /^[A-HJ-NP-Z2-9]{16}$/.test(code)?code:'';
-}
 function getGuest(){
   return read('localStorage',guestKey)||read('sessionStorage',guestKey);
 }
@@ -141,6 +143,9 @@ function parseRoom(raw){
   try{
     const data=JSON.parse(raw);
     if(!data?.code||data.code!==normalizeRoomCode(data.code))return null;
+    const members=Array.isArray(data.members)?data.members.filter(person=>person&&Number.isSafeInteger(person.number)&&person.number>0)
+      .map(person=>({number:person.number,nickname:displayNickname(person.nickname,person.number),
+        avatar:validFriendAvatar(person.avatar)?person.avatar:0,own:person.own===true,host:person.host===true})):null;
     return {
       code:data.code,nickname:displayNickname(data.nickname),
       ...(data.avatar&&validFriendAvatar(data.avatar)?{avatar:data.avatar}:{}),
@@ -150,13 +155,27 @@ function parseRoom(raw){
       mode:data.mode==='guest'?'guest':'multiplayer',
       host:data.host===true,started:data.started===true,
       participants:Number.isSafeInteger(data.participants)&&data.participants>0?data.participants:1,
+      ...(members?.length?{members}:{}),
     };
   }catch{}
+  return null;
+}
+function readRoomRecord(key){
+  for(const storage of roomStorage){
+    const raw=read(storage,key);
+    if(raw===null)continue;
+    const room=parseRoom(raw);
+    if(room)return {room,raw};
+    put(storage,key,null);
+  }
   return null;
 }
 async function guestScope(guest){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(guest));
   return Array.from(new Uint8Array(digest,0,12),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+function rememberRoomMode(room,raw){
+  for(const storage of roomStorage)put(storage,roomForMode(room.mode),raw);
 }
 async function rememberRoom(value,guest,previousRoom=null){
   const room=parseRoom(JSON.stringify(value));
@@ -167,20 +186,29 @@ async function rememberRoom(value,guest,previousRoom=null){
   const saved=put('localStorage',currentKey,raw);
   if(!put('sessionStorage',currentKey,raw)&&!saved)throw new Error('이 기기에 방을 저장하지 못했어.');
   activeRoom=room;activeGuest=guest;activeScope=scope;confirmedProgressId=value.progressId??'';
+  rememberRoomMode(room,raw);
   return room;
 }
 export function getRoomSession(){
   if(activeRoom)return activeRoom;
   const guest=getGuest();
   if(!guestPattern.test(guest))return null;
-  const raw=read('sessionStorage',currentKey)||read('localStorage',currentKey);
-  const room=parseRoom(raw);
-  if(room){
-    put('sessionStorage',currentKey,raw);
-    activeRoom=room;activeGuest=guest;
-    activeScope=JSON.parse(raw).scope||'';
-  }
+  const saved=readRoomRecord(currentKey);
+  if(!saved)return null;
+  const {room,raw}=saved;
+  put('sessionStorage',currentKey,raw);
+  activeRoom=room;activeGuest=guest;
+  activeScope=JSON.parse(raw).scope||'';
+  rememberRoomMode(room,raw);
   return room;
+}
+
+export function roomResumeModes(){
+  const current=getRoomSession();
+  const knownGuest=guestPattern.test(activeGuest||getGuest());
+  const started=mode=>Boolean(knownGuest&&
+    (current?.mode===mode?current:readRoomRecord(roomForMode(mode))?.room)?.started);
+  return {guest:started('guest'),multiplayer:started('multiplayer')};
 }
 
 export function roomInviteUrl(code){
@@ -202,7 +230,13 @@ function roomRequest(url,init,guest,code){
 export function roomFetch(url,init){
   const room=getRoomSession();
   if(!room)throw new Error('먼저 게임 방에 참가해 줘.');
-  return roomRequest(url,init,activeGuest,room.code);
+  return roomRequest(url,init,activeGuest,room.code).then(response=>{
+    if(response.headers.get('X-Stall-Room-Status')==='removed'&&activeRoom===room){
+      forgetRoom(room);
+      globalThis.window?.dispatchEvent(new Event(roomRemovedEvent));
+    }
+    return response;
+  });
 }
 export async function resetRoomProgress(previousId,resetId,resetAt){
   const response=await roomFetch('./api/progress/reset',{
@@ -243,12 +277,12 @@ export async function enterRoom({action,code,nickname}){
   const body={action},pendingKey=prefix+action;
   if(action==='join'){
     body.code=normalizeRoomCode(code);
-    if(!body.code)throw new Error('초대 코드 16자리를 확인해 줘.');
+    if(!body.code)throw new Error('영문과 숫자로 된 방 코드 8자리를 확인해 줘.');
   }else if(action==='create'||action==='guest'){
     const pending=read('sessionStorage',pendingKey);
     body.requestId=guestPattern.test(pending)?pending:crypto.randomUUID();
     put('sessionStorage',pendingKey,body.requestId);
-  }else throw new Error('방 파기, 참가하기, 게스트 모드 중 하나를 골라 줘.');
+  }else throw new Error('혼자 하기 또는 친구랑 함께 하기를 골라 줘.');
   const name=(nickname??'').trim().normalize('NFC');
   if(!validNickname(name))throw new Error(nicknameHint);
   if(name)body.nickname=name;
@@ -256,16 +290,35 @@ export async function enterRoom({action,code,nickname}){
   const response=await roomRequest('./api/rooms',{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000),
   },guest);
-  const room=await rememberRoom(await roomPayload(response),guest);
+  const value=await roomPayload(response).catch(error=>{
+    if(error.reason==='room_code_collision'&&read('sessionStorage',pendingKey)===body.requestId)
+      put('sessionStorage',pendingKey,null);
+    throw error;
+  });
+  const room=await rememberRoom(value,guest);
   put('sessionStorage',pendingKey,null);
   return room;
+}
+
+function forgetRoomRecords(key,room){
+  for(const storage of roomStorage){
+    if(parseRoom(read(storage,key))?.code===room.code)put(storage,key,null);
+  }
 }
 
 function forgetRoom(room){
   if(activeRoom!==room)return;
   activeRoom=null;activeGuest=null;activeScope='';confirmedProgressId=undefined;
-  put('sessionStorage',currentKey,null);
-  if(parseRoom(read('localStorage',currentKey))?.code===room.code)put('localStorage',currentKey,null);
+  forgetRoomRecords(currentKey,room);
+  forgetRoomRecords(roomForMode(room.mode),room);
+}
+
+async function readRoomStatus(room,guest){
+  const value=await roomPayload(await roomRequest('./api/rooms',{
+    cache:'no-store',signal:AbortSignal.timeout(4500),
+  },guest,room.code));
+  if(value.code!==room.code)throw Object.assign(new Error('방 정보를 다시 확인해 줘.'),{status:404});
+  return value;
 }
 
 export async function refreshRoom(){
@@ -273,8 +326,7 @@ export async function refreshRoom(){
   if(!room)return null;
   const guest=activeGuest;
   try{
-    const value=await roomPayload(await roomFetch('./api/rooms',{cache:'no-store',signal:AbortSignal.timeout(4500)}));
-    if(value.code!==room.code)throw Object.assign(new Error('방 정보를 다시 확인해 줘.'),{status:404});
+    const value=await readRoomStatus(room,guest);
     if(activeRoom!==room)return activeRoom;
     const next=parseRoom(JSON.stringify(value));
     if(activeScope&&JSON.stringify(next)===JSON.stringify(room)){
@@ -309,12 +361,46 @@ export async function startRoom(){
   return rememberRoom(value,activeGuest);
 }
 
-export async function restoreRoom(){
+export async function removeRoomMember(number){
+  const room=getRoomSession(),guest=activeGuest;
+  const value=await roomPayload(await roomFetch('./api/rooms',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'remove',number}),signal:AbortSignal.timeout(8000),
+  }));
+  if(value.code!==room.code||activeRoom?.code!==room.code||activeGuest!==guest)
+    throw new Error('대기실을 다시 열어 줘.');
+  return rememberRoom(value,guest,activeRoom);
+}
+
+async function restoreRoomForMode(mode){
+  const previousCode=activeRoom?.code,guest=activeGuest||getGuest(),key=roomForMode(mode);
+  const saved=readRoomRecord(key);
+  if(!saved||!guestPattern.test(guest))return null;
+  const {room,raw}=saved;
+  let value;
+  try{
+    value=await readRoomStatus(room,guest);
+  }catch(error){
+    if([401,403,404].includes(error.status)){
+      forgetRoomRecords(key,room);
+      return null;
+    }
+    if(!room.started||!JSON.parse(raw).scope)throw error;
+    value=room;
+  }
+  // Polling may update the old room's status while the selected room is loading.
+  if(activeRoom&&activeRoom.code!==previousCode)return activeRoom.mode===mode?activeRoom:null;
+  return rememberRoom(value,guest);
+}
+
+export async function restoreRoom(mode){
   const room=getRoomSession();
+  if(mode&&room?.mode!==mode)return restoreRoomForMode(mode);
   if(!room)return null;
   try{
     return await refreshRoom();
   }catch(error){
+    if(error.reason==='room_removed')throw error;
     if(activeRoom!==room)return activeRoom;
     if(room.started&&activeScope)return room;
     throw error;

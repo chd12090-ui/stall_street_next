@@ -2,6 +2,7 @@ import {lazy,Suspense,useCallback,useEffect,useLayoutEffect,useRef,useState} fro
 import {prepareGameAudio,preparePaperAudio,playGameSound,stopPaperAudio} from '../game/game-audio.mjs';
 import {tutorialAssemblyPay,tutorialRequiredPay} from '../game/tutorial-practice.mjs';
 import {Icon} from './controls.jsx';
+import {LanguageMenu} from './language-menu.jsx';
 import {TopicBadge} from './news-marks.jsx';
 import {TutorialMascot} from './tutorial-mascot.jsx';
 
@@ -57,6 +58,8 @@ export function TutorialFlow({progress,onProgress,onFinish,onSkip=onFinish,sound
   const [notice,setNotice]=useState(()=>step==='work'&&pay>0?workBalanceMessage(pay):'');
   const guide=dialogue[step];
   const quoteReview=step==='filled'||step==='wait'||step==='rise';
+  const ownership=step==='ownership'||step==='reward';
+  const trading=step!=='work'&&step!=='news'&&!ownership;
   const next=useCallback((step,earnings=pay)=>{
     const progress={step,pay:earnings};
     setProgress(progress);
@@ -92,12 +95,15 @@ export function TutorialFlow({progress,onProgress,onFinish,onSkip=onFinish,sound
       const button=event.target.closest('button:enabled');
       if(!sound||!button)return;
       prepareGameAudio();
-      playGameSound(button.dataset.guideSound||'menu');
+      if(button.dataset.guideSound!=='none')playGameSound(button.dataset.guideSound||'menu');
     }}>
-    <button type="button" className="training-skip ui-control ui-compact" aria-label="건너뛰기 (SKIP)" onClick={onSkip}>
-      <span lang="en">SKIP</span>
-    </button>
-    <div className="training-view">
+    <div className="training-toolbar">
+      {(step==='work'||trading)&&<LanguageMenu className="training-language ui-compact"/>}
+      <button type="button" className="training-skip ui-control ui-compact" aria-label="건너뛰기 (SKIP)" onClick={onSkip}>
+        <span lang="en">SKIP</span>
+      </button>
+    </div>
+    <div className="training-view" data-trading={trading||undefined}>
       <Suspense fallback={<p className="training-loading" role="status">불러오는 중…</p>}>
         <div className="training-stage" inert={guide?true:undefined}>
           {step==='work'?<>
@@ -105,7 +111,7 @@ export function TutorialFlow({progress,onProgress,onFinish,onSkip=onFinish,sound
               onPlayingChange={workPlaying} onReturn={()=>setNotice('작업장을 불러오지 못했어.')}/>
             {notice&&<p className="training-work-notice" role="status">{notice}</p>}
           </>:step==='news'?<TutorialNews onConfirm={()=>next('ownership')}/>:
-            step==='ownership'||step==='reward'?<TutorialOwnership reward={step==='reward'} canReward={canReward}
+            ownership?<TutorialOwnership reward={step==='reward'} canReward={canReward}
               onAdvance={()=>next('reward')} onFinish={onFinish} sound={sound}/>:
             <TutorialExchange step={step==='invite'?'market':step} pay={pay} sound={sound} interactive={!guide} onStep={next}/>}
         </div>

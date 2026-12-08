@@ -11,7 +11,7 @@ test('friend chat can reload missing history after a burst and retry a timed-out
     removeItem:key=>stored.delete(key),
   };
   t.after(()=>delete globalThis.localStorage);
-  const code='ABCD2345EFGH6789';
+  const code='ABCD2345';
   const rows=Array.from({length:100},(_,index)=>({id:10+index*3}));
   const requests=[];
   t.mock.method(globalThis,'fetch',async (url,init)=>{

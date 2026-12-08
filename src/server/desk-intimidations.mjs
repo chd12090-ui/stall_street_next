@@ -1,4 +1,5 @@
 import {displayNickname} from '../game/nickname.mjs';
+import {validRoomCode} from '../game/room-code.mjs';
 import {readChatBody} from './friend-chat.mjs';
 import {progressSql} from './room-progress.mjs';
 import {actualTimestamp,gameTime,gameTimestamp} from '../game/clock-calendar.mjs';
@@ -7,11 +8,10 @@ import {intimidationCooldownDays,intimidationFee,intimidationId,intimidationPoin
 const intimidationPath='/api/intimidations';
 const intimidationDayMs=86_400_000;
 const intimidationCooldown=intimidationCooldownDays*intimidationDayMs;
-const intimidationRoom=/^[A-HJ-NP-Z2-9]{16}$/;
 const intimidationReply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 const intimidationError=(error,status=400)=>intimidationReply({error},status);
 
-const recentIntimidationRoom=`SELECT room_code FROM friend_room_members WHERE member_id=?1 ORDER BY visited_at DESC,rowid DESC LIMIT 1`;
+const recentIntimidationRoom=`SELECT room_code FROM friend_room_members WHERE member_id=?1 AND removed_at IS NULL ORDER BY visited_at DESC,rowid DESC LIMIT 1`;
 
 async function viewIntimidations(db,user,now,floor,spyFloor){
   const [{results:members},{results:events},{results:recent},{results:spyNotices}]=await db.batch([
@@ -19,7 +19,7 @@ async function viewIntimidations(db,user,now,floor,spyFloor){
       SELECT m.room_code AS room,m.rowid AS slot,m.member_id,m.nickname,(m.member_id=?1) AS own,(s.member_id IS NOT NULL) AS synced,
         (SELECT count(*) FROM friend_room_members p WHERE p.room_code=m.room_code AND p.rowid<=m.rowid) AS number
       FROM friend_room_members m LEFT JOIN friend_trading_snapshots s ON s.member_id=m.member_id
-      WHERE m.room_code=(${recentIntimidationRoom})
+      WHERE m.room_code=(${recentIntimidationRoom}) AND m.removed_at IS NULL
       ORDER BY m.rowid
     `).bind(user),
     db.prepare(`
@@ -48,7 +48,7 @@ async function viewIntimidations(db,user,now,floor,spyFloor){
 }
 
 function validIntimidationIntent(body){
-  return intimidationId(body.id)&&intimidationRoom.test(body.room)&&Number.isSafeInteger(body.target)&&body.target>0&&
+  return intimidationId(body.id)&&validRoomCode(body.room)&&Number.isSafeInteger(body.target)&&body.target>0&&
     Number.isSafeInteger(body.wealth)&&Number.isSafeInteger(body.available)&&body.available>=0&&
     Number.isSafeInteger(body.cost)&&body.cost===intimidationFee(body.wealth)&&body.available>=body.cost;
 }
@@ -69,7 +69,7 @@ async function submitIntimidation(db,user,body,now,floor,progressId){
     INSERT INTO friend_intimidations (id,nonce,room_code,sender_id,recipient_id,cost,created_at,game_at,game_day)
     SELECT ?2,?3,m.room_code,?1,m.member_id,?6,?7,?8,?9
     FROM friend_room_members m
-    WHERE m.rowid=?4 AND m.room_code=?5 AND m.member_id<>?1 AND m.room_code=(${recentIntimidationRoom})
+    WHERE m.rowid=?4 AND m.room_code=?5 AND m.member_id<>?1 AND m.removed_at IS NULL AND m.room_code=(${recentIntimidationRoom})
       AND ${progressSql('?1')}=?12 AND NOT EXISTS (
         SELECT 1 FROM friend_intimidations WHERE sender_id=?1 AND recipient_id=m.member_id AND game_at>?10 AND rowid>?11
       )

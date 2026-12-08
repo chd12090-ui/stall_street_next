@@ -10,7 +10,7 @@ import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 const oldGame = readFileSync(new URL('./fixtures/v74-returning-game.json', import.meta.url), 'utf8').trim();
 const gameKey = 'stall-street:pixel-week:1';
 const guest = 'e18defbb-ad8e-419f-95c2-6a69cc800fee';
-const room = {code:'ABCD2345EFGH6789',nickname:'이전 주주',mode:'multiplayer',host:false,started:true,participants:3};
+const room = {code:'ABCD2345',nickname:'이전 주주',mode:'multiplayer',host:false,started:true,participants:3};
 const scope = createHash('sha256').update(guest).digest('hex').slice(0,24);
 const scoped = key => key + ':room:' + room.code + ':' + scope;
 const savedAt = Date.parse('2026-11-19T01:35:00Z');
@@ -43,8 +43,8 @@ function memoryStorage(t, name, values = {}) {
   return storage;
 }
 
-test('a returning v74 player reopens the pinned room with its muted game, debts, orders, fortune and chat intact', async t => {
-  const otherRoom = {...room,code:'BBCD2345EFGH6789',scope};
+test('a returning v74 save in a current room retains mute, debts, orders, fortune and chat', async t => {
+  const otherRoom = {...room,code:'BBCD2345',scope};
   const thread = 'stall-street:friend-thread:2:bot-bid';
   const message = {content:'재접속 전 보낸 메시지',kind:'text',own:true,sentAt:savedAt - 5000};
   const store = memoryStorage(t,'localStorage',{

@@ -1,6 +1,6 @@
-import React, {memo,useEffect,useRef,useState} from 'react';
+import React, {memo,useEffect,useRef} from 'react';
 import {characterPose,playerPoseSrc} from '../game/player-character.mjs';
-import {mouseFrameSize,mouseAtlasColumns,mouseFrames} from '../game/stall-mouse-frames.mjs';
+import {mouseFrameSize,mouseAtlasColumns,mouseFrames,mouseCatchDurations} from '../game/stall-mouse-frames.mjs';
 import {stallMouseInterval} from '../game/stall-mouse.mjs';
 
 const poseFrames={
@@ -50,6 +50,9 @@ const catchableLength=mouseFrames.slice(0,mouseFrames.findLastIndex(([,x])=>x!==
 
 export function StallMouse({availableAt,onCatch}) {
   const scene=useRef(null),art=useRef(null),target=useRef(null),catchMouse=useRef(null);
+  const available=useRef(availableAt);
+  // Crediting a catch advances the cooldown while its reaction is still on screen.
+  useEffect(()=>{available.current=availableAt;},[availableAt]);
   useEffect(()=>{
     const sprite=scene.current,button=target.current;
     const context=art.current.getContext('2d');
@@ -65,6 +68,7 @@ export function StallMouse({availableAt,onCatch}) {
       catchMouse.current=null;
     }
     function visit(){
+      if(Date.now()<Math.max(available.current,nextMouseVisitAt)){schedule();return;}
       const image=atlas=new Image();
       image.onload=()=>{
         const visitAt=Date.now(),started=performance.now();
@@ -74,13 +78,37 @@ export function StallMouse({availableAt,onCatch}) {
         let index=0,changeAt=started+mouseFrames[0][0];
         sprite.hidden=false;
         button.disabled=false;
+        function drawFrame(frame,x=0,y=0){
+          context.clearRect(0,0,mouseWidth,mouseHeight);
+          context.drawImage(image,frame%mouseAtlasColumns*mouseWidth,Math.floor(frame/mouseAtlasColumns)*mouseHeight,
+            mouseWidth,mouseHeight,x,y,mouseWidth,mouseHeight);
+        }
+        function showCatch(pose,x,y){
+          drawFrame(mouseFrames.length+pose,x-mouseWidth/2,y-mouseHeight/2);
+          frameTimer=setTimeout(()=>{
+            if(pose+1<mouseCatchDurations.length)showCatch(pose+1,x,y);
+            else release();
+          },mouseCatchDurations[pose]);
+        }
         catchMouse.current=async()=>{
           if(button.hidden||button.disabled||performance.now()>=closesAt)return;
           button.disabled=true;
+          clearTimeout(frameTimer);
+          const [,x,y]=mouseFrames[index];
+          let caught=false;
           try{
-            if(await onCatch(visitAt)&&atlas===image)release();
+            caught=await onCatch(visitAt);
           }finally{
-            if(atlas===image)button.disabled=false;
+            if(atlas===image){
+              if(caught){
+                button.hidden=true;
+                catchMouse.current=null;
+                showCatch(0,x,y);
+              }else{
+                button.disabled=false;
+                paint();
+              }
+            }
           }
         };
         function paint(){
@@ -90,9 +118,7 @@ export function StallMouse({availableAt,onCatch}) {
             changeAt+=mouseFrames[index][0];
           }
           const [,x,y]=mouseFrames[index];
-          context.clearRect(0,0,mouseWidth,mouseHeight);
-          context.drawImage(image,index%mouseAtlasColumns*mouseWidth,Math.floor(index/mouseAtlasColumns)*mouseHeight,
-            mouseWidth,mouseHeight,0,0,mouseWidth,mouseHeight);
+          drawFrame(index);
           button.hidden=x===undefined;
           if(!button.hidden){
             button.style.left=x/mouseWidth*100+'%';
@@ -107,12 +133,12 @@ export function StallMouse({availableAt,onCatch}) {
         nextMouseVisitAt=Date.now()+stallMouseInterval;
         schedule();
       };
-      image.src='/art/pixel/stall-mouse.webp?atlas';
+      image.src='/art/pixel/stall-mouse.webp?v=catch2';
     }
     function schedule(){
       clearTimeout(timer);
       if(document.hidden||motion.matches){release();return;}
-      timer=setTimeout(visit,Math.max(5_000,Math.max(availableAt,nextMouseVisitAt)-Date.now()));
+      timer=setTimeout(visit,Math.max(5_000,Math.max(available.current,nextMouseVisitAt)-Date.now()));
     }
     schedule();
     document.addEventListener('visibilitychange',schedule);
@@ -123,7 +149,7 @@ export function StallMouse({availableAt,onCatch}) {
       document.removeEventListener('visibilitychange',schedule);
       motion.removeEventListener('change',schedule);
     };
-  },[availableAt,onCatch]);
+  },[onCatch]);
   return <div ref={scene} className="pov-stall-mouse" hidden>
     <canvas ref={art} width={mouseWidth} height={mouseHeight} aria-hidden="true"/>
     <button type="button" className="pov-mouse-target" ref={target} aria-label="쥐 잡기" hidden
@@ -143,18 +169,10 @@ export function MentalGauge({value,className}) {
   </svg>;
 }
 
-export function StallIllustration({interactive=false,avatar=0}) {
-  const [checking, setChecking] = useState(false);
-  const timer = useRef(null);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  function checkPrice() {
-    clearTimeout(timer.current);
-    setChecking(true);
-    timer.current = setTimeout(() => setChecking(false), 1100);
-  }
-  return <div className="room-illustration" data-checking={interactive && checking ? '' : undefined}>
+export function StallIllustration({avatar=0}) {
+  return <div className="room-illustration">
     <div className="room-scene">
-      <img className="room-set" src="/art/player/landing-stall.webp" width="1728" height="1098"
+      <img className="room-set" src="/art/player/landing-stall.webp?v=109970b1" width="1728" height="1098"
         alt="반쯤 닫힌 화장실 칸의 문틈으로 휴지를 들고 우는 고양이가 보인다. 옆 칸 문에는 ‘근무시간 중 주식 금지’ 공고가 붙어 있다." />
       <div className="room-seat">
         <svg className="room-cat-shadow" viewBox="0 0 220 172" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
@@ -163,15 +181,8 @@ export function StallIllustration({interactive=false,avatar=0}) {
         <svg className="room-mascot" viewBox="0 0 220 172" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
           <use href={playerPoseSrc('4',avatar)+'#cat'}/><use href={playerPoseSrc('4',avatar)+'#wipe'}/>
         </svg>
-        {interactive && <>
-          <svg className="room-mascot room-smug" viewBox="0 0 140 172" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
-            <use href={playerPoseSrc('1',avatar)+'#cat'}/><use href={playerPoseSrc('1',avatar)+'#phone'}/>
-          </svg>
-          <button type="button" className="room-check-price" aria-label="고양이와 몰래 시세 확인하기" onClick={checkPrice}/>
-          <span className="sr-only" role="status">{checking ? '고양이가 몰래 시세를 확인하고 선글라스를 썼어.' : ''}</span>
-        </>}
       </div>
-      <img className="room-door" src="/art/player/landing-stall-door.webp" width="162" height="324" alt="" />
+      <img className="room-door" src="/art/player/landing-stall-door.webp?v=e06c9448" width="162" height="324" alt="" />
     </div>
   </div>;
 }

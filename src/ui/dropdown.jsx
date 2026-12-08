@@ -5,7 +5,7 @@ function readOptions(children){
   let index=0;
   const option=(node,groupDisabled=false)=>({
     index:index++,label:node.props.children,value:String(node.props.value),
-    disabled:groupDisabled||Boolean(node.props.disabled),
+    disabled:groupDisabled||Boolean(node.props.disabled),lang:node.props.lang,
   });
   return Children.toArray(children).map(node=>node.type==='optgroup'
     ?{label:node.props.label,items:Children.toArray(node.props.children).map(child=>option(child,node.props.disabled))}
@@ -13,7 +13,7 @@ function readOptions(children){
 }
 
 // Keep one real field for form submission and the game's delegated change handlers.
-export function Select({value,defaultValue,children,className='',id,name,disabled,onValueChange,caretOnly=false,
+export function Select({value,defaultValue,children,className='',id,name,disabled,onValueChange,caretOnly=false,triggerLabel,
   'aria-label':label,'aria-labelledby':labelledBy}){
   const uid=useId(),listId=uid+'-options';
   const trigger=useRef(null),field=useRef(null),menu=useRef(null),search=useRef({text:'',at:0});
@@ -136,9 +136,9 @@ export function Select({value,defaultValue,children,className='',id,name,disable
     <button ref={trigger} type="button" id={id?id+'-trigger':undefined} role="combobox"
       className={['ui-control','ui-select','dropdown-trigger',caretOnly?'dropdown-caret':'',className].filter(Boolean).join(' ')}
       aria-label={label} aria-labelledby={labelledBy} aria-controls={placement?listId:undefined} aria-expanded={Boolean(visible)}
-      aria-activedescendant={visible&&active!=null?listId+'-'+active:undefined}
+      aria-activedescendant={visible&&active!=null?listId+'-'+active:undefined} aria-description={triggerLabel?selected?.label:undefined}
       disabled={disabled||!enabled.length} onClick={()=>open?setExpanded(false):start()} onKeyDown={keyboard}>
-      {!caretOnly&&<span className="dropdown-value">{selected?.label}</span>}
+      {!caretOnly&&<span className="dropdown-value">{triggerLabel??selected?.label}</span>}
     </button>
     <select ref={field} hidden aria-hidden="true" tabIndex={-1} id={id} name={name} disabled={disabled}
       defaultValue={selected?.value} onChange={event=>setStored(event.currentTarget.value)}>{children}</select>
@@ -149,7 +149,7 @@ export function Select({value,defaultValue,children,className='',id,name,disable
         const rows=items.map(option=><div key={option.index} id={listId+'-'+option.index} role="option"
           aria-selected={option===selected} aria-disabled={option.disabled||undefined} data-active={active===option.index?'':undefined}
           onPointerDown={event=>{if(event.pointerType==='mouse')event.preventDefault();}} onClick={()=>choose(option)}>
-          <span>{option.label}</span>{option===selected&&<i className="dropdown-check" aria-hidden="true"/>}
+          <span lang={option.lang}>{option.label}</span>{option===selected&&<i className="dropdown-check" aria-hidden="true"/>}
         </div>);
         return group?<div key={i} role="group" aria-label={group}><div className="dropdown-group" aria-hidden="true">{group}</div>{rows}</div>:rows;
       })}

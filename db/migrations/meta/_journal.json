@@ -127,6 +127,20 @@
       "when": 1796040000005,
       "tag": "0017_company_share_units",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796040000006,
+      "tag": "0018_remove_long_room_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796040000007,
+      "tag": "0019_room_member_removal",
+      "breakpoints": true
     }
   ]
 }

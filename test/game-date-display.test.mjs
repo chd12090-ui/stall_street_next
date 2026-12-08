@@ -24,7 +24,8 @@ test('game dates agree across the map, quote screens and report archive',()=>{
   assert.doesNotMatch(assets,/갚을 돈 합계/);
   assert.match(assets,/aria-label="내 순자산 설명" aria-expanded="false".*aria-label="자산 합계 설명" aria-expanded="false"/);
   assert.doesNotMatch(assetsHeader,/Day|KST|\d{2}:\d{2}/);
-  assert.match(assets,/<h2>투자<\/h2>.*?<h2>소득 및 저축<\/h2>.*?<h2>계좌 잔액<\/h2>/);
+  assert.match(assets,/<h2>투자<\/h2>.*?<h2>저축 및 소득<\/h2>.*?<h2>갚을 돈<\/h2>/);
+  assert.doesNotMatch(assets,/<h2>계좌 잔액<\/h2>/);
   assert.match(assets,/누적 소득<\/dt><dd>0원<\/dd>/);
   assert.doesNotMatch(assets,/보유 종목 분석|내 분석 메모/);
   openAtlasRoute('arden');
@@ -76,7 +77,7 @@ test('workshop deposits appear in asset income and the daily report without dupl
     {day:0,bill:{income:114_286},dividends:[{amount:900,currency:'KRW'}]},
     {day:1,bill:{income:345_000,bonus:45_000}},
   ]};
-  const income=()=>renderView(AssetsPage,{state}).match(/<h2>소득 및 저축<\/h2>(.*?)<\/section>/)?.[1];
+  const income=()=>renderView(AssetsPage,{state}).match(/<h2>저축 및 소득<\/h2>(.*?)<\/section>/)?.[1];
   const dailyPay=1_500,wageLine=value=>'<dt>성과급</dt><dd>'+fmtMoney(value)+'</dd>';
   recordWorkshopShift(state,{id:'test-shift',time:Date.now(),chartId:'signal',pay:dailyPay,accuracy:80,endedEarly:true});
   assert.equal(workshopWages(upgrade(JSON.parse(JSON.stringify(state)))),dailyPay);
@@ -117,7 +118,10 @@ test('asset share totals reconcile even when a foreign balance sits just below h
 test('the asset overview pairs current investment profit with its return and shows dollars at face value',()=>{
   const state=initial(),page=()=>renderView(AssetsPage,{state});
   state.wallets.USD=.08;
-  assert.match(page(),/<dt>외화 잔액<\/dt><dd>\$0\.08<\/dd>/);
+  const deposit=page().match(/<details class="st-deposit">(.+?)<\/details>/)?.[1];
+  assert.match(deposit,/<summary[^>]*><span>예금<\/span><strong>20,000,000원<\/strong><\/summary>/);
+  assert.match(deposit,/<dt>원화 잔액<\/dt><dd[^>]*>20,000,000원<\/dd>/);
+  assert.match(deposit,/<dt>외화 잔액<\/dt><dd>\$0\.08<\/dd>/);
   assert.doesNotMatch(page(),/달러 · USD/);
   assert.match(page(),/data-status-return="" class="">0원<\/span>/);
   const item=symbolIndex.VOLT;

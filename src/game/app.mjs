@@ -17,7 +17,7 @@ import {loanDeskInput,loanDeskPreset,refreshLoanDesk,clearLoanDeskDraft,deskLoan
 import {deskLoanBalance,deskLoanRequestError,deskRerollAdSeconds,rollDeskRate} from './loan-desk.mjs';
 import {loanContractBody,loanRepaymentBody,refreshFinancialView} from './loan-flow.mjs';
 import {characterPoses,petCharacter} from './player-character.mjs';
-import {communityRoute,chatCode,refreshChat,changeChat,paintChat,setChatDraft,shareTarget,refreshPresence} from './community.mjs';
+import {communityRoute,chatCode,refreshChat,changeChat,paintChat,setChatDraft,shareTarget,refreshPresence,chatMuteKey,isChatMuted,setChatMuted} from './community.mjs';
 import {bindElectionCalendar,refreshElection,useElectionReset,canRepairOldBallot,voteInElection} from './election.mjs';
 import {finishIntimidation,intimidationFee,intimidationReportNotices,markIntimidationReportsRead,queueIntimidations,reserveIntimidation} from './desk-intimidation-state.mjs';
 import {acknowledgeIntimidations,fetchIntimidations,sendIntimidation} from './desk-intimidation.mjs';
@@ -28,7 +28,7 @@ import {intimidateTestFriend,testFriend,testFriends} from './test-friends.mjs';
 import {sendBotChat,threadForStorage} from './friend-threads.mjs';
 import {bindFortuneLever} from './fortune.mjs';
 import {canDrawFortune,canUnlockFortuneReroll,fortuneRerollAdSeconds,lineWins,unlockFortuneReroll} from './fortune-rules.mjs';
-import {answerSound,muteGame,bindSelectionAudio,playGameSound,prepareGameAudio,preparePaperAudio,stopPaperAudio,stopFortuneAudio,
+import {answerSound,muteGame,bindSelectionAudio,playGameSound,prepareGameAudio,waitForTutorialWelcome,preparePaperAudio,stopPaperAudio,stopFortuneAudio,
   prepareRitualAudio,playRitualAudio,stopRitualAudio,playWorkshopUpgradeAudio,stopWorkshopUpgradeAudio,workshopMuteKey} from './game-audio.mjs';
 import {mentalRecoveryDue,startLive,syncLiveClock} from './live-clock.mjs';
 import {dayLabel,gameClockRate,gameTime,gameTimestamp,usesKst} from './clock-calendar.mjs';
@@ -48,7 +48,7 @@ import {buyGlasses,forecastWithGlasses,hasGlasses} from './ai-glasses.mjs';
 import {avatarOffer,avatarUnlocked,equippedAvatar,friendAvatars} from './friend-avatar.mjs';
 import {reserveRitual,localRitualResult,finishRitual,cancelRitual,ritualUsedToday} from './ritual.mjs';
 import {readRoomRituals,mergeRoomRituals,sendRoomRitual,sharedRituals} from './ritual-room.mjs';
-import {getRoomSession,guideRewardEarned,guideRunKey,migrateLegacyGame,resetRoomProgress,setRoomProgressId,getConfirmedRoomProgressId,repairRoomRitual,roomFetch,gameSaveBase,saveRoomProfile,roomStorageKey,bindLobbyTutorial} from './room-session.mjs';
+import {getRoomSession,guideRewardEarned,guideRunKey,migrateLegacyGame,resetRoomProgress,setRoomProgressId,getConfirmedRoomProgressId,repairRoomRitual,roomFetch,gameSaveBase,saveRoomProfile,roomStorageKey,bindLobbyTutorial,roomRemovedEvent} from './room-session.mjs';
 import {acknowledgeProgressReset,adoptRoomProgress,legacyRitualOrphan,repairGuestRitual,restartProgress,sharedRitualRepairDue} from './game-progress.mjs';
 import {bindPersonalRecords} from './personal-records.mjs';
 import {newspaperUpdates,ownershipLedgerUpdates,subcontractClockUpdates} from './exchange-events.mjs';
@@ -58,6 +58,7 @@ import {trackGameAlerts} from './game-alerts.mjs';
 
 const $ = selector => document.querySelector(selector);
 const frame = $('#frame'), screen = $('#screen'), tabbar = $('#tabbar'), overlay = $('#overlay');
+window.addEventListener(roomRemovedEvent,()=>location.replace('?lobby=1&removed=1'),{once:true});
 const storeKey=await migrateLegacyGame(gameSaveBase,loadable);
 const homeGuideKey=roomStorageKey('stall-street:home-guide:v1');
 const savedGame=await openSavedProgress();
@@ -217,6 +218,11 @@ function showChatUpdate(update){
   if(!viewingChat()||!update.changed)return;
   if(!paintChat(screen,chatInvite,{...update,reset:update.roomChanged}))render();
 }
+function notifyIncomingChat(thread,sender){
+  if(document.hidden||frame.hasAttribute('data-workshop-playing')||(tab==='league'&&leagueView===thread))return;
+  if(getRoomSession()?.chatAlerts===false||isChatMuted(thread))return;
+  feedback((sender||'친구')+(thread==='chat'?'님이 친구방에 메시지를 보냈어.':'님이 메시지를 보냈어.'));
+}
 async function chatPulse(){
   if(document.hidden)return;
   if(tab==='league'&&(!leagueView||testFriend(leagueView)))refreshPresence();
@@ -225,10 +231,7 @@ async function chatPulse(){
   if(!viewingChat()&&!chatAlerts)return;
   const update=await refreshChat();
   showChatUpdate(update);
-  if(chatAlerts&&update.incoming&&getRoomSession()?.chatAlerts!==false&&!document.hidden&&
-    !(tab==='league'&&leagueView==='chat')&&!frame.hasAttribute('data-workshop-playing')){
-    feedback((update.incoming.senderName||'친구')+'님이 친구방에 메시지를 보냈어.');
-  }
+  if(chatAlerts&&update.incoming&&getRoomSession()?.code===room.code)notifyIncomingChat('chat',update.incoming.senderName);
 }
 
 async function saveFriendSettings(changes){
@@ -283,7 +286,10 @@ async function sendChatForm(form){
     }
     if(person){
       if(update.error)feedback(update.error);
-      if(update.sent&&leagueView===view)paintChat(screen,'',{sent:true,view});
+      if(update.sent){
+        if(tab==='league'&&leagueView===view)paintChat(screen,'',{sent:true,view});
+        else notifyIncomingChat(view,person.name);
+      }
     }else showChatUpdate(update);
   } finally { submit.disabled=false; }
 }
@@ -1010,13 +1016,15 @@ function saveTutorialReward(run,guideKey){
 }
 async function finishTutorialReplay(){
   const guide=modal;
-  if(guide?.type!=='tutorial-replay')return;
+  if(guide?.type!=='tutorial-replay'||guide.finishing)return;
+  guide.finishing=true;
   try{
     if(state.tutorialShare||await saveTutorialReward(state.resetId)){
+      if(modal===guide&&state.sound)await waitForTutorialWelcome();
       if(modal===guide)location.assign('?lobby=1');
       return;
     }
-  }catch{}
+  }catch{}finally{guide.finishing=false;}
   if(modal===guide)feedback('변투지주 주식을 저장하지 못했어. 다시 눌러 줘.');
 }
 async function saveWorkshopShift(run,receipt){
@@ -1157,7 +1165,7 @@ function catchHomeMouse(visitAt){
     const credited=Boolean(next&&save(next));
     if(credited){
       state=next;
-      beep('petRecovery');
+      beep('mouseCatch');
     }
     if(tick.rolled)renderDayChange();
     else if(credited&&(tab==='home'||tab==='assets'))renderScreen();
@@ -1852,6 +1860,12 @@ function act(name, el) {
     case 'reset-confirm':void resetGame();break;
     case 'election-repair':void repairOldBallot();break;
     case 'chat-invite':openModal(name);break;
+    case 'chat-toggle-alerts':
+      if(tab==='league'&&!modal&&(leagueView==='chat'||testFriend(leagueView))){
+        if(setChatMuted(leagueView,!isChatMuted(leagueView)))paintChat(screen,chatInvite,{view:leagueView});
+        else feedback('채팅방 알림 설정을 저장하지 못했어.');
+      }
+      break;
     case 'friend-settings':go('league/settings');break;
     case 'friend-ownership':go('league/ownership');break;
     case 'ownership-back':
@@ -2160,10 +2174,17 @@ document.addEventListener('change', e => {
 });
 window.addEventListener('storage', e => {
   if(e.key===workshopMuteKey&&e.newValue==='1')stopWorkshopUpgradeAudio();
+  if(tab==='league'&&(leagueView==='chat'||testFriend(leagueView))&&e.key===chatMuteKey(leagueView)){
+    paintChat(screen,chatInvite,{view:leagueView});return;
+  }
   const thread=threadForStorage(e.key);
-  if(thread&&tab==='league'){
-    if(leagueView===thread)paintChat(screen,'',{view:thread});
-    else if(!leagueView)render();
+  if(thread){
+    // A new storage entry seeds the thread. Later writes append the player's message and its reply.
+    if(e.oldValue!==null&&e.newValue!==null)notifyIncomingChat(thread,testFriend(thread).name);
+    if(tab==='league'){
+      if(leagueView===thread)paintChat(screen,'',{view:thread});
+      else if(!leagueView)render();
+    }
     return;
   }
   if (e.key !== storeKey || !e.newValue) return;

@@ -32,6 +32,7 @@ function AssetOverview({state}) {
     todayEarned+homeGiftIncome(state)+stallMouseIncome(state));
   const closedBill=state.phase==='closed'?state.history.findLast(({day})=>day===state.day)?.bill:null;
   const interest=closedBill?recordedDepositInterest(closedBill):estimatedDepositInterest(state);
+  const fixedPay=recordedFixedPay(closedBill)??dailySalary(state);
   const performancePay=closedBill?recordedPerformancePay(closedBill):total;
   return <>
     <section className="st-statement" aria-label="자산 명세">
@@ -61,23 +62,28 @@ function AssetOverview({state}) {
       </dl>
       {(state.realizedEstimated||state.basisEstimated.some(Boolean))&&<p className="st-note">이전 거래는 남아 있는 기록을 기준으로 계산했어.</p>}
     </section>
-    <section className="st-detail-group"><h2>소득 및 저축</h2>
+    <section className="st-detail-group"><header className="st-detail-heading"><h2>저축 및 소득</h2>
+      <TermHelp label="저축 및 소득" iconOnly><HelpRows rows={[
+        ['예금',deposit,'지금 바로 쓸 수 있는 원화야.'],
+        ['이자',won(interest),'자정 직전 원화 잔액에 하루 '+benefitPercent.format(dailyDepositRate(state.mental))+'가 붙어.'],
+        ['고정급',won(fixedPay),'매일 자정에 받는 기본 급여야.'],
+        ['성과급',won(performancePay),'작업 성과급은 일을 마칠 때, 하청 수입은 자정에 받아.'],
+        ['누적 소득',won(earned),'지금까지 받은 급여와 이자, 현금 보상을 합친 금액이야.'],
+      ]}/></TermHelp></header>
+      <details className="st-deposit">
+        <summary className="ui-disclosure ui-compact"><span>예금</span><strong>{deposit}</strong></summary>
+        <dl className="st-data">
+          <Detail label="원화 잔액" className="st-krw-balance">{won(snap.cash)}</Detail>
+          <Detail label="외화 잔액">{fmtMoney(balance(state,'USD'),'USD')}</Detail>
+          {balances.filter(b=>b.currency!=='KRW'&&b.currency!=='USD'&&b.amount).map(b=>
+            <Detail key={b.currency} label={currencies[b.currency].name+' · '+b.currency}>{fmtMoney(b.amount,b.currency)}</Detail>)}
+        </dl>
+      </details>
       <dl className="st-data">
-        <Detail label="예금">{deposit}</Detail>
-        <Detail label={<TermHelp label="이자">
-          <HelpRows rows={[[ '일 이자율', benefitPercent.format(dailyDepositRate(state.mental)), '자정 직전 원화 잔액에 적용돼.' ]]}/>
-        </TermHelp>}>{won(interest)}</Detail>
-        <Detail label="고정급">{won(recordedFixedPay(closedBill)??dailySalary(state))}</Detail>
+        <Detail label="이자">{won(interest)}</Detail>
+        <Detail label="고정급">{won(fixedPay)}</Detail>
         <Detail label="성과급">{won(performancePay)}</Detail>
         <Detail label="누적 소득">{won(earned)}</Detail>
-      </dl>
-    </section>
-    <section className="st-detail-group"><h2>계좌 잔액</h2>
-      <dl className="st-data">
-        <Detail label="원화 잔액" className="st-krw-balance">{won(snap.cash)}</Detail>
-        <Detail label="외화 잔액">{fmtMoney(balance(state,'USD'),'USD')}</Detail>
-        {balances.filter(b=>b.currency!=='KRW'&&b.currency!=='USD'&&b.amount).map(b=>
-          <Detail key={b.currency} label={currencies[b.currency].name+' · '+b.currency}>{fmtMoney(b.amount,b.currency)}</Detail>)}
       </dl>
     </section>
     <section className="st-detail-group"><h2>갚을 돈</h2>

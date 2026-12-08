@@ -191,7 +191,7 @@ test('guest room creation can be retried, invites can be pasted, and restoration
   const [{code}, retry] = await Promise.all([
     accepted(call(rooms, session, request)), accepted(call(rooms, session, request)),
   ]);
-  assert.match(code, /^[A-HJ-NP-Z2-9]{16}$/);
+  assert.match(code, /^[A-HJ-NP-Z2-9]{8}$/);
   assert.equal(retry.code, code);
   const secondRoom = await accepted(call(rooms, session, create()));
   assert.notEqual(secondRoom.code, code);
@@ -203,6 +203,15 @@ test('guest room creation can be retried, invites can be pasted, and restoration
     assert.ok([401, 403, 404].includes((await call(path, visitor)).status), path);
   }
   assert.ok(!(await call(rooms, {guest:'broken-token'}, create())).ok);
+});
+
+test('the room API accepts only eight-character invitations and room headers',async()=>{
+  const oldCode='ABCD2345EFGH6789';
+  const joinOld=await call(rooms,newGuest(),{action:'join',code:'abcd 2345 efgh 6789'});
+  assert.equal(joinOld.status,400);
+  assert.match((await joinOld.json()).error,/8자리/);
+  assert.equal((await call(rooms,{...newGuest(),room:oldCode})).status,403);
+  assert.equal((await call('/api/friends/'+oldCode,{account:'signed-user'})).status,404);
 });
 
 test('six visible characters apply to room admission, automatic names and earlier room identities',async()=>{
@@ -262,7 +271,9 @@ test('a member can edit their own public profile and private notification settin
     accepted(call(rooms,a,{action:'profile',nickname:'새벽냥',avatar:3})),
     accepted(call(rooms,a,{action:'profile',newsAlerts:false})),
   ]);
-  assert.deepEqual(await accepted(call(rooms,a)),{...reset,nickname:'새벽냥',avatar:3,newsAlerts:false});
+  assert.deepEqual(await accepted(call(rooms,a)),{...reset,nickname:'새벽냥',avatar:3,newsAlerts:false,
+    members:reset.members.map(person=>person.own?{...person,nickname:'새벽냥',avatar:3}:person),
+  });
   assert.equal((await call(rooms,a,{action:'profile'})).status,400);
 });
 
@@ -272,6 +283,7 @@ test('only the host can start a multiplayer room after another guest has joined 
   const startRequest = session => call(rooms, session, {action:'start'});
   assert.deepEqual(await get(a), {
     code:a.room, nickname:'게스트 1', mode:'multiplayer', host:true, participants:1, started:false,
+    members:[{number:1,nickname:'게스트 1',avatar:0,own:true,host:true}],
   });
   const before = await startRequest(a);
   assert.equal(before.status,409);
@@ -285,6 +297,10 @@ test('only the host can start a multiplayer room after another guest has joined 
   const b = await join(newGuest(),a.room);
   assert.deepEqual(await get(b), {
     code:a.room, nickname:'게스트 2', mode:'multiplayer', host:false, participants:2, started:false,
+    members:[
+      {number:1,nickname:'게스트 1',avatar:0,own:false,host:true},
+      {number:2,nickname:'게스트 2',avatar:0,own:true,host:false},
+    ],
   });
   const blocked = await startRequest(b);
   assert.equal(blocked.status,403);
@@ -299,6 +315,39 @@ test('only the host can start a multiplayer room after another guest has joined 
   assert.deepEqual(retried,started);
   assert.equal((await get(b)).started,true);
   assert.equal((await accepted(call('/api/friends',b))).participants,2);
+});
+
+test('only the host can remove members, and an explicit rejoin keeps their slot and records', async () => {
+  const a=await host(), b=await join(newGuest(),a.room,'참가냥');
+  const remove=(session,number)=>call(rooms,session,{action:'remove',number});
+  assert.equal((await remove(b,1)).status,403);
+  assert.equal((await remove(a,1)).status,400);
+  const after=await accepted(remove(a,2));
+  assert.deepEqual(after.members.map(person=>person.number),[1]);
+  assert.equal(after.participants,1);
+  assert.deepEqual(await accepted(remove(a,2)),after);
+  assert.equal((await call(rooms,a,{action:'start'})).status,409);
+  const rejected=await call(rooms,b);
+  assert.equal(rejected.status,403);
+  assert.equal(rejected.headers.get('X-Stall-Room-Status'),'removed');
+  assert.equal((await rejected.json()).reason,'room_removed');
+
+  const c=await join(newGuest(),a.room,'다음냥');
+  assert.deepEqual((await accepted(call(rooms,c))).members.map(person=>person.number),[1,3]);
+  await join(b,a.room);
+  await start(a);
+  const message={action:'send',kind:'text',nonce:crypto.randomUUID(),content:'안녕'};
+  const chatPath='/api/friends/'+a.room;
+  await accepted(call(chatPath,b,message));
+  assert.deepEqual((await accepted(remove(a,2))).members.map(person=>person.number),[1,3]);
+  assert.equal((await call(chatPath,b)).status,403);
+  const chat=await accepted(call(chatPath,c));
+  assert.deepEqual(chat.members.map(person=>person.number),[1,3]);
+  assert.equal(chat.messages[0].senderName,'참가냥');
+  await join(b,a.room);
+  const reopened=await accepted(call(chatPath,b));
+  assert.equal(reopened.members.find(person=>person.own).number,2);
+  assert.ok(reopened.messages[0].own);
 });
 
 test('guest mode starts immediately in an isolated room and can be restored', async () => {

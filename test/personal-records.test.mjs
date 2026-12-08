@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {initial,drawCredit} from '../src/game/market.mjs';
 
 const base='stall-street:personal-records:1',game='stall-street:pixel-week:1';
-const rooms=['ABCD2345EFGH6789','BBCD2345EFGH6789'];
+const rooms=['ABCD2345','BBCD2345'];
 const marker='stall-street:guest:1:';
 const articleId='t3-nova-power-2';
 

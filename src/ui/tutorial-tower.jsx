@@ -117,11 +117,11 @@ export function TutorialOwnership({reward,canReward,onAdvance,onFinish,sound}){
     <div className="training-ownership-guide">
       {reward?<TutorialMascot mood="success" overlay={false}
         title="주인의식을 가지라는 의미에서 변투지주 주식을 하나 줄게."
-        action="이해했어" actionSound="tutorialWelcome" onAction={onFinish}>
+        action="이해했어" actionSound="none" onAction={onFinish}>
         거래소에서 확인할 수 있어.
       </TutorialMascot>:lights>0&&<TutorialMascot mood={complete?'celebrate':'success'} overlay={false}
         title={complete?'변투지주 지분 '+ownershipControlPercent+'%를 모으면 회장이 되고 우승할 수 있어.':'첫 불을 켰네'}
-        action={complete?(canReward?'다음':'이해했어'):undefined} actionSound={canReward?undefined:'tutorialWelcome'}
+        action={complete?(canReward?'다음':'이해했어'):undefined} actionSound={canReward?undefined:'none'}
         onAction={canReward?onAdvance:onFinish}>
         {!complete&&'지분을 '+ownershipControlPercent+'%까지 모아볼게.'}
       </TutorialMascot>}

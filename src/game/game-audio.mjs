@@ -510,6 +510,13 @@ const cues = {
     chime(at+.15,880,.17,.08);
     chime(at+.24,1175,.42,.09);
   },
+  mouseCatch: at => {
+    const squeak=tone(at,1650,.123,'triangle',.095);
+    squeak.frequency.exponentialRampToValueAtTime(2960,at+.038);
+    squeak.frequency.exponentialRampToValueAtTime(1820,at+.123);
+    rattle(at+.009,.055,3050,.034,{end:2400,attack:.004});
+    cues.petRecovery(at+.11);
+  },
   menu: at => {
     tone(at, 166, .12, 'sine', .22, 86);
     tone(at, 264, .075, 'triangle', .047, 154);
@@ -643,11 +650,11 @@ const cues = {
     for (const [index,note] of [659.25,880,1174.66].entries())
       chime(at + .046 + index * .07, note, index === 2 ? .26 : .14, .105);
   },
-  tutorialWelcome: at => {
+  tutorialWelcome: (at,finished) => {
     for (const [index,note] of [392,523.25,659.25,1046.5].entries())
       chime(at + index * .078, note, index === 3 ? .44 : .19, .092);
-    for (const note of [261.63,392,659.25])
-      tone(at + .224, note, .51, 'sine', .041, note, .022);
+    const chord=[261.63,392,659.25].map(note=>tone(at + .224, note, .51, 'sine', .041, note, .022));
+    if(finished)chord.at(-1).onended=finished;
   },
   tutorialLight: (at, complete = false) => {
     const note = complete ? 1046.5 : 659.25;
@@ -787,6 +794,16 @@ export function playGameSound(name, detail) {
       }).catch(() => {});
     }
   } catch { /* Audio can be unavailable until the next user gesture. */ }
+}
+
+// A replay exits the live game by loading a new document. Let the last note ring first.
+export function waitForTutorialWelcome() {
+  if(muted||globalThis.document?.hidden||!(globalThis.AudioContext||globalThis.webkitAudioContext))return;
+  return new Promise(resolve=>{
+    // Navigation must still work when a device suspends its audio context.
+    const fallback=setTimeout(resolve,1400);
+    playGameSound('tutorialWelcome',()=>{clearTimeout(fallback);resolve();});
+  });
 }
 
 export function bindSelectionAudio(root, enabled) {

@@ -55,7 +55,8 @@ test('the bathroom and asset screen show spendable won after reservations and th
   assert.match(depositCard[2],/i-coin[^>]*><\/i><strong/);
   assert.ok(depositCard[2].includes('data-pov-deposit="">'+amount));
   assert.ok(assets.includes('<span>예금<b>'+amount+'</b></span><span>'));
-  assert.ok(assets.includes('<dt>예금</dt><dd>'+amount+'</dd>'));
+  assert.ok(assets.includes('<span>예금</span><strong>'+amount+'</strong></summary>'));
+  assert.ok(assets.includes('<dt>원화 잔액</dt><dd class="st-krw-balance">'+fmtMoney(state.cash)+'</dd>'));
   assert.ok(assets.includes('data-status-net="">'+fmtMoney(netWealth(state))));
   assert.match(assets,/<h1>자산<\/h1><nav class="section-switch" aria-label="자산 메뉴"><button[^>]*data-value="overview" aria-current="page"><i[^>]*class="ico i-coin"><\/i>자산<\/button>/);
   const summary=home.match(/<div class="pov-summary">(.+?)<\/div>/)?.[1];

@@ -58,7 +58,7 @@ test('a solo room is created, saved and found again after the page reloads', asy
   const room = await created.json();
   assert.equal(room.mode, 'guest');
   assert.equal(room.started, true);
-  assert.match(room.code, /^[A-HJ-NP-Z2-9]{16}$/);
+  assert.match(room.code, /^[A-HJ-NP-Z2-9]{8}$/);
   const saved = await store.readMeta();
   assert.ok(saved.version >= 1);
 
@@ -85,15 +85,55 @@ test('a copy saved by another tab is picked up before the next request', async (
   assert.equal(current.nickname, '새이름');
 });
 
+test('the browser database upgrade removes 16-character rooms and only their records', async () => {
+  const store = freshDb();
+  await withLocalDb(() => {});
+  const before = engine(await store.readBytes());
+  before.query('DELETE FROM _stall_migrations WHERE name=?', ['0018_remove_long_room_codes']);
+  const oldCode = 'ABCD2345EFGH6789', currentCode = 'WXYZ2345';
+  for (const code of [oldCode, currentCode]) {
+    const host = 'room/' + code + '/host';
+    const friend = 'room/' + code + '/friend';
+    before.query('INSERT INTO friend_rooms(code,host_id,created_at) VALUES(?,?,0)', [code, host]);
+    for (const person of [host, friend])
+      before.query('INSERT INTO friend_room_members(room_code,member_id,joined_at,visited_at) VALUES(?,?,0,0)', [code, person]);
+    before.query("INSERT INTO friend_messages(room_code,author_id,nonce,kind,content,sent_at) VALUES(?,?,'msg','text','hi',0)", [code, host]);
+    before.query("INSERT INTO room_member_progress(room_code,member_id,reset_id,ritual_floor,intimidation_floor,spy_floor) VALUES(?,?,'reset',0,0,0)", [code, host]);
+    before.query("INSERT INTO friend_trading_snapshots(member_id,captured_at,positions,trades) VALUES(?,0,'[]','[]')", [host]);
+    before.query('INSERT INTO friend_company_holdings(member_id,day,shares) VALUES(?,0,1)', [host]);
+    before.query("INSERT INTO friend_company_victories(room_code,day,issued,rule,winners) VALUES(?,0,5,'majority','[]')", [code]);
+    before.query("INSERT INTO server_election_votes(room_code,election_at,member_id,candidate,cast_at) VALUES(?,0,?,'progressive',0)", [code, host]);
+  }
+  before.query("INSERT INTO friend_trading_snapshots(member_id,captured_at,positions,trades) VALUES('unscoped-member',0,'[]','[]')");
+  await store.write(before.export(), (await store.readMeta()).version + 1);
+  before.close();
+
+  configureLocalDb({store, createEngine: bytes => {
+    const database = engine(bytes);
+    database.exec('PRAGMA foreign_keys=ON');
+    return database;
+  }});
+  await withLocalDb(async db => {
+    assert.deepEqual((await db.prepare('SELECT code FROM friend_rooms').all()).results, [{code:currentCode}]);
+    for (const table of ['friend_room_members','friend_messages','room_member_progress','friend_company_victories','server_election_votes']) {
+      assert.deepEqual((await db.prepare('SELECT DISTINCT room_code FROM ' + table).all()).results, [{room_code:currentCode}], table);
+    }
+    assert.equal((await db.prepare('SELECT count(*) AS n FROM friend_company_holdings').first()).n, 1);
+    const snapshots = await db.prepare('SELECT member_id FROM friend_trading_snapshots ORDER BY member_id').all();
+    assert.deepEqual(snapshots.results.map(row => row.member_id), ['room/' + currentCode + '/host','unscoped-member']);
+    assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results, []);
+  });
+});
+
 test('rejected requests come back as API errors, not exceptions', async () => {
   freshDb();
   const guest = crypto.randomUUID();
-  const missing = await call('./api/rooms', {guest, room: 'ABCD2345EFGH6789'});
+  const missing = await call('./api/rooms', {guest, room: 'ABCD2345'});
   assert.equal(missing.status, 403);
   assert.match((await missing.json()).error, /참가/);
   const noRoom = await call('./api/rituals', {guest});
   assert.equal(noRoom.status, 403);
-  const noGuest = await call('./api/rooms', {room: 'ABCD2345EFGH6789'});
+  const noGuest = await call('./api/rooms', {room: 'ABCD2345'});
   assert.equal(noGuest.status, 401);
   const badJoin = await call('./api/rooms', {guest, body: {action: 'join', code: 'nope'}});
   assert.equal(badJoin.status, 400);

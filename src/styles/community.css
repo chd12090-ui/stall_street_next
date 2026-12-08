@@ -46,11 +46,12 @@ button.friend-chat-row:active{background:var(--px-hover)}
 .friend-chat-thread-name small:empty{display:none}
 .friend-chat-log{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:5px -4px 0;padding:8px 4px 14px;border-top:1px solid var(--px-rule)}
 .friend-chat-empty{text-align:center;color:var(--px-muted);margin-top:16px}
-.friend-chat-message{display:grid;justify-items:start;align-content:start;margin-top:9px;gap:4px;min-width:0}
-.friend-chat-message.own{justify-items:end}
-.friend-chat-byline{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px;max-width:100%;color:var(--px-muted);font-size:var(--body-size)}
-.friend-chat-byline strong{min-width:0;overflow-wrap:anywhere}
-.friend-chat-byline time{white-space:nowrap;font-size:var(--body-size);font-variant-numeric:tabular-nums}
+.friend-chat-message{display:grid;justify-items:start;align-content:start;margin-top:4px;gap:3px;min-width:0}
+.friend-chat-message[data-group-start]{margin-top:10px}
+.friend-chat-message-line{display:flex;align-items:flex-end;gap:6px;min-width:0;width:100%}
+.friend-chat-message.own .friend-chat-message-line{flex-direction:row-reverse}
+.friend-chat-byline{max-width:100%;overflow-wrap:anywhere;color:var(--px-muted);font-size:var(--body-size);font-weight:650}
+.friend-chat-time{flex:none;padding-block-end:1px;color:var(--px-muted);font-size:var(--type-note);font-variant-numeric:tabular-nums;white-space:nowrap}
 .friend-chat-bubble,.friend-chat-card{max-width:87%;min-width:0;padding:8px 10px;border:1px solid var(--px-rule);background:var(--control-paper);white-space:pre-wrap;overflow-wrap:anywhere}
 .friend-chat-message.own .friend-chat-bubble{background:var(--control-subtle);border-color:var(--control-border)}
 .friend-chat-card{display:flex;align-items:center;gap:8px;text-align:start;background:var(--control-subtle);border-color:var(--control-border)}
@@ -66,6 +67,10 @@ button.friend-chat-card{min-height:44px}
 .friend-chat-older{display:block;width:fit-content;margin:0 auto 8px}
 .friend-chat-form{border-top:1px solid var(--px-rule);padding:8px 0 0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:6px;background:var(--page)}
 .friend-chat-form textarea,.friend-chat-invite-url input{width:100%;min-width:0;min-height:var(--control-regular);resize:none;color:var(--control-ink);background:var(--control-paper);border:1px solid var(--control-border);border-radius:0;padding:8px;font:400 var(--type-lead)/1.45 var(--ui)}
+.friend-chat-form textarea{
+  box-sizing:border-box;block-size:var(--control-regular);font-size:var(--body-size);line-height:1.35;
+  padding-block:max(0px,calc((var(--control-regular) - 1.35em - 2px)/2))
+}
 .friend-chat-form .btn{min-width:52px;white-space:nowrap;padding-inline:8px}
 .friend-chat-access{position:absolute;overflow:hidden;clip:rect(0,0,0,0);width:1px;height:1px}
 .friend-chat-invite-url{display:grid;gap:4px;margin:10px 0}

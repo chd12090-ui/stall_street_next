@@ -96,8 +96,8 @@ test('every home pose has an accessible pet target and places the larger hand in
 test('all alternate coats use their own complete animation in the home and mental preview',()=>{
   for(const [avatar,coat] of [[1,'smoke'],[2,'calico'],[3,'tuxedo']]){
     const dir='/art/player/'+coat+'/';
-    const lobby=renderView(StallIllustration,{interactive:true,avatar});
-    assert.ok(lobby.includes(dir+'pose-4.svg#wipe')&&lobby.includes(dir+'pose-1.svg#cat'));
+    const lobby=renderView(StallIllustration,{avatar});
+    assert.ok(lobby.includes(dir+'pose-4.svg#wipe')&&lobby.includes(dir+'pose-4.svg#cat'));
     for(const pose of characterPoses){
       const home=renderView(HomeCharacter,{pose,avatar}),path=dir+'pose-'+pose.id+'.svg';
       const file=readFileSync(new URL('../public'+path,import.meta.url),'utf8');

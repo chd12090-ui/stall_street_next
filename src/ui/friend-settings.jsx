@@ -5,6 +5,7 @@ import {limitNickname,nicknameLimit} from '../game/nickname.mjs';
 import {exchangeable} from '../game/market.mjs';
 import {fmtMoney} from '../game/world.mjs';
 import {Icon,Sheet} from './controls.jsx';
+import {LanguageMenu} from './language-menu.jsx';
 
 const alertOptions=[
   ['chatAlerts','친구방 메시지','users'],
@@ -167,8 +168,9 @@ export function SettingsPage({state,onSave}){
               <li>게임 시계는 한국 표준시와 같아. 하루 정산은 매일 자정에 진행돼.</li>
             </ol>
           </details>
+          <LanguageMenu className="settings-command"/>
           <button type="button" className="settings-command ui-control" data-act="tutorial-replay" aria-haspopup="dialog">
-            <Icon name="bookmark"/>튜토리얼 다시 보기<i className="settings-forward" aria-hidden="true"/>
+            <Icon name="tutorial-replay"/>튜토리얼 다시 보기<i className="settings-forward" aria-hidden="true"/>
           </button>
           <button type="button" className="settings-command ui-control" data-act="change-room">
             <Icon name="home"/>시작 화면으로<i className="settings-forward" aria-hidden="true"/>

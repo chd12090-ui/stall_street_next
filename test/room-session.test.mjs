@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {validRoomCode} from '../src/game/room-code.mjs';
 import {lastGuidePage,practiceTicker,restorePractice} from '../src/game/field-guide-model.mjs';
 
 function storage(){
@@ -26,7 +27,7 @@ test('room clients pin the guest and room per tab, reuse a failed create, and ad
     Object.defineProperty(globalThis,name,{configurable:true,value});
     t.after(()=>{if(original)Object.defineProperty(globalThis,name,original);else delete globalThis[name];});
   }
-  const roomA='ABCD2345EFGH6789',roomB='BBCD2345EFGH6789',requests=[];
+  const roomA='ABCD2345',roomB='BBCD2345',requests=[];
   const clientA=await import('../src/game/room-session.mjs?tabA');
   await assert.rejects(clientA.enterRoom({action:'create'}));
   await clientA.enterRoom({action:'create'});
@@ -49,7 +50,7 @@ test('room clients pin the guest and room per tab, reuse a failed create, and ad
 
   Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:storage()});
   const clientB=await import('../src/game/room-session.mjs?tabB');
-  await clientB.enterRoom({action:'join',code:'bbcd-2345-efgh-6789'});
+  await clientB.enterRoom({action:'join',code:'bbcd-2345'});
   assert.equal(clientB.getRoomSession().code,roomB);
   const keyB=await clientB.migrateLegacyGame(game,()=>true);
   assert.notEqual(keyA,keyB);
@@ -66,6 +67,69 @@ test('room clients pin the guest and room per tab, reuse a failed create, and ad
   assert.equal(local.getItem(secondKey),null);
   await clientA.roomFetch('./api/friends');
   assert.equal(requests.at(-1).headers.get('X-Stall-Guest'),guest);
+});
+
+test('solo and multiplayer choices restore their own saved room after changing modes and reloading',async t=>{
+  const local=storage(),tab=storage(),guest=crypto.randomUUID();
+  for(const [name,value] of [['localStorage',local],['sessionStorage',tab]]){
+    const original=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{configurable:true,value});
+    t.after(()=>{if(original)Object.defineProperty(globalThis,name,original);else delete globalThis[name];});
+  }
+  const previousSolo={code:'ABCD2345',mode:'guest',started:true,host:true};
+  const multi={code:'QWER2345',mode:'multiplayer',started:false,host:true};
+  local.setItem('stall-street:guest:1:identity',guest);
+  local.setItem('stall-street:guest:1:room',JSON.stringify({...previousSolo,scope:'legacy-scope'}));
+  let multiplayerClosed=false;
+  let delayedSolo;
+  t.mock.method(globalThis,'fetch',async (_,init)=>{
+    assert.equal(init.headers.get('X-Stall-Guest'),guest);
+    if(init.body)return Response.json(multi);
+    if(init.headers.get('X-Stall-Room')===multi.code)
+      return multiplayerClosed?Response.json({error:'방을 찾지 못했어.'},{status:404}):Response.json(multi);
+    assert.equal(init.headers.get('X-Stall-Room'),previousSolo.code);
+    return delayedSolo?.promise??Response.json(previousSolo);
+  });
+  const first=await import('../src/game/room-session.mjs?mode-switch');
+  assert.equal(first.getRoomSession().code,previousSolo.code);
+  assert.equal(await first.restoreRoom('multiplayer'),null);
+  await first.enterRoom({action:'create'});
+  const reloaded=await import('../src/game/room-session.mjs?mode-reload');
+  assert.equal(reloaded.getRoomSession().code,multi.code);
+  assert.deepEqual(reloaded.roomResumeModes(),{guest:true,multiplayer:false});
+  delayedSolo=Promise.withResolvers();
+  const soloLoading=reloaded.restoreRoom('guest');
+  multi.participants=2;
+  assert.equal((await reloaded.refreshRoom()).participants,2);
+  delayedSolo.resolve(Response.json(previousSolo));
+  assert.equal((await soloLoading).code,previousSolo.code);
+  delayedSolo=null;
+  assert.equal((await reloaded.restoreRoom('multiplayer')).code,multi.code);
+  assert.equal((await reloaded.restoreRoom('guest')).code,previousSolo.code);
+  multiplayerClosed=true;
+  assert.equal(await reloaded.restoreRoom('multiplayer'),null);
+  assert.equal(reloaded.getRoomSession().code,previousSolo.code);
+  assert.equal(validRoomCode('ABCD234\n'),false);
+});
+
+test('a retired room record in the tab cannot hide a current eight-character room',async t=>{
+  const local=storage(),tab=storage();
+  for(const [name,value] of [['localStorage',local],['sessionStorage',tab]]){
+    const original=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{configurable:true,value});
+    t.after(()=>{if(original)Object.defineProperty(globalThis,name,original);else delete globalThis[name];});
+  }
+  const key='stall-street:guest:1:room';
+  const retired=JSON.stringify({code:'ABCD2345EFGH6789',mode:'multiplayer',started:true});
+  local.setItem('stall-street:guest:1:identity',crypto.randomUUID());
+  local.setItem(key,JSON.stringify({code:'WXYZ2345',mode:'guest',started:true}));
+  tab.setItem(key,retired);
+  local.setItem(key+':multiplayer',retired);
+  const session=await import('../src/game/room-session.mjs?old-room-removed');
+  assert.equal(session.getRoomSession().code,'WXYZ2345');
+  assert.deepEqual(session.roomResumeModes(),{guest:true,multiplayer:false});
+  assert.equal(JSON.parse(tab.getItem(key)).code,'WXYZ2345');
+  assert.equal(local.getItem(key+':multiplayer'),null);
 });
 
 test('old guide checkpoints and both reserve-preserving trade sizes survive reloads until completed', async t => {
@@ -104,7 +168,7 @@ test('old guide checkpoints and both reserve-preserving trade sizes survive relo
 });
 
 test('guide completion belongs to each room member and reset, including an offline restart', async t => {
-  const local=storage(),tab=storage(),roomA='ABCD2345EFGH6789',roomB='BBCD2345EFGH6789';
+  const local=storage(),tab=storage(),roomA='ABCD2345',roomB='BBCD2345';
   for(const [name,value] of [['localStorage',local],['sessionStorage',tab]]){
     const original=Object.getOwnPropertyDescriptor(globalThis,name);
     Object.defineProperty(globalThis,name,{configurable:true,value});

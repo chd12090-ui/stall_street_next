@@ -1,7 +1,6 @@
 import {displayNickname} from '../game/nickname.mjs';
+import {roomAlphabet,roomCodeLength,validRoomCode} from '../game/room-code.mjs';
 const chatPath = '/api/friends';
-const chatAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const chatPattern = /^[A-HJ-NP-Z2-9]{16}$/;
 const chatPageSize = 60;
 const chatReply = (data, status=200) => Response.json(data, {
   status, headers:{'Cache-Control':'private, no-store'},
@@ -9,22 +8,23 @@ const chatReply = (data, status=200) => Response.json(data, {
 const chatError = (error,status=400) => chatReply({error},status);
 
 function chatCode() {
-  const bytes=crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes,byte=>chatAlphabet[byte&31]).join('');
+  const bytes=crypto.getRandomValues(new Uint8Array(roomCodeLength));
+  return Array.from(bytes,byte=>roomAlphabet[byte&31]).join('');
 }
 
 async function chatLatest(db, userId) {
   const room=await db.prepare(`
-    SELECT room_code FROM friend_room_members WHERE member_id=? ORDER BY visited_at DESC, rowid DESC LIMIT 1
-  `).bind(userId).first();
+    SELECT room_code FROM friend_room_members WHERE member_id=? AND length(room_code)=? AND removed_at IS NULL
+    ORDER BY visited_at DESC, rowid DESC LIMIT 1
+  `).bind(userId,roomCodeLength).first();
   return room?.room_code ?? '';
 }
 
 async function chatRoomView(db, code, userId, before=null) {
   const {results:roster}=await db.prepare(`
-    SELECT row_number() OVER (ORDER BY rowid) AS number, nickname, avatar, member_id=?2 AS own
+    SELECT row_number() OVER (ORDER BY rowid) AS number, nickname, avatar, removed_at, member_id=?2 AS own
     FROM friend_room_members WHERE room_code=?1 AND EXISTS (
-      SELECT 1 FROM friend_room_members WHERE room_code=?1 AND member_id=?2
+      SELECT 1 FROM friend_room_members WHERE room_code=?1 AND member_id=?2 AND removed_at IS NULL
     ) ORDER BY rowid
   `).bind(code,userId).all();
   if (!roster.length) return chatError('이 채팅방에 먼저 참여해 줘.',404);
@@ -41,7 +41,8 @@ async function chatRoomView(db, code, userId, before=null) {
     ...message,...(assetsTotal!==null&&debtTotal!==null&&{assetsTotal,debtTotal}),
     senderName:members[message.sender-1]?.nickname,
   }));
-  return chatReply({code,participants:members.length,members,messages,earlier:results.length>chatPageSize});
+  const activeMembers=members.filter((_,index)=>roster[index].removed_at===null);
+  return chatReply({code,participants:activeMembers.length,members:activeMembers,messages,earlier:results.length>chatPageSize});
 }
 
 async function chatCreate(db, userId, now) {
@@ -91,7 +92,7 @@ async function chatSend(db, code, userId, now, body) {
   await db.prepare(`
     INSERT INTO friend_messages (room_code,author_id,nonce,kind,content,amount,sent_at,assets_total,debt_total)
     SELECT room_code, member_id, ?3, ?4, ?5, ?6, ?7, ?8, ?9
-    FROM friend_room_members WHERE room_code=?1 AND member_id=?2
+    FROM friend_room_members WHERE room_code=?1 AND member_id=?2 AND removed_at IS NULL
     ON CONFLICT(room_code,author_id,nonce) DO NOTHING
   `).bind(code,userId,message.nonce,message.kind,message.content,message.amount??null,now,
     message.assetsTotal??null,message.debtTotal??null).run();
@@ -118,7 +119,7 @@ export async function readChatBody(request,maxBytes=8192) {
 export async function serveFriendChat(request, db, now=Date.now(), member=null) {
   const url=new URL(request.url), {pathname,searchParams}=url;
   const code=pathname.slice(chatPath.length+1);
-  if (pathname!==chatPath&&!chatPattern.test(code)) return chatError('초대 링크를 확인해 줘.',404);
+  if (pathname!==chatPath&&!validRoomCode(code)) return chatError('초대 링크를 확인해 줘.',404);
   if(member&&code&&code!==member.code)return chatError('현재 방의 친구 채팅을 열어 줘.',403);
   const userId=member?.id??request.headers.get('oai-authenticated-user-id');
   if (!userId) return chatError('로그인한 계정으로 채팅에 참여할 수 있어.',401);

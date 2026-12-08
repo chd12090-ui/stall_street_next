@@ -1,5 +1,5 @@
 import {Component, createRef, useSyncExternalStore} from 'react';
-import {readChat, subscribeChat, chatUpdate, groupFallback, shareTarget, previewMessage, previewTime, publishedTime} from '../game/community.mjs';
+import {readChat, subscribeChat, chatUpdate, groupFallback, shareTarget, previewMessage, previewTime, chatTime, isChatMuted} from '../game/community.mjs';
 import {getRoomSession, roomInviteUrl} from '../game/room-session.mjs';
 import {friendAvatarSrc} from '../game/friend-avatar.mjs';
 import {threadRows, isThreadOnline, reactions} from '../game/friend-threads.mjs';
@@ -76,17 +76,25 @@ function ShareAmounts({amount,assetsTotal,debtTotal,own=false}){
   </span>;
 }
 
-function Message({message, person, state}) {
-  const sender=message.own?'나':person?.name||message.senderName||'친구 '+Number(message.sender);
+function messageAuthor(message,person) {
+  if (message.own) return null;
+  return person?.room ?? message.sender ?? message.senderName ?? message;
+}
+
+function Message({message, person, state, first, last}) {
+  const sender=person?.name||message.senderName||(Number.isSafeInteger(message.sender)?'친구 '+message.sender:'친구');
   const reaction=message.kind==='reaction'&&Object.hasOwn(reactions,message.content)?reactions[message.content]:null;
   const card=shareTarget(message.kind,message.content,state);
-  return <article className={'friend-chat-message'+(message.own?' own':'')}>
-    <div className="friend-chat-byline"><strong>{sender}</strong>{Number.isSafeInteger(message.sentAt)&&<time>{publishedTime.format(message.sentAt)}</time>}</div>
-    {reaction?<p className="friend-chat-bubble friend-chat-reaction"><Icon name={reaction.icon} /><b>{reaction.name}</b></p>
-      :card?<button type="button" className="friend-chat-card" data-act="tab" data-tab={card.path}><Icon name={card.icon} />
-        <span className="friend-chat-card-copy"><strong>{card.title}</strong>
-          {message.kind==='assets'&&<ShareAmounts {...message}/>}</span></button>
-      :<p className="friend-chat-bubble">{message.kind==='text'?message.content:'공유한 항목을 확인할 수 없어.'}</p>}
+  return <article className={'friend-chat-message'+(message.own?' own':'')} data-group-start={first||undefined}>
+    {first&&!message.own&&<strong className="friend-chat-byline">{sender}</strong>}
+    <div className="friend-chat-message-line">
+      {reaction?<p className="friend-chat-bubble friend-chat-reaction"><Icon name={reaction.icon} /><b>{reaction.name}</b></p>
+        :card?<button type="button" className="friend-chat-card" data-act="tab" data-tab={card.path}><Icon name={card.icon} />
+          <span className="friend-chat-card-copy"><strong>{card.title}</strong>
+            {message.kind==='assets'&&<ShareAmounts {...message}/>}</span></button>
+        :<p className="friend-chat-bubble">{message.kind==='text'?message.content:'공유한 항목을 확인할 수 없어.'}</p>}
+      {last&&Number.isSafeInteger(message.sentAt)&&<time className="friend-chat-time" dateTime={new Date(message.sentAt).toISOString()}>{chatTime.format(message.sentAt)}</time>}
+    </div>
   </article>;
 }
 
@@ -105,15 +113,18 @@ class Transcript extends Component {
   }
   render() {
     const {rows,person,state,hasEarlier}=this.props;
+    const authors=rows.map(message=>messageAuthor(message,person));
     return <div className="friend-chat-log" role="log" aria-label={(person?.name??'친구')+' 채팅 메시지'} aria-live="polite" tabIndex={0} ref={this.log}>
       {hasEarlier&&<button className="friend-chat-older ui-control ui-compact" data-act="chat-earlier">이전 메시지</button>}
-      {rows.length?rows.map((message,index)=><Message key={message.id??index} message={message} state={state} person={person} />)
+      {rows.length?rows.map((message,index)=><Message key={message.id??index} message={message} state={state} person={person}
+        first={authors[index]!==authors[index-1]} last={authors[index]!==authors[index+1]}/>)
         :!person&&<p className="friend-chat-empty">{groupFallback()}</p>}
     </div>;
   }
 }
 function ChatThread({person, chat, invite, state, update}) {
   const rows=person?threadRows(person.room):chat.messages;
+  const muted=isChatMuted(person?.room??'chat');
   return <>
     <header className="view-heading friend-chat-thread-heading"><div className="detail-title friend-chat-thread-title">
       <button type="button" className="detail-back" aria-label="채팅 목록으로" data-act="tab" data-tab="league"><Icon name="down" /></button>
@@ -121,7 +132,13 @@ function ChatThread({person, chat, invite, state, update}) {
       <div className="friend-chat-thread-name"><h1>{chat.joining?'채팅방 초대':person?.name||'친구방'}</h1>
         {!chat.joining&&(person?<PresenceLight messages={rows}/>
           :<small data-chat-members="">{Number.isInteger(chat.participants)?chat.participants+'명':''}</small>)}</div>
-    </div>{!chat.joining&&!person&&<FriendAction action="chat-invite" label="초대하기" icon="friend-invite"/>}</header>
+    </div>{!chat.joining&&<div className="view-toolbar-actions">
+      {!person&&<FriendAction action="chat-invite" label="초대하기" icon="friend-invite"/>}
+      <button type="button" className="view-toolbar-button" data-act="chat-toggle-alerts" aria-label="이 채팅방 알림"
+        aria-pressed={!muted} title={muted?'이 채팅방 알림 켜기':'이 채팅방 알림 끄기'}>
+        <Icon name={muted?'chat-bell-muted':'chat-bell'}/>
+      </button>
+    </div>}</header>
     <p className="friend-chat-notice" role="status">{person?'':chat.notice}</p>
     {chat.joining?<section className="friend-chat-entry"><p>참여하면 같은 방의 친구들과 메시지를 나눌 수 있어.</p>
       <button className="btn primary ui-control ui-primary full" data-act="chat-join" data-value={invite}>채팅방 참여</button></section>:<>

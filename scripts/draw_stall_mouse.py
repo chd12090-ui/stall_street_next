@@ -112,3 +112,32 @@ def mouse_visit():
         frame(layer, ms)
     frame(Image.new('RGBA', SIZE), 130)
     return frames, timing
+
+
+def mouse_catch():
+    """Three poses centered on the spot the player tapped, in the same floor palette."""
+    width, height = CROP[2] - CROP[0], CROP[3] - CROP[1]
+    frames = []
+    for lift, stretch, ms in [(1, 0, 100), (3, 2, 320), (0, 1, 190)]:
+        frame = Image.new('RGBA', (width, height))
+        art = ImageDraw.Draw(frame)
+        x, floor = width // 2, height // 2 + 4
+        y = floor - lift
+        art.polygon([(x-5, floor), (x, floor-1), (x+5, floor), (x+3, floor+1),
+                     (x-4, floor+1)], fill=(54, 73, 61, 58))
+        # The tail curls up and the little forepaws lift off the tiles.
+        art.line([(x-3,y-2), (x-6,y-3), (x-8,y-5-stretch),
+                  (x-10,y-5-stretch), (x-11,y-4-stretch)], fill=NOSE)
+        art.polygon([(x-5,y-1), (x-5,y-5), (x-2,y-8-stretch), (x+2,y-8-stretch),
+                     (x+4,y-5), (x+2,y-1), (x+1,y), (x-3,y)], fill=BELLY)
+        art.polygon([(x-4,y-2), (x-4,y-5), (x-2,y-8-stretch), (x+1,y-9-stretch),
+                     (x+4,y-8-stretch), (x+6,y-6-stretch), (x+3,y-5), (x+1,y-2)], fill=COAT)
+        art.rectangle((x-2,y-11-stretch,x,y-8-stretch), fill=EAR)
+        art.point((x-1,y-10-stretch), fill=NOSE)
+        art.point((x+3,y-8-stretch), fill=EYE)
+        art.point((x+6,y-7-stretch), fill=NOSE)
+        art.line([(x+4,y-6-stretch), (x+5,y-6-stretch)], fill=EYE)
+        art.line([(x+1,y-4), (x+3,y-4), (x+4,y-5)], fill=EAR)
+        art.line([(x-2,y), (x-3,y+1), (x-4,y+1)], fill=EAR)
+        frames.append((frame, ms))
+    return frames

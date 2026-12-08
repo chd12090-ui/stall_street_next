@@ -2,10 +2,10 @@
   display:flex;flex:1 1 auto;flex-direction:column;min-height:0;width:100%;overflow:auto;overscroll-behavior:contain;
   background:var(--px-paper)
 }
-#frame .tutorial-exchange>.broker{padding-block-start:var(--screen-safe-top)}
+#frame .tutorial-exchange>:is(.broker,[data-guided-order]){padding-block-start:0}
 #frame .tutorial-exchange-heading{
   display:flex;justify-content:flex-start;align-items:center;gap:7px;flex:none;
-  min-height:var(--control-regular);padding-inline-end:76px;margin-block-end:var(--page-gap)
+  min-height:var(--control-regular);margin-block-end:var(--page-gap)
 }
 #frame .tutorial-exchange-heading h1{
   font:normal var(--type-title)/1.25 var(--pixel);color:var(--px-ink);letter-spacing:normal
@@ -16,7 +16,7 @@
 #frame .tutorial-exchange .trade-body :is([inert] button[aria-pressed="false"],button:disabled),
 #frame .tutorial-exchange .bk-order-buttons .sell:disabled,
 #frame .tutorial-exchange [data-guided-order] .trade-estimate{opacity:var(--tutorial-inactive-opacity)}
-.tutorial-exchange .bk-detail-top .detail-back:disabled{visibility:hidden}
+#frame .tutorial-exchange .bk-detail-top{display:none}
 .tutorial-exchange-facts{
   display:grid;gap:4px;padding:10px 0;border-block-start:1px solid var(--px-rule);
   font:500 var(--body-size)/1.45 var(--ui);font-variant-numeric:tabular-nums

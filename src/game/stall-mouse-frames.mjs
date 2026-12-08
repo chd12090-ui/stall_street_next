@@ -2,6 +2,7 @@
 // Each frame contains its duration and, when catchable, the center of its hit area.
 export const mouseFrameSize=[72,36];
 export const mouseAtlasColumns=8;
+export const mouseCatchDurations=[100, 320, 190];
 export const mouseFrames=[
   [110],
   [110,13,7],

@@ -179,7 +179,7 @@ function ClosedReport({row,amounts,spending}) {
   const {bill,refund,dividends,rehabilitation,giftIncome,mouseIncome,repayment,bankInterest,deskInterest,sales}=amounts;
   const bondInterest=(row.dividends??[]).reduce((sum,r)=>sum+(stocks[r.i]?.bond?r.amountKRW:0),0);
   const bank=row.credit,desk=row.loanDesk,conversions=bill?.conversions??[],wages=recordedWageDeposits(bill);
-  return <><ReportSection title="소득 및 저축">
+  return <><ReportSection title="저축 및 소득">
       {bill?.depositInterest!==undefined&&<Line label="예금 이자 입금">{won(recordedDepositInterest(bill))}</Line>}
       {wages.length?wages.map(({type,title,amount})=><Line key={type} label={title}>{won(amount)}</Line>):
         <Line label="입금 내역">기록 없음</Line>}

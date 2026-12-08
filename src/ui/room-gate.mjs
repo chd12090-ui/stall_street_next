@@ -16,15 +16,17 @@ function restoreTraining(draft){
 export function createRoomGate(session, {readUrl, replaceUrl, loadGame}) {
   const initialUrl = readUrl();
   const invite = initialUrl.searchParams.get('room');
+  const invitation = session.normalizeRoomCode(invite);
+  const invalidInvite = invite && !invitation ? '영문과 숫자로 된 방 코드 8자리를 확인해 줘.' : '';
   const initialRoom = session.getRoomSession();
   const afterReset = initialUrl.searchParams.get('tutorial') === '1';
   const lobbyKey = session.lobbyTutorialKey(afterReset && Boolean(initialRoom));
   let state = {
     page: 'loading', room: initialRoom, joining: Boolean(invite),
-    invitation: session.normalizeRoomCode(invite), pending: '', error: '', status: '', focus: '',
+    invitation, pending: '', error: '', status: '', focus: '',
   };
   const listeners = new Set();
-  let waitTimer, generation = 0, disposed = false;
+  let waitTimer, generation = 0, disposed = false, returnToWait = false;
 
   function update(fields) {
     if (disposed) return;
@@ -40,6 +42,7 @@ export function createRoomGate(session, {readUrl, replaceUrl, loadGame}) {
     const url = readUrl();
     const previous = url.href;
     url.searchParams.delete('tutorial');
+    url.searchParams.delete('removed');
     if (action === 'back' || action === 'lobby') {
       if (action === 'back') url.searchParams.delete('room');
       url.searchParams.set('lobby', '1');
@@ -74,18 +77,20 @@ export function createRoomGate(session, {readUrl, replaceUrl, loadGame}) {
   }
   function chooseAfterTutorial() {
     editUrl('lobby');
-    choices({focus: state.joining ? 'code' : state.room?.mode === 'multiplayer' ? 'resume' : 'primary'});
+    choices({focus: state.joining ? 'code' : 'primary', error: invalidInvite});
   }
-  function choices({back = false, error = '', room = state.room, focus = back ? 'primary' : ''} = {}) {
+  function choices({back = false, error = '', room = state.room, focus = back ? 'primary' : '', joining = !back && state.joining,
+    invitation = back ? '' : state.invitation} = {}) {
     invalidate();
     if (back) editUrl('back');
-    const guestResume = room?.mode === 'guest' && session.getGuideCheckpoint(session.guideRunKey()) !== null;
-    update({page: 'choices', joining: back ? false : state.joining, pending: '', focus, error, status: '', room, guestResume});
+    const resume = session.roomResumeModes();
+    if (afterReset && initialRoom) resume[initialRoom.mode] = false;
+    update({page: 'choices', joining, invitation, pending: '', focus, error, status: '', room, resume});
   }
   function wait(room) {
     const ticket = invalidate();
     editUrl('wait', room.code);
-    update({room, page: 'waiting', pending: '', focus: 'wait', status: ''});
+    update({room, page: 'waiting', joining: false, pending: '', focus: 'wait', status: '', error: ''});
     async function poll() {
       try {
         const next = await session.refreshRoom();
@@ -94,7 +99,7 @@ export function createRoomGate(session, {readUrl, replaceUrl, loadGame}) {
           choices({back: true, room: null, error: '방을 확인할 수 없어. 방 코드를 다시 확인해 줘.'});
           return;
         }
-        if (next.started) {
+        if (next.started && !room.started) {
           await openGame(next, true);
           return;
         }
@@ -102,7 +107,8 @@ export function createRoomGate(session, {readUrl, replaceUrl, loadGame}) {
       } catch (error) {
         if (!current(ticket)) return;
         if ([401, 403, 404].includes(error.status)) {
-          choices({back: true, room: null, error: '방을 확인할 수 없어. 방 코드를 다시 확인해 줘.'});
+          choices({back: true, room: null, error: error.reason === 'room_removed'
+            ? error.message : '방을 확인할 수 없어. 방 코드를 다시 확인해 줘.'});
           return;
         }
       }
@@ -118,6 +124,10 @@ export function createRoomGate(session, {readUrl, replaceUrl, loadGame}) {
   async function initialize() {
     disposed = false;
     const ticket = invalidate();
+    if (initialUrl.searchParams.get('removed') === '1') {
+      choices({back:true, error:'방장이 방에서 내보냈어.'});
+      return;
+    }
     const progress = session.getGuideCheckpoint(lobbyKey);
     if (progress !== 'done' && (afterReset || !initialRoom || progress)) {
       startTutorial(progress);
@@ -128,7 +138,7 @@ export function createRoomGate(session, {readUrl, replaceUrl, loadGame}) {
       return;
     }
     if (!initialRoom || initialUrl.searchParams.has('lobby') || (invite && state.invitation !== initialRoom.code)) {
-      choices();
+      choices({error: invalidInvite});
       return;
     }
     try {
@@ -143,37 +153,41 @@ export function createRoomGate(session, {readUrl, replaceUrl, loadGame}) {
       }
       await enter(room, false);
     } catch (error) {
-      if (current(ticket)) choices({error: errorMessage(error)});
+      if (!current(ticket)) return;
+      if (error.reason === 'room_removed') choices({back:true, room:null, error:error.message});
+      else choices({error: errorMessage(error)});
     }
   }
   async function admit(action, rawCode) {
-    if (disposed || state.page !== 'choices' || state.pending) return;
+    if (disposed || state.page !== 'choices' || state.pending || state.joining !== (action === 'join')) return;
     const code = session.normalizeRoomCode(rawCode);
     if (action === 'join' && !code) {
-      update({error: '영문과 숫자로 된 방 코드 16자리를 확인해 줘.', focus: 'code'});
+      update({error: '영문과 숫자로 된 방 코드 8자리를 확인해 줘.', focus: 'code'});
       return;
     }
     const ticket = invalidate();
     update({pending: action, error: '', focus: ''});
     try {
       let room;
-      if (action === 'resume' || (action === 'guest' && state.room?.mode === 'guest')) room = await session.restoreRoom();
-      else room = await session.enterRoom({action, code});
-      if (!current(ticket)) return;
-      if (!room) {
-        const error = action === 'guest'
-          ? '이어 할 게임을 찾지 못했어. 다시 누르면 새 게임을 열어.'
-          : '기존 방을 찾지 못했어.';
-        choices({back: true, room: null, error});
-        return;
+      if (action === 'join') room = await session.enterRoom({action, code});
+      else {
+        const playingSolo = action === 'guest';
+        room = await session.restoreRoom(playingSolo ? 'guest' : 'multiplayer');
+        if (!current(ticket)) return;
+        if (!room) room = await session.enterRoom({action: playingSolo ? 'guest' : 'create', code});
       }
-      await enter(room, true);
+      if (!current(ticket)) return;
+      returnToWait = false;
+      if (action === 'friend' && room) wait(room);
+      else await enter(room, true);
     } catch (error) {
-      if (current(ticket)) update({pending: '', error: errorMessage(error)});
+      if (current(ticket)) update({pending: '', error: errorMessage(error), focus: action === 'join' ? 'code' : ''});
     }
   }
   async function start() {
-    if (state.page !== 'waiting' || state.pending || !state.room?.host || state.room.participants < 2) return;
+    if (state.page !== 'waiting' || state.pending) return;
+    if (state.room.started) return openGame(state.room, true);
+    if (!state.room.host || state.room.participants < 2) return;
     const ticket = invalidate();
     update({pending: 'start', status: ''});
     try {
@@ -186,13 +200,29 @@ export function createRoomGate(session, {readUrl, replaceUrl, loadGame}) {
       update({status: errorMessage(error)});
     }
   }
+  async function removeMember(number) {
+    if (state.page !== 'waiting' || state.pending || !state.room.host) return;
+    const room = state.room;
+    const ticket = invalidate();
+    update({pending:'remove', status:''});
+    try {
+      const next = await session.removeRoomMember(number);
+      if (!current(ticket)) return;
+      if (next.started && !room.started) await openGame(next, true);
+      else wait(next);
+    } catch (error) {
+      if (!current(ticket)) return;
+      wait(room);
+      update({status:errorMessage(error)});
+    }
+  }
   return {
     getSnapshot: () => state,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    initialize, admit, start,
+    initialize, admit, start, removeMember,
     rememberTraining({step,pay}) {
       if (disposed || state.page !== 'tutorial') return;
       session.saveGuideProgress(0, lobbyKey, restoreTraining({version:trainingVersion,step,pay}));
@@ -202,9 +232,17 @@ export function createRoomGate(session, {readUrl, replaceUrl, loadGame}) {
       session.saveGuideProgress('done', lobbyKey, completed ? {reward: true} : null);
       chooseAfterTutorial();
     },
-    join() { if (!state.pending) update({joining: true, error: '', focus: 'code'}); },
+    join() {
+      if (state.page !== 'waiting' || state.pending) return;
+      returnToWait = true;
+      choices({joining: true, invitation: '', focus: 'code'});
+    },
     back() {
-      if (!state.pending) choices({back: true, focus: state.page === 'choices' && state.joining ? 'joinChoice' : 'primary'});
+      if (state.pending) return;
+      if (state.page === 'choices' && returnToWait) {
+        returnToWait = false;
+        wait(state.room);
+      } else choices({back: true, focus: 'friend'});
     },
     dispose() { disposed = true; invalidate(); },
   };

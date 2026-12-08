@@ -64,5 +64,10 @@
 .i-market-globe{--pic:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAASUlEQVR4nGNgoAX4jwNQpJkoQ3ApJsoQZElsipDlMOSx2YjLAKyGUM0AUgH1DRi4MEAXxGcAVs24woKQOFGGkKSZkCFEaSYVAABJxq5g/eS0HAAAAABJRU5ErkJggg==")}
 .i-market-fund{--pic:url('/art/glyphs/market-fund.svg')}
 .i-friend-invite{--pic:url('/art/glyphs/friend-invite.svg')}
+.i-chat-bell{--pic:url('/art/glyphs/chat-bell.svg')}
+.i-chat-bell-muted{--pic:url('/art/glyphs/chat-bell-muted.svg')}
+.i-tutorial-replay{--pic:url('/art/glyphs/tutorial-replay.svg')}
+.i-person{--pic:url('/art/glyphs/person.svg')}
+.i-room-join{--pic:url('/art/glyphs/room-join.svg')}
 .i-gear{--pic:url('/art/glyphs/gear.svg')}
 .i-trophy{--pic:url('/art/glyphs/trophy.svg')}

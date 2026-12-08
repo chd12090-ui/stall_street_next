@@ -71,5 +71,13 @@ export const migrations = Object.freeze([
   {
     "name": "0017_company_share_units",
     "sql": "-- Replace five old shares with one current share in the shared register.\nUPDATE friend_company_holdings SET shares=shares / 5;\n--> statement-breakpoint\nUPDATE friend_trading_snapshots\nSET positions=(\n  SELECT json_group_array(json(\n    CASE WHEN json_extract(p.value,'$.code')='BTJH'\n      THEN json_set(p.value,\n        '$.qty', CAST(json_extract(p.value,'$.qty') / 5 AS INTEGER),\n        '$.average', json_extract(p.value,'$.average') * 5,\n        '$.costKRW', ROUND(json_extract(p.value,'$.costKRW') *\n          CAST(json_extract(p.value,'$.qty') / 5 AS INTEGER) * 5 / CAST(json_extract(p.value,'$.qty') AS REAL)))\n      ELSE p.value\n    END\n  ))\n  FROM json_each(friend_trading_snapshots.positions) p\n  WHERE json_extract(p.value,'$.code')<>'BTJH' OR json_extract(p.value,'$.qty')>=5\n)\nWHERE EXISTS (\n  SELECT 1 FROM json_each(friend_trading_snapshots.positions) p WHERE json_extract(p.value,'$.code')='BTJH'\n);\n"
+  },
+  {
+    "name": "0018_remove_long_room_codes",
+    "sql": "-- Retire 16-character game rooms and the records scoped to those rooms.\nDELETE FROM friend_messages WHERE length(room_code) = 16;\n--> statement-breakpoint\nDELETE FROM friend_intimidations WHERE length(room_code) = 16;\n--> statement-breakpoint\nDELETE FROM friend_spy_reports WHERE length(room_code) = 16;\n--> statement-breakpoint\nDELETE FROM room_member_progress WHERE length(room_code) = 16;\n--> statement-breakpoint\nDELETE FROM market_rituals WHERE length(room_code) = 16;\n--> statement-breakpoint\nDELETE FROM server_election_votes WHERE length(room_code) = 16;\n--> statement-breakpoint\nDELETE FROM friend_company_victories WHERE length(room_code) = 16;\n--> statement-breakpoint\nDELETE FROM friend_company_holdings WHERE member_id GLOB 'room/????????????????/*';\n--> statement-breakpoint\nDELETE FROM friend_trading_snapshots WHERE member_id GLOB 'room/????????????????/*';\n--> statement-breakpoint\nDELETE FROM server_election_resets WHERE member_id GLOB 'room/????????????????/*';\n--> statement-breakpoint\nDELETE FROM friend_room_members WHERE length(room_code) = 16;\n--> statement-breakpoint\nDELETE FROM friend_rooms WHERE length(code) = 16;\n"
+  },
+  {
+    "name": "0019_room_member_removal",
+    "sql": "ALTER TABLE friend_room_members ADD COLUMN removed_at INTEGER;\n"
   }
 ]);

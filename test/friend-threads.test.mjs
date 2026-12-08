@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bindBotThreads,threadRows,sendBotChat,isThreadOnline,reactions} from '../src/game/friend-threads.mjs';
-import {communityRoute,paintChat,refreshChat,shareTarget,subscribeChat} from '../src/game/community.mjs';
+import {communityRoute,isChatMuted,paintChat,refreshChat,setChatMuted,shareTarget,subscribeChat} from '../src/game/community.mjs';
 import {enterRoom} from '../src/game/room-session.mjs';
 import {testFriends} from '../src/game/test-friends.mjs';
 import {friendAvatarSrc} from '../src/game/friend-avatar.mjs';
@@ -134,7 +134,7 @@ test('the chat list shows every other room member before anyone sends a message'
     removeItem:key=>values.delete(key),
   };
   t.after(()=>{globalThis.localStorage=storage;});
-  const code='ABCD2345EFGH6789';
+  const code='ABCD2345';
   const members=[{number:1,nickname:'테스트 방장',own:true}];
   const messages=[{id:1,own:false,kind:'text',content:'이전 메시지',senderName:'친구'}];
   t.mock.method(globalThis,'fetch',async url=>Response.json(url==='./api/rooms'
@@ -190,6 +190,56 @@ test('friend subpages use the shared back control and link to their parent',()=>
   }
 });
 
+test('only incoming runs show names and each run has one time beside its last bubble',async t=>{
+  const previous=globalThis.localStorage,values=new Map();
+  globalThis.localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+  t.after(()=>{globalThis.localStorage=previous;});
+  const code='CHAT2356',base=Date.UTC(2026,11,8,13,33);
+  const members=[{number:1,nickname:'게스트',own:true},{number:2,nickname:'치즈'},{number:3,nickname:'치즈'}];
+  const messages=[2,2,3,1,1,2].map((sender,index)=>({
+    id:index+1,sender,own:sender===1,senderName:members[sender-1].nickname,
+    kind:'text',content:'메시지 '+index,sentAt:base+index*60_000,
+  }));
+  t.mock.method(globalThis,'fetch',async url=>Response.json(url==='./api/rooms'
+    ? {code,nickname:members[0].nickname,mode:'multiplayer',host:true,started:true,participants:3}
+    : {code,participants:members.length,members,messages,earlier:false}));
+  await enterRoom({action:'create'});
+  await refreshChat();
+  const html=communityPage('chat',initial());
+  const rows=Array.from(html.matchAll(/<article [^>]*>(.*?)<\/article>/gs),match=>match[1]);
+  assert.deepEqual(rows.map(row=>[
+    row.match(/^<strong class="friend-chat-byline">([^<]+)<\/strong>/)?.[1],
+    row.match(/<\/p><time class="friend-chat-time"[^>]*>([^<]+)<\/time><\/div>$/)?.[1],
+  ]),[
+    ['치즈',undefined],[undefined,'22:34'],['치즈','22:35'],
+    [undefined,undefined],[undefined,'22:37'],['치즈','22:38'],
+  ]);
+});
+
+test('chat mutes are independent per conversation and per game room',async t=>{
+  const previous=globalThis.localStorage,values=new Map();
+  globalThis.localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+  t.after(()=>{globalThis.localStorage=previous;});
+  let code='MUTE2345';
+  t.mock.method(globalThis,'fetch',async()=>Response.json({code,mode:'multiplayer',started:true}));
+  await enterRoom({action:'create'});
+  assert.equal(setChatMuted('bot-scale',true),true);
+  assert.equal(isChatMuted('bot-scale'),true);
+  assert.equal(isChatMuted('bot-bid'),false);
+  assert.equal(isChatMuted('chat'),false);
+  assert.match(communityPage('bot-scale',initial()),/aria-label="이 채팅방 알림" aria-pressed="false"[^>]*>.*?i-chat-bell-muted/);
+  assert.match(communityPage('chat',initial()),/aria-label="이 채팅방 알림" aria-pressed="true"[^>]*>.*?i-chat-bell"/);
+  const firstRoom=code;
+  code='MUTE5678';await enterRoom({action:'create'});
+  assert.equal(isChatMuted('bot-scale'),false);
+  setChatMuted('chat',true);
+  code=firstRoom;await enterRoom({action:'join',code});
+  assert.equal(isChatMuted('chat'),false);
+  assert.equal(isChatMuted('bot-scale'),true);
+  setChatMuted('bot-scale',false);
+  assert.equal(isChatMuted('bot-scale'),false);
+});
+
 
 test('the React ballot shows the live candidates, records a vote and restores the saved choice',async t=>{
   let now=Date.UTC(2026,10,23,3);
@@ -204,7 +254,7 @@ test('the React ballot shows the live candidates, records a vote and restores th
   globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
   t.after(()=>{globalThis.localStorage=previous;});
   t.mock.method(globalThis,'fetch',async (url,options)=>{
-    if(url==='./api/rooms')return Response.json({code:'ABCD2345EFGH6789',nickname:'유권자',mode:'guest',host:true,started:true,participants:1});
+    if(url==='./api/rooms')return Response.json({code:'ABCD2345',nickname:'유권자',mode:'guest',host:true,started:true,participants:1});
     assert.equal(url,'./api/elections');
     assert.equal(options.headers.get('X-Stall-Opening-Day'),String(day-2));
     if(options.method==='POST'){

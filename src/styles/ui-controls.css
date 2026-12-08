@@ -161,6 +161,8 @@ button[aria-expanded=true] .help-glyph-solid{display:inline}
 .dropdown{display:inline-flex;min-width:0;max-width:100%;vertical-align:middle}
 #frame .dropdown-trigger{display:block;width:100%}
 .dropdown-value{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.language-select .dropdown-value{display:flex;align-items:center;gap:6px}
+.language-select .ico{--is:16px}
 .dropdown-panel{
   --dropdown-offset:-5px;
   position:absolute;z-index:40;overflow:auto;overscroll-behavior:contain;

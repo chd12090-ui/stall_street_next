@@ -1,6 +1,7 @@
 import {deskRequestId,spyFee,spyWindowMs} from '../game/desk-charges.mjs';
 import {gameTimestamp,realTime} from '../game/clock-calendar.mjs';
 import {ownershipCode} from '../game/company-ownership.mjs';
+import {validRoomCode} from '../game/room-code.mjs';
 import {recordCompanyVictory} from './company-ownership.mjs';
 import {readChatBody} from './friend-chat.mjs';
 import {progressChanged,progressSql} from './room-progress.mjs';
@@ -42,15 +43,16 @@ async function storeTradingSnapshot(db,user,body,now,progressId,member){
   if(!Array.isArray(ownership)||!ownership.length||ownership.some((row,i)=>!Array.isArray(row)||row.length!==2||
     !Number.isSafeInteger(row[0])||row[0]>today||i>0&&row[0]<=ownership[i-1][0]||!moneyInteger(row[1]))||
     ownership.at(-1)[0]!==today||ownership.at(-1)[1]!==held)return spyError('변투지주 보유 기록을 확인해 줘.');
+  const activeMember=`EXISTS (SELECT 1 FROM friend_room_members WHERE member_id=?1 AND removed_at IS NULL)`;
   const snapshot=db.prepare(`
     INSERT INTO friend_trading_snapshots (member_id,captured_at,positions,trades,activity)
-    SELECT ?1,?2,?3,?4,?5 WHERE EXISTS (SELECT 1 FROM friend_room_members WHERE member_id=?1) AND ${progressSql('?1')}=?6
+    SELECT ?1,?2,?3,?4,?5 WHERE ${activeMember} AND ${progressSql('?1')}=?6
     ON CONFLICT(member_id) DO UPDATE SET captured_at=excluded.captured_at,positions=excluded.positions,trades=excluded.trades,activity=excluded.activity
     WHERE excluded.captured_at>=friend_trading_snapshots.captured_at
   `).bind(user,capturedAt,JSON.stringify(holdings),JSON.stringify(fills),activity===null?null:JSON.stringify(activity),progressId);
   const serialized=JSON.stringify(ownership);
   const currentSnapshot=`EXISTS (SELECT 1 FROM friend_trading_snapshots WHERE member_id=?1 AND captured_at=?3)
-    AND ${progressSql('?1')}=?4`;
+    AND ${activeMember} AND ${progressSql('?1')}=?4`;
   const ledger=db.prepare(`
     INSERT INTO friend_company_holdings(member_id,day,shares)
     SELECT ?1,json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?2)
@@ -100,13 +102,13 @@ async function spyArchive(db,user,before,floor){
 async function issueSpyReport(db,user,body,now,floor,progressId){
   const {id,room,buyerSlot,target,assets,available,cost}=body;
   if(!deskRequestId(id)||!Number.isSafeInteger(target)||target<1||!Number.isSafeInteger(buyerSlot)||buyerSlot<1||
-     typeof room!=='string'||!/^[A-HJ-NP-Z2-9]{16}$/.test(room)||
+     !validRoomCode(room)||
      !moneyInteger(assets)||!moneyInteger(available)||available>assets||cost!==spyFee(assets)||available<cost)
     return spyError('친구와 발급 비용을 다시 확인해 줘.');
   const saved=await storedSpyReport(db,user,id,floor);
   if(saved)return spyReply(saved);
 
-  const buyer=await db.prepare('SELECT 1 AS own FROM friend_room_members WHERE rowid=? AND member_id=?').bind(buyerSlot,user).first();
+  const buyer=await db.prepare('SELECT 1 AS own FROM friend_room_members WHERE rowid=? AND member_id=? AND removed_at IS NULL').bind(buyerSlot,user).first();
   if(!buyer)return spyError('구매를 시작한 친구방 계정으로 로그인해 줘.',401);
 
   const at=gameTimestamp(now);
@@ -120,8 +122,8 @@ async function issueSpyReport(db,user,body,now,floor,progressId){
       (SELECT json_group_array(json(j.value)) FROM json_each(p.trades) j
        WHERE json_extract(j.value,'$.at') BETWEEN ?5 AND ?4),?6
     FROM friend_room_members m JOIN friend_trading_snapshots p ON p.member_id=m.member_id
-    WHERE m.rowid=?7 AND m.room_code=?8 AND m.member_id<>?2
-      AND ?9=(SELECT rowid FROM friend_room_members WHERE member_id=?2 ORDER BY visited_at DESC,rowid DESC LIMIT 1)
+    WHERE m.rowid=?7 AND m.room_code=?8 AND m.member_id<>?2 AND m.removed_at IS NULL
+      AND ?9=(SELECT rowid FROM friend_room_members WHERE member_id=?2 AND removed_at IS NULL ORDER BY visited_at DESC,rowid DESC LIMIT 1)
       AND EXISTS (SELECT 1 FROM friend_room_members b WHERE b.rowid=?9 AND b.room_code=m.room_code AND b.member_id=?2)
       AND p.captured_at<=?4 AND ${progressSql('?2')}=?10
     ON CONFLICT(id) DO NOTHING
