@@ -1,0 +1,228 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144" fill="none" shape-rendering="crispEdges">
+<defs>
+  <g id="tail" opacity="var(--home-idle-tail,1)">
+    <path fill="var(--pet-tail-shade,var(--pet-shade,#AC8059))" d="M9 29H7V30H5V29H4V27H3V25H1V26H0V29H1V31H2V32H4V33H9V32H12V30H9Z"/>
+    <path fill="var(--pet-fur,#DBB27E)" d="M1 25h2v2H1z M2 29h2v1H2z M5 30h3v1H5z"/>
+    <path fill="#a28a73" opacity=".42" d="M0 27h2v1h1v1H1v-1H0z M4 31h2v1h1v1H5v-1H4z"/>
+  </g>
+  <g id="body">
+    <use href="#tail"/>
+    <path fill="var(--pet-fur,#DBB27E)" d="M5 30H6V26H7V24H6V23H8V21H10V19H14V18H19V19H22V21H24V23H26V26H27V29H28V33H26V34H8V33H6V32H5Z"/>
+    <path fill="var(--pet-shade,#AC8059)" opacity=".45" d="M6 26H8V29H10V31H14V32H24V33H26V34H8V33H6V32H5V30H6Z"/>
+    <path fill="var(--pet-smoke,none)" d="M20 20h3v2h2v2h-2v-1h-2v-1h-1z"/>
+    <path fill="var(--pet-calico,none)" d="M8 21h3v2h2v2h-1v2H9v1H7v-3h1z"/>
+    <path fill="var(--pet-calico-dark,none)" d="M20 20h3v2h2v2h1v3h-3v-1h-2v-3h-1z"/>
+    <path fill="var(--pet-tuxedo,none)" d="M13 20h6v2h2v3h-1v2h-2v1h-5v-2h-2v-2h1v-2h1z"/>
+    <path fill="var(--pet-tabby,#AC8059)" d="M22 23h3v1h-3z M24 25h2v1h-2z"/>
+    <path fill="#a28a73" opacity=".42" d="M8 22h2v-1h3v1h2v2h-2v1h-2v2H9v-1H8v1H7v-2h1z M15 25h2v1h2v-1h1v2h-1v1h-3v1h-2v-2h1z M22 28h3v1h1v1h-3v-1h-1z"/>
+    <path fill="#c9b69b" opacity=".47" d="M9 23h3v1h-1v1H9z M12 26h1v1h-1z M16 26h2v1h-2z M14 30h2v1h-2z"/>
+    <path fill="#a48d98" d="M4 30H7V29H10V30H13V31H18V32H21V33H26V34H24V35H7V34H4V33H3V31H4Z"/>
+    <path fill="#c0aab2" d="M5 30h5v1h3v1h5v1h-6v-1H8v-1H5z"/>
+    <path fill="#967b80" d="M7 32h3v1h2v1H8v-1H7z M17 33h3v1h-3z"/>
+  </g>
+
+  <!-- The seated poses use the same compact profile facing the laptop. -->
+  <g id="face">
+    <path fill="var(--pet-fur,#DBB27E)" d="M9 11H10V8H11V5H13V6H14V7H15V8H16V9H17V8H18V9H20V8H21V7H24V9H23V10H24V11H25V14H26V15H27V17H26V19H25V20H23V21H21V22H16V21H12V20H10V18H9V17H8V16H9V15H8V13H9Z"/>
+    <path fill="var(--pet-highlight,#C3986B)" d="M11 8h1V7h1v1h1v2h-2v1h-1z M21 8h2v1h-2z"/>
+    <path fill="var(--pet-tabby,#AC8059)" d="M9 13h3v1H9z M9 16h4v1H9z M12 17h2v1h-2z M15 9h2v1h1v1h-2v-1h-1z"/>
+    <path fill="var(--pet-smoke,none)" d="M11 5h2v1h1v1h1v1h1v2h-2v-1h-3z M21 7h3v2h-1v1h-3V8h1z M9 15h4v1h1v2h-2v2h-2v-2H9z"/>
+    <path fill="var(--pet-calico,none)" d="M11 5h2v1h1v1h1v1h1v2h-3v2h-2v2H8v-1h1v-2h1V8h1z M9 15h3v1h2v2h-2v2h-2v-2H9z"/>
+    <path fill="var(--pet-calico-dark,none)" d="M21 7h3v2h-1v1h1v1h1v3h1v1h-6v-2h-2v-3h2V8h1z"/>
+    <path fill="var(--pet-tuxedo,none)" d="M24 12h1v2h1v1h1v2h-3v2h-2v2h-1v1h-4v-3h2v-2h2v-2h2v-2h1z"/>
+    <path fill="var(--pet-muzzle,#F1D4A2)" d="M23 15H26V16H27V17H26V19H25V20H23V21H20V20H18V18H20V17H21V16H23Z"/>
+    <path fill="#a28a73" opacity=".42" d="M11 8h2v1h1v1h-1v1h-2z M9 14h2v1h2v1h2v2h-2v-1h-2v-1H9z M16 19h2v1h2v1h-4z M21 19h1v1h-1z"/>
+    <path fill="#c9b69b" opacity=".47" d="M12 9h1v1h-1z M10 14h1v1h-1z M13 16h1v1h-1z M17 19h1v1h-1z M23 17h1v1h-1z"/>
+    <path fill="#956752" d="M26 15h1v2h-1z"/>
+  </g>
+  <path id="cat-mouth" fill="var(--pet-eye,#423633)" d="M25 17h1v1h-1z M24 18h2v1h-2z"/>
+  <path id="cat-eye" fill="var(--pet-eye-glint,#423633)" d="M21 13h1v2h-1z"/>
+  <g id="level-face"><use href="#face"/><use href="#cat-eye"/><use href="#cat-mouth"/></g>
+  <g id="blink-face">
+    <use href="#face"/><use href="#cat-mouth"/>
+    <path fill="var(--pet-eye-glint,#423633)" d="M20 14h3v1h-3z"/>
+  </g>
+  <g id="glasses">
+    <path fill="#303941" d="M12 12h14v1h1v1h-2v2h-6v-1h-1v-2h-6z"/>
+    <path fill="#80948e" d="M21 13h3v1h-3z"/>
+  </g>
+  <g id="proud-face"><use href="#face"/><use href="#cat-mouth"/><use href="#glasses"/></g>
+  <g id="sobbing-face">
+    <use href="#face"/>
+    <path fill="var(--pet-eye-glint,#423633)" d="M20 14h1v-1h2v1h-1v1h-2z"/>
+    <path fill="var(--pet-eye,#423633)" d="M24 18h2v2h-2z"/>
+    <path fill="#759da7" d="M21 15h2v1h-1v3h-1v-1h-1v-1h1z"/>
+    <path fill="#b2c4bd" d="M22 15h1v1h-1z"/>
+  </g>
+  <g id="glare-face">
+    <use href="#face"/><use href="#cat-mouth"/>
+    <path fill="var(--pet-eye-glint,#423633)" d="M19 12h2v1h2v1h-1v1h-1v-1h-1v-1h-1z"/>
+  </g>
+  <g id="paw">
+    <path fill="var(--pet-fur,#DBB27E)" d="M15 26H19V27H21V29H24V30H29V31H31V32H32V34H28V35H25V34H22V33H19V32H17V31H15V30H14V28H15Z"/>
+    <path fill="var(--pet-shade,#AC8059)" opacity=".64" d="M15 29h2v1h2v1h3v1h4v2h-4v-1h-3v-1h-2v-1h-2z"/>
+    <path fill="var(--pet-muzzle,#F1D4A2)" d="M27 31h4v1h1v2h-4v1h-2v-3h1z"/>
+    <path fill="#a28a73" opacity=".42" d="M17 27h2v1h1v1h-2v-1h-1z M23 30h2v1h-2z M28 32h2v1h1v1h-2v-1h-1z"/>
+  </g>
+  <g id="far-paw">
+    <path fill="var(--pet-shade,#AC8059)" d="M23 24H25V26H27V28H30V29H34V30H35V32H31V33H29V32H27V31H24V29H22V27H23Z"/>
+    <path fill="var(--pet-fur,#DBB27E)" d="M24 25h1v1h2v2h3v1h4v1h1v2h-4v-1h-2v-1h-2v-1h-3z"/>
+    <path fill="#a28a73" opacity=".42" d="M28 28h2v1h1v1h-2v-1h-1z M33 30h2v1h-2z"/>
+  </g>
+  <g id="base"><use href="#body"/><use href="#far-paw"/></g>
+  <g id="home-hold" transform="scale(4)"><use href="#base"/><use href="#level-face" y="1"/><use href="#paw" x="-2" y="-1"/></g>
+  <g id="home-blink" transform="scale(4)"><use href="#base"/><use href="#blink-face" y="1"/><use href="#paw" x="-2" y="-1"/></g>
+  <g id="home-watch" transform="scale(4)"><use href="#base"/><use href="#level-face" x="1" y="2"/><use href="#paw" x="-2" y="-1"/></g>
+  <g id="home-reach" transform="scale(4)"><use href="#body"/><use href="#far-paw" x="1" y="-1"/><use href="#level-face" x="1" y="1"/><use href="#paw" x="1" y="-1"/></g>
+  <g id="home-tap" transform="scale(4)"><use href="#base"/><use href="#level-face" x="1" y="1"/><use href="#paw" x="2"/></g>
+  <g id="home-proud" transform="scale(4)"><use href="#base"/><use href="#proud-face" x="-2"/><use href="#paw" x="-1"/></g>
+  <g id="home-chin" transform="scale(4)"><use href="#base"/><use href="#proud-face" x="-2" y="-1"/><use href="#paw" x="-1"/></g>
+  <g id="home-lift" transform="scale(4)"><use href="#base"/><use href="#proud-face" x="-1"/><use href="#paw" x="-1" y="-1"/></g>
+  <g id="home-adjust" transform="scale(4)"><use href="#base"/><use href="#level-face" x="-1"/><use href="#glasses" x="-1" y="-1"/><use href="#paw" x="-1"/></g>
+  <g id="home-glint"><use href="#home-adjust"/><path fill="#BDD2BB" d="M88 48h4v4h-4z"/></g>
+  <!-- Rounded reading posture with the tail curled away from the desk. -->
+  <g id="reading-curl">
+    <path fill="var(--pet-fur,#191820)" d="M13 34H8V33H5V32H3V30H2V28H1V26H0V20H1V18H2V16H4V15H8V16H10V17H11V19H12V23H11V24H10V25H8V24H6V23H5V20H6V19H7V18H5V19H4V21H3V25H4V28H6V30H13Z"/>
+    <path fill="var(--pet-tail-shade,var(--pet-shade,#101016))" d="M0 23h3v2h1v3h2v2h7v4H8v-1H5v-1H3v-2H2v-2H1v-2H0z"/>
+    <path fill="#CD7886" d="M2 16h2v2H3v2H1v-2h1z M7 15h1v1h2v2H9v1H8v-2H7z M5 20h2v2h2v1h1v2H8v-1H6v-1H5z"/>
+    <path fill="#B58654" d="M7 23h1v2H7v1H6v-2h1z"/>
+    <path fill="#E4B773" d="M5 25h3v1h1v2H8v1H5v-1H4v-2h1z"/>
+    <path fill="#F5D68D" d="M5 25h2v1H5z"/>
+    <path fill="#AE794D" d="M6 26h1v2H6z"/>
+  </g>
+  <g id="reading-idle-curl" opacity="var(--home-idle-tail,1)">
+    <use href="#reading-curl" x="1"/>
+  </g>
+  <g id="reading-seat">
+    <path fill="#A48D98" d="M3 32H5V30H9V29H15V30H20V31H24V32H27V34H24V35H7V34H4V33H3Z"/>
+    <path fill="#C0AAB2" d="M5 31H8V30H15V31H19V32H14V33H9V32H5Z"/>
+  </g>
+  <g id="reading-body">
+    <path fill="var(--pet-fur,#191820)" d="M6 30H7V25H8V23H9V21H11V19H17V18H21V19H25V21H27V23H28V26H29V31H28V33H24V34H10V33H7V32H6Z"/>
+    <path fill="var(--pet-shade,#101016)" opacity=".55" d="M7 26h2v3h2v2h4v1h11v1h-2v1H10v-1H7v-1H6v-2h1z"/>
+    <path fill="var(--pet-tuxedo,none)" d="M20 22h5v1h2v2h1v3h-2v2h-5v-1h-2v-2h-1v-3h2z"/>
+    <path fill="var(--pet-calico,none)" d="M9 21h4v1h2v3h-2v2h-2v1H8v-3h1z"/>
+    <path fill="var(--pet-calico-dark,none)" d="M22 19h3v2h2v2h1v2h-3v-1h-2v-2h-1z"/>
+    <path fill="var(--pet-smoke,none)" d="M9 21h3v1h2v2h-2v1H9z"/>
+    <path fill="var(--pet-tabby,none)" opacity=".64" d="M8 24h3v1H8z M8 27h4v1H8z"/>
+  </g>
+  <g id="reading-paws">
+    <path fill="var(--pet-shade,#101016)" d="M23 24h3v1h1v2h2v1h2v1h3v1h1v2h-4v1h-2v-1h-3v-1h-2v-1h-2v-4h1z"/>
+    <path fill="var(--pet-fur,#191820)" d="M16 26h4v1h2v1h2v1h3v1h4v1h1v3h-3v1h-3v-1h-4v-1h-3v-1h-2v-1h-2v-3h1z"/>
+    <path fill="var(--pet-tuxedo,none)" d="M26 31h5v1h1v2h-3v1h-3z M31 29h3v1h1v2h-4z"/>
+    <path fill="#D18A90" d="M28 33h1v1h-1z M30 32h1v1h-1z M33 30h1v1h-1z"/>
+  </g>
+  <g id="reading-head">
+    <path fill="var(--pet-fur,#191820)" d="M8 13H9V11H11V10H12V9H13V8H14V7H15V5H16V4H18V5H19V6H21V5H22V3H24V4H25V6H26V8H27V9H28V10H29V12H30V14H31V17H32V20H31V22H29V24H25V25H17V24H12V23H10V21H9V19H8Z"/>
+    <path fill="var(--pet-highlight,#302B36)" opacity=".74" d="M16 5h2v1h1v1h2V6h1v2h-3v1h-5V7h1V6h1z"/>
+    <path fill="var(--pet-calico,none)" d="M16 4h2v1h1v1h2v4h-4v2h-6v1H9v-2h2v-1h1V9h1V8h1V7h1V5h1z"/>
+    <path fill="var(--pet-calico-dark,none)" d="M22 3h2v1h1v2h1v2h1v1h1v1h1v2h1v2h-4v-2h-3v-2h-2V5h1z"/>
+    <path fill="var(--pet-smoke,none)" opacity=".74" d="M16 4h2v1h1v1h2v3h-3V8h-4V7h1V5h1z M22 3h2v1h1v2h1v2h1v1h1v2h-2V9h-3V7h-2V5h1z"/>
+    <path fill="var(--pet-tabby,none)" opacity=".62" d="M17 10h2v2h-2z M21 10h1v2h-1z M8 16h3v1H8z M9 19h3v1H9z"/>
+    <path fill="var(--pet-ear,#D49097)" d="M15 8h1V6h1v1h1v1h1v2h-4z M22 6h1V5h1v1h1v2h1v2h-2V9h-2z"/>
+    <path fill="var(--pet-shade,#101016)" opacity=".42" d="M9 20h2v1h2v1h3v1h10v1h-1v1h-8v-1h-5v-1h-2v-2H9z"/>
+    <path fill="var(--pet-tuxedo,none)" d="M29 18h3v2h-1v2h-2v2h-4v1h-3v-2h2v-2h3v-1h2z"/>
+    <path fill="var(--pet-nose,#8F5A5B)" d="M30 19h2v1h-1v1h-1z"/>
+  </g>
+  <path id="reading-whites" fill="#F9F3E7" d="M13 15h1v-1h2v-1h5v1h2v1h1v5h-1v1h-2v1h-5v-1h-2v-1h-1z M25 15h1v-1h3v1h1v1h1v4h-1v1h-4v-1h-1z"/>
+  <path id="reading-pupils" fill="var(--pet-pupil,#322B34)" d="M18 15h4v1h1v4h-1v1h-4v-1h-1v-4h1z M28 16h2v4h-2v-1h-1v-2h1z"/>
+  <g id="reading-base">
+    <use href="#reading-seat"/>
+    <use href="#reading-body"/>
+    <use href="#reading-paws"/>
+  </g>
+  <g id="home-numb" transform="scale(4)">
+    <use href="#reading-idle-curl"/>
+    <use href="#reading-base"/>
+    <use href="#reading-head"/>
+    <use href="#reading-whites"/><use href="#reading-pupils"/>
+  </g>
+  <g id="home-glance" transform="scale(4)">
+    <use href="#reading-idle-curl" y="-1"/>
+    <use href="#reading-base"/>
+    <use href="#reading-head" y="1"/>
+    <use href="#reading-whites" y="1"/>
+    <path fill="var(--pet-pupil,#322B34)" d="M19 16h3v1h1v4h-1v1h-4v-1h-1v-2h1v-2h1z M28 18h2v4h-2v-1h-1v-2h1z"/>
+  </g>
+  <g id="home-droop" transform="scale(4)">
+    <use href="#reading-idle-curl"/>
+    <use href="#reading-base"/>
+    <use href="#reading-head" y="1"/>
+    <path fill="var(--pet-lid,#815E59)" d="M14 18h2v1h6v-1h2v1h-1v1h-2v1h-5v-1h-2z M25 19h1v1h4v-1h1v1h-1v1h-4v-1h-1z"/>
+  </g>
+  <g id="home-sob" transform="scale(4)"><use href="#base"/><use href="#sobbing-face" y="1"/><use href="#paw"/></g>
+  <g id="home-sniff" transform="scale(4)"><use href="#base"/><use href="#sobbing-face" x="-1" y="2"/><use href="#paw"/></g>
+  <g id="home-dab" transform="scale(4)"><use href="#base"/><use href="#sobbing-face"/><use href="#paw"/>
+    <path fill="#BCC8B6" d="M22 17h4v1h1v3h-1v1h-3v-1h-2v-3h1z"/>
+    <path fill="var(--pet-muzzle,#F1D4A2)" d="M23 21h3v2h-1v2h-2v-1h-1v-2h1z"/>
+  </g>
+  <g id="home-tense" transform="scale(4)">
+    <use href="#reading-idle-curl" y="1"/>
+    <use href="#reading-seat"/>
+    <use href="#reading-body"/>
+    <use href="#reading-head" x="1" y="7"/>
+    <path fill="#EEE6D7" d="M15 25h2v1h3v1h5v2h-2v1h-5v-1h-2v-1h-1z M26 26h2v1h4v1h-1v1h-4v-1h-1z"/>
+    <path fill="var(--pet-pupil,#39313A)" d="M20 27h4v2h-1v1h-3z M29 27h2v1h1v1h-3z"/>
+    <use href="#reading-paws" y="1"/>
+  </g>
+  <g id="home-tremble-left"><use href="#home-tense" x="-2"/></g>
+  <g id="home-tremble-right"><use href="#home-tense" x="2"/></g>
+  <g id="home-glare" transform="scale(4)"><use href="#base"/><use href="#glare-face" x="1" y="1"/><use href="#paw" x="1"/></g>
+  <g id="home-bristle" transform="scale(4)"><use href="#base"/><use href="#glare-face" x="-1"/><use href="#paw" x="1"/></g>
+  <g id="home-hiss" transform="scale(4)"><use href="#base"/><use href="#glare-face" x="1" y="2"/><use href="#paw" x="1"/>
+    <path fill="#B9B8A1" d="M26 20h1v1h-1z"/>
+  </g>
+  <g id="room-cat-face">
+    <use href="#reading-head"/>
+    <use href="#reading-whites"/>
+    <use href="#reading-pupils"/>
+  </g>
+  <g id="room-cat-curl">
+    <path fill="var(--pet-fur,#191820)" d="M13 33H9V32H6V31H4V30H3V28H2V26H1V22H2V20H3V19H5V18H8V19H9V21H10V24H9V25H7V24H6V22H7V21H5V22H4V25H5V27H6V28H9V29H13Z"/>
+    <path fill="var(--pet-tail-shade,var(--pet-shade,#101016))" d="M2 24h2v1h1v2h1v1h3v1h4v4H9v-1H6v-1H4v-1H3v-2H2z"/>
+    <path fill="#bf7587" d="M2 20h2v-1h1v2H4v2H2z M7 18h1v1h1v2H8v-1H7z M6 22h2v1h1v1H7v-1H6z"/>
+    <path fill="#b69158" d="M7 24h1v2h2v2H9v1H7v-1H6v-2h1z"/>
+    <path fill="#dec185" d="M7 26h2v1H7z"/>
+  </g>
+  <g id="room-cat-toe">
+    <path d="M-2 -7H2V-6H3V-3H4V-1H3V0H-2V-1H-3V-4H-2Z"/>
+    <path fill="var(--room-paw-tip,none)" opacity=".68" d="M2 -2h1v1H2z"/>
+  </g>
+  <g id="room-cat-back">
+    <path fill="var(--pet-fur,#191820)" d="M7 27H8V24H9V22H11V20H14V19H18V18H24V19H29V21H31V23H33V27H34V32H33V34H32V36H29V37H25V38H14V37H11V36H9V35H8V33H7V31H6V28H7Z"/>
+    <path fill="var(--pet-highlight,#302b36)" opacity=".55" d="M9 25h2v-2h3v-2h4v-1h5v2h-4v1h-4v1h-3v2H9z"/>
+    <path fill="var(--pet-highlight,#302b36)" opacity=".28" d="M10 28h2v-2h5v-1h3v2h2v4h-1v2h-3v1h-3v-1h-3v-2h-2z"/>
+    <path fill="var(--pet-calico,none)" d="M9 25h2v-2h3v-2h5v3h-1v3h-3v2h-3v2H9v-2H8v-2h1z"/>
+    <path fill="var(--pet-calico-dark,none)" d="M22 20h7v2h2v5h-2v-1h-4v-2h-3z"/>
+    <path fill="var(--pet-smoke,none)" opacity=".75" d="M10 25h2v-3h5v2h-2v2h-3v1h-2z M17 29h4v2h-3v-1h-1z"/>
+    <path fill="var(--pet-tuxedo,none)" d="M27 25h5v3h1v4h-1v2h-1v1h-3v-1h-2v-3h-1v-3h2z"/>
+    <path fill="var(--pet-shade,#101016)" opacity=".48" d="M6 29h2v2h1v2h2v2h4v1h7v1h3v1H14v-1h-3v-1H9v-1H8v-2H7v-2H6z"/>
+  </g>
+  <g id="room-cat-turn">
+    <use href="#room-cat-curl" x="2" y="1"/>
+    <path fill="var(--pet-shade,#101016)" d="M12 28h16v6h3v4h-6v-1H15v1H9v-4h3z"/>
+    <path fill="var(--pet-fur,#191820)" d="M10 29h2v-3h16v3h2v2h1v2h1v2h-1v2h-2v1h-2v1h-5v-1h-4v1h-5v-1h-2v-1H9v-2H8v-2h1v-2h1z"/>
+    <path fill="var(--pet-tuxedo,var(--pet-shade,#101016))" opacity=".7" d="M15 29h10v2h2v4h-3v2h-7v-1h-3v-2h-1v-3h2z"/>
+    <path fill="var(--pet-ear,#d49097)" opacity=".68" d="M14 38h1v1h-1z M24 38h1v1h-1z"/>
+    <path fill="var(--pet-fur,#191820)" d="M8 16h1v-3h2v-2h1V8h1V6h2v1h2v2h2v1h4V8h1V6h2v1h1v2h1v3h2v2h1v2h1v7h-1v3h-2v2h-4v1H15v-1h-4v-2H9v-3H8z"/>
+    <path fill="var(--pet-calico,none)" d="M12 9h1V6h2v1h2v2h2v3h-2v2h-7v-1h1v-2h1z"/>
+    <path fill="var(--pet-calico-dark,none)" d="M23 8h1V6h2v1h1v2h1v3h2v2h-5v-2h-2z"/>
+    <path fill="var(--pet-smoke,none)" d="M10 13h6v1h-4v1h-2z M23 12h5v2h-5z"/>
+    <path fill="var(--pet-ear,#d49097)" d="M13 10h1V8h1v1h1v3h-3z M24 9h1V8h1v2h1v2h-3z"/>
+    <path fill="var(--pet-tuxedo,none)" d="M16 24h3v-1h3v1h3v3h-3v2h-5v-1h-2v-3h1z"/>
+    <path fill="#f9f3e7" d="M11 18h1v-2h2v-1h3v1h2v2h1v4h-1v2h-2v1h-3v-1h-2v-2h-1z M21 18h1v-2h2v-1h3v1h2v2h1v4h-1v2h-2v1h-3v-1h-2v-2h-1z"/>
+    <path fill="var(--pet-pupil,#322b34)" d="M15 17h3v1h1v4h-1v1h-3v-1h-1v-4h1z M24 17h3v1h1v4h-1v1h-3v-1h-1v-4h1z"/>
+    <path fill="var(--pet-nose,#8f5a5b)" d="M19 24h3v1h-1v1h-1v-1h-1z"/>
+  </g>
+  <g id="room-cat-held">
+    <use href="#room-cat-curl" x="2" y="3"/>
+    <path fill="var(--pet-fur,#191820)" d="M13 17h15v4h2v3h1v3h1v4h-1v3h-1v1h-2v2h-1v2h-4v-2h-5v2h-4v-2h-1v-2h-2v-2h-1v-3H9v-6h1v-3h3z"/>
+    <path fill="var(--pet-shade,#101016)" opacity=".5" d="M10 26h2v4h1v2h2v2h3v3h-4v-2h-2v-2h-1v-3h-1z"/>
+    <path fill="var(--pet-tuxedo,var(--pet-highlight,#302B36))" d="M21 23h7v5h-2v4h-5v-2h-2v-4h2z"/>
+    <path fill="var(--pet-calico,none)" d="M14 24h4v4h-1v3h-3z"/>
+    <path fill="var(--pet-smoke,none)" d="M14 24h4v4h-1v3h-3z"/>
+    <path fill="var(--pet-ear,#D49097)" d="M16 37h1v1h-1z M24 37h1v1h-1z"/>
+    <use href="#room-cat-face" x="4"/>
+  </g>
+</defs>
+</svg>

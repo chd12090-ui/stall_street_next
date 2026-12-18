@@ -10,26 +10,28 @@ const {HomePetScene,HomePetTail}=await loadJsx(new URL('../src/ui/home-pet.jsx',
 const {HomePoseArt,StallIllustration}=await loadJsx(new URL('../src/ui/home-art.jsx',import.meta.url));
 const {CharacterPreviewDialog}=await loadJsx(new URL('../src/ui/extras.jsx',import.meta.url));
 const {ShopSheet}=await loadJsx(new URL('../src/ui/shop.jsx',import.meta.url));
-import {characterPose,characterPoses,homeHandOrigin,petCharacter,petDuration} from '../src/game/player-character.mjs';
+import {characterPose,characterPoses,homeCharacterPose,homeCharacterSrc,homeHandOrigin,petCharacter,petDuration} from '../src/game/player-character.mjs';
 
 const frames=html=>html.match(/<g class="home-cat-frames">(.+?)<\/g>/)?.[1];
 
 test('every coat and pose keep their expression for the tail and use the shared visit sprites',()=>{
   const art=path=>readFileSync(new URL('../public'+path,import.meta.url),'utf8');
   const sprite=art('/art/player/home-pet.svg');
+  assert.match(art(homeCharacterSrc),/var\(--home-idle-tail,1\)/);
   for(const [,id] of sprite.matchAll(/href="#([^"]+)"/g))assert.ok(sprite.includes('id="'+id+'"'));
   for(const pose of characterPoses){
-    const tail=createElement(HomePetTail,{pose,duration:2300});
-    const tailArt=renderView(HomePetTail,{pose,duration:2300});
-    for(const [,id] of tailArt.matchAll(/home-pet\.svg#([^"]+)"/g))assert.ok(sprite.includes('id="'+id+'"'),id);
-    assert.match(tailArt,/#tail-rest.*#tail-in.*#tail-out.*#tail-tuck.*#tail-pistol.*#tail-tip.*#tail-hold/);
-    for(const [avatar,coat] of ['','smoke/','calico/','tuxedo/'].entries()){
-      const poseArt='/art/player/'+coat+'pose-'+pose.id+'.svg';
+    const tail=createElement(HomePetTail,{duration:2300});
+    const tailArt=renderView(HomePetTail,{duration:2300});
+    for(const [,url,id] of tailArt.matchAll(/href="([^"#]+)#([^"]+)"/g)){
+      assert.ok(art(url).includes('id="'+id+'"'),url+'#'+id);
+    }
+    assert.equal((tailArt.match(/home-desk-cat\.svg#reading-curl/g)??[]).length,3);
+    assert.match(tailArt,/#tail-tuck.*#tail-pistol.*#tail-tip.*#tail-hold/);
+    for(const avatar of [0,1,2,3]){
       const idle=frames(renderView(HomePoseArt,{pose,avatar}));
       const sceneWithTail=renderView(HomePoseArt,{pose,avatar,tail});
       assert.equal(frames(sceneWithTail),idle);
-      assert.equal(sceneWithTail.indexOf('class="home-pet-tail"')>sceneWithTail.indexOf('class="home-cat-frames"'),pose.id==='6');
-      assert.ok(art(poseArt).includes('var(--home-idle-tail,1)'));
+      assert.match(sceneWithTail,/class="home-pet-tail".*class="home-cat-frames"/);
       for(const phase of ['notice','gather','leave','peek','return','settle','recover']){
         const scene=renderView(HomePetScene,{pose,avatar,phase});
         for(const [,url,id] of scene.matchAll(/href="([^"#]+)#([^"]+)"/g))assert.ok(art(url).includes('id="'+id+'"'),url+'#'+id);
@@ -39,27 +41,31 @@ test('every coat and pose keep their expression for the tail and use the shared 
           assert.equal((scene.match(/#feet-[a-d]/g)??[]).length,4);
           assert.equal((scene.match(phase==='leave'?/#front-cat/g:/#back-cat/g)??[]).length,1);
         }
-        if(phase==='peek'){
-          assert.match(scene,/#porcelain/);
-          assert.ok(scene.includes(poseArt+(pose.seated?'#phone"':'#dropped-phone"')));
-          assert.doesNotMatch(scene,/#cat|#feet-|#fixture/);
-        }
+        if(phase==='peek')assert.equal(scene,'');
       }
     }
   }
 });
 
-test('anger sits between weeping and exhaustion in automatic and manual previews',()=>{
+test('home only selects the neutral and exhausted poses while mental stages keep their thresholds',()=>{
   const samples=[[100,'1'],[80,'1'],[79,'2'],[60,'2'],[59,'3'],[40,'3'],[39,'4'],[20,'4'],
     [19,'6'],[10,'6'],[9,'5'],[0,'5']];
-  for(const [score,id] of samples)assert.equal(characterPose(score).id,id);
-  assert.equal(characterPose(75,'5').label,'방전');
-  assert.equal(characterPose(75,'6').label,'분노');
+  for(const [score,id] of samples){
+    assert.equal(characterPose(score).id,id);
+    assert.equal(homeCharacterPose(score).id,score<10?'5':'3');
+  }
+  assert.equal(homeCharacterPose(75,'5').label,'방전');
+  assert.equal(homeCharacterPose(9,'3').label,'덤덤');
+  assert.equal(homeCharacterPose(9,'6').id,'5');
   const choices=renderView(CharacterPreviewDialog,{state:initial(),characterPreview:'6'});
   assert.match(choices,/<h2 id="dialog-title">캐릭터 표정 미리보기<\/h2>/);
-  assert.match(choices,/<strong aria-live="polite" aria-atomic="true">분노<\/strong>/);
-  assert.match(choices,/role="img" aria-label="떨어진 휴대폰을 향해 등을 세우고 털을 곤두세운 고양이"/);
-  assert.match(choices,/data-value="4"[^>]*><span>4번<\/span><b>울컥<\/b>.*?data-value="6"[^>]*><span>5번<\/span><b>분노<\/b>.*?data-value="5"[^>]*><span>6번<\/span><b>방전<\/b>/);
+  assert.match(choices,/<strong aria-live="polite" aria-atomic="true">덤덤<\/strong>/);
+  for(const id of ['1','2','4','6']){
+    assert.match(choices,new RegExp(`data-value="${id}" aria-pressed="false" disabled=""`));
+  }
+  assert.match(choices,/data-value="3"[^>]*><span>3번<\/span><b>덤덤<\/b>/);
+  assert.match(choices,/data-value="5"[^>]*><span>6번<\/span><b>방전<\/b>/);
+  assert.doesNotMatch(choices,/data-value="(?:3|5)"[^>]*disabled/);
 });
 
 test('every home pose has an accessible pet target and places the larger hand in the moving cat layer',()=>{
@@ -71,19 +77,18 @@ test('every home pose has an accessible pet target and places the larger hand in
       if(!files.has(url))files.set(url,readFileSync(new URL('../public/'+url,import.meta.url),'utf8'));
       assert.ok(files.get(url).includes('id="'+id+'"'),url+'#'+id);
     }
-    assert.ok(home.includes('pose-'+pose.id+'.svg#'+(pose.fixture??'fixture')));
-    if(pose.id==='1'||pose.id==='2')assert.doesNotMatch(home,/\.svg#phone"/);
-    const path='art/player/pose-'+pose.id+'.svg',art=files.get(path);
+    const path=homeCharacterSrc.slice(1),art=files.get(path);
+    assert.doesNotMatch(home,/#porcelain|#phone|#dropped-phone/);
     for(const [,id] of art.matchAll(/href="#([^"]+)"/g))assert.ok(art.includes('id="'+id+'"'),path+'#'+id);
     const preview=renderView(CharacterPreviewDialog,{state:initial(),characterPreview:pose.id});
     assert.ok(frames(home));
-    assert.equal(frames(preview),frames(home));
+    if(pose.homeEnabled)assert.equal(frames(preview),frames(home));
     assert.equal((frames(home).match(/<use /g)??[]).length>=3,true);
     assert.equal(frames(home).includes('#home-proud'),pose.id==='1');
     if(pose.id==='2')assert.match(frames(home),/#home-hold.*#home-blink.*#home-watch.*#home-reach.*#home-tap/);
     if(pose.id==='4'){
-      assert.match(art,/<g id="home-sob">\s*<use href="#cat"\/>\s*<g[^>]*><use href="#cheek-wipe"\/>/);
-      assert.match(art,/<g id="home-dab">[\s\S]*<use href="#cheek-wipe" y="-2"\/>/);
+      assert.match(frames(home),/#home-sob.*#home-sniff.*#home-dab/);
+      assert.match(art,/<g id="home-dab"[^>]*>.*?<use href="#sobbing-face"\/>/);
     }
     if(pose.id==='5')assert.match(frames(home),/#home-tense.*#home-tremble-left.*#home-tremble-right/);
     assert.ok(home.includes(`translate(${homeHandOrigin(pose).join(' ')})`));
@@ -93,28 +98,23 @@ test('every home pose has an accessible pet target and places the larger hand in
   }
 });
 
-test('all alternate coats use their own complete animation in the home and mental preview',()=>{
-  for(const [avatar,coat] of [[1,'smoke'],[2,'calico'],[3,'tuxedo']]){
-    const dir='/art/player/'+coat+'/';
+test('all alternate coats share the desk animations and keep their own palette and landing art',()=>{
+  const file=readFileSync(new URL('../public'+homeCharacterSrc,import.meta.url),'utf8');
+  for(const [,part] of file.matchAll(/href="#([^"]+)"/g))assert.ok(file.includes('id="'+part+'"'));
+  for(const avatar of [0,1,2,3]){
     const lobby=renderView(StallIllustration,{avatar});
-    assert.ok(lobby.includes(dir+'pose-4.svg#wipe')&&lobby.includes(dir+'pose-4.svg#cat'));
+    assert.ok(lobby.includes(homeCharacterSrc+'#reading-head')&&lobby.includes('data-part="tissue"'));
+    assert.ok(lobby.includes('data-home-pet-coat="'+avatar+'"'));
     for(const pose of characterPoses){
-      const home=renderView(HomeCharacter,{pose,avatar}),path=dir+'pose-'+pose.id+'.svg';
-      const file=readFileSync(new URL('../public'+path,import.meta.url),'utf8');
-      const preview=renderView(CharacterPreviewDialog,{state:initial(),characterPreview:pose.id,avatar});
-      assert.ok(frames(home) && frames(preview));
-      assert.equal(frames(home),frames(preview));
+      const home=renderView(HomeCharacter,{pose,avatar});
+      if(pose.homeEnabled){
+        const preview=renderView(CharacterPreviewDialog,{state:initial(),characterPreview:pose.id,avatar});
+        assert.equal(frames(home),frames(preview));
+        assert.ok(preview.includes('data-home-pet-coat="'+avatar+'"'));
+      }
       const tabby=renderView(HomeCharacter,{pose});
-      assert.equal(frames(home).replaceAll(dir,'/art/player/'),frames(tabby));
-      for(const [,url,part] of home.matchAll(/href="([^"]*pose-\d\.svg)#([^"]+)"/g)){
-        assert.equal(url,path);
-        assert.ok(file.includes('id="'+part+'"'),path+'#'+part);
-      }
-      for(const [,part] of file.matchAll(/href="#([^"]+)"/g)){
-        assert.ok(file.includes('id="'+part+'"'),path+'#'+part);
-      }
-      assert.ok(home.includes(path+'#'+(pose.fixture??'fixture')));
-      assert.equal(home.includes(path+'#phone'),Boolean(pose.phoneOnSeat));
+      assert.equal(frames(home),frames(tabby));
+      assert.ok(frames(home).includes(homeCharacterSrc+'#'));
     }
   }
 });

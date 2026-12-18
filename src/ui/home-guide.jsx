@@ -8,7 +8,7 @@ const hints=[
   {id:'mental',selector:'[data-act="mental"]',side:'below',column:1,
     label:'정신력',description:'회복 방법과 버프를 봐.'},
   {id:'work',selector:'.pov-workshop-link',side:'right',icon:'down',
-    label:'일하기',description:'변기를 조립해 성과급을 벌어.'},
+    label:'코팡',description:'물건을 포장해 성과급을 벌어.'},
   {id:'fortune',selector:'[data-act="fortune"]',side:'above',column:0,icon:'fortune-slot',
     label:'운세 뽑기',description:'정신력 소모를 줄여.'},
   {id:'report',selector:'[data-act="day-summary"]',side:'above',column:1,icon:'receipt',

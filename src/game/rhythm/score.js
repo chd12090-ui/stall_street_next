@@ -106,7 +106,7 @@ function recordedSections(steps,firstBeat,count) {
 function seatChart(id,beatName,sections,melodyName,bpm=120) {
   const bars = sections.length * 2;
   return {
-    id,beatName,melodyName,title:'시트 조립',bpm,bars,belt:101,sections,
+    id,beatName,melodyName,title:'상품 포장',bpm,bars,belt:101,sections,
     duration:bars * 240 / bpm,
     total:sections.reduce((sum,section)=>sum+section.hits.length,0)
   };
@@ -157,9 +157,12 @@ export function nextChart(chart,excludedCharts) {
 export function waitingFrame(beat) {
   const spacing = 1.5;
   const first = Math.floor(beat / spacing) - 2;
-  const notes = Array.from({length:7}, (_,i) => ({
-    beat:(first+i)*spacing, defective:false, status:'pending'
-  }));
+  const notes = Array.from({length:7}, (_,i) => {
+    const sampleIndex=first+i;
+    const defective=sampleIndex%6===2;
+    return {beat:sampleIndex*spacing,sampleIndex,defective,
+      status:i>2 ? 'pending' : defective ? 'skipped' : 'perfect'};
+  });
   return {mode:'idle',chart:SEAT_CHART,beat,notes};
 }
 

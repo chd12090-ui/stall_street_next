@@ -1,11 +1,11 @@
-const ink='#4c6f55',fill='rgba(76,111,85,.12)';
 function locate(bars,key){
   let lo=0,hi=bars.length;
   while(lo<hi){const m=(lo+hi)>>1;if(bars[m].key<key)lo=m+1;else hi=m;}
   return bars[lo]?.key===key?lo:-1;
 }
 export function drawAnnotations(marks, geometry){
-  const {bars,start,end,x,py,left,right,priceH,line,label,format,area,box,trace,measure}=geometry;
+  const {bars,start,end,x,py,left,right,priceH,line,label,format,area,box,trace,measure,
+    ink='#4c6f55',fill='rgba(76,111,85,.12)'}=geometry;
   for(const mark of marks){
     const pts=mark.points.map(p=>({i:locate(bars,p.key),v:p.v}));
     if(!pts.length||pts.some(p=>p.i<0))continue;

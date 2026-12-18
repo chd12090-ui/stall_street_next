@@ -198,26 +198,60 @@ def clerk(draw, pose):
                 (47, 111)], '#e4e2ca')
     box(draw, (52, 111, 54, 121), '#9a695f')
     box(draw, (60, 115, 65, 116), '#dbca97')
-    slab(draw, [(37, 99), (37, 87), (39, 87), (39, 77), (43, 77),
-                (43, 80), (47, 80), (47, 83), (61, 83), (61, 80),
-                (65, 80), (65, 78), (68, 78), (68, 86), (71, 86),
-                (71, 98), (68, 98), (68, 104), (64, 104), (64, 108),
-                (43, 108), (43, 105), (39, 105), (39, 101), (37, 101)], '#474d48')
-    box(draw, (40, 80, 42, 85), '#6c615a')
-    box(draw, (65, 81, 67, 86), '#6c615a')
-    slab(draw, [(65, 88), (71, 88), (71, 98), (68, 98), (68, 104),
-                (64, 104), (64, 108), (62, 108), (62, 102), (65, 102)], '#3a423f')
-    slab(draw, [(51, 95), (55, 95), (55, 97), (59, 97), (59, 99),
-                (62, 99), (62, 104), (59, 104), (59, 108), (48, 108),
-                (48, 104), (45, 104), (45, 99), (48, 99), (48, 97),
-                (51, 97)], '#ebe5cc')
-    box(draw, (48, 105, 59, 108), '#c6cbb3')
-    for eye, (x, y) in enumerate(((45, 92), (60, 93))):
-        closed = pose == 2 or (pose == 1 and eye == 0)
-        box(draw, (x, y + int(closed), x + 1 + int(closed), y + 1), '#ceba83')
-    box(draw, (52, 98, 55, 100), '#ab6d5a')
-    box(draw, (53, 101, 54, 103), '#6f5550')
-    box(draw, (51, 103, 56, 103), '#6f5550')
+    counter_head(draw, pose)
+
+
+def counter_head(draw, pose, *, boss=False, side_glance=False):
+    # The collar and desk stay fixed. Both employees use the same cheek and ear grid.
+    coat, shade = ('#4a4845', '#3e3e3d') if boss else ('#474d48', '#3a423f')
+    for rect in ((42,87,66,106), (39,89,69,104), (37,92,71,101),
+                 (36,95,72,99), (45,105,63,109)):
+        box(draw, rect, coat)
+    for x in (42,56):
+        for rect in ((x,85,x+10,89), (x+1,82,x+9,85), (x+2,80,x+7,83), (x+3,78,x+6,81)):
+            box(draw, rect, coat)
+        inner = '#b37978' if boss else '#ce8588'
+        box(draw, (x+3,84,x+7,87), inner)
+        box(draw, (x+4,82,x+5,85), inner)
+    box(draw, (68,100,71,101), shade)
+    box(draw, (65,102,69,104), shade)
+    box(draw, (61,105,66,106), shade)
+    box(draw, (57,107,63,109), shade)
+    if not boss:
+        box(draw, (52,98,56,107), '#ebe5cc')
+        box(draw, (49,101,59,109), '#ebe5cc')
+        box(draw, (46,103,62,106), '#ebe5cc')
+
+    for x, outer in ((39, 0), (56, 1)):
+        if pose == 2:
+            box(draw, (x+3,97,x+10,97), '#2d2b2f')
+            continue
+        if boss:
+            # The smaller corner sits high at the temple, beneath an unbroken lid.
+            top = 94 + 2 * pose
+            outer_start = x + 8 * outer
+            box(draw, (outer_start+1,top,outer_start+4,top), '#c39c72')
+            box(draw, (x+2,top+1,x+11,98), '#d9af80')
+            box(draw, (x+4,98,x+9,99), '#c59e76')
+            pupil = x + (3 if side_glance else 6)
+            box(draw, (pupil,top+1,pupil+1,98), '#241f23')
+        else:
+            # Soft lower lids and a settled gaze. The eyes stay inside the cheeks.
+            top = 92 + 3 * pose
+            box(draw, (x+4,top,x+9,98), '#e7deca')
+            box(draw, (x+2,top+1,x+11,97), '#e7deca')
+            box(draw, (x+5,top+1,x+8,97), '#342e31')
+            box(draw, (x+4,top+2,x+9,97), '#342e31')
+            box(draw, (x+3,98,x+4,98), '#9eaa96')
+    box(draw, (53,101,55,102), '#ba7c77')
+    box(draw, (54,103,54,104), '#393237')
+    box(draw, (54,105,58 if boss else 55,105), '#393237')
+    if boss:
+        box(draw, (59,104,60,104), '#393237')
+    else:
+        box(draw, (52,104,53,104), '#635553')
+        box(draw, (54,105,56,105), '#635553')
+        box(draw, (57,104,57,104), '#635553')
 
 
 def teller(draw, pose):

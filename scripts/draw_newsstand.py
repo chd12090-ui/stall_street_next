@@ -7,6 +7,7 @@ STEEL, EDGE_LIT, INK = '#47635d', '#708979', '#2c4541'
 WINDOW, GLASS = '#4e6a62', '#81998b'
 CANVAS, RED, RED_SHADOW = '#ede3c6', '#a34f3e', '#7e4236'
 PAGE, FOLD, PRINT = '#e5ddbd', '#bbbba4', '#6e7a70'
+SELLER_BLINK_MS = (2850, 105, 130, 105)
 
 
 def front_page(d, x, y, width, height, mast, photo_on_left=False):
@@ -27,39 +28,64 @@ def front_page(d, x, y, width, height, mast, photo_on_left=False):
 
 
 def seller(pose):
-    # A ginger newsvendor in a baker-boy cap, including the paper in their paws.
-    sprite = Image.new('RGBA', (24, 27))  # The counter hides the 28th pixel row.
+    """A ginger newsvendor absorbed in the paper at the counter."""
+    sprite = Image.new('RGBA', (24, 27))
     d = ImageDraw.Draw(sprite)
-    fur, shade, cream = '#c39262', '#aa7750', '#ebce9c'
-    d.polygon(((2,26),(3,20),(6,18),(17,18),(21,21),(22,27)),fill='#475953')
-    d.rectangle((7,17,16,22),fill=shade)
+    fur, shade, cream = '#cda17a', '#af805e', '#ecd2ae'
+    eye, nose = '#514049', '#9b605a'
+    d.polygon(((2,26),(3,21),(7,18),(17,18),(21,21),(22,26)),fill='#475953')
     d.polygon(((6,19),(10,21),(16,19),(14,23),(10,25)),fill=CANVAS)
-    d.polygon(((3,7),(4,1),(7,2),(9,5),(15,5),(19,1),(20,1),(20,9),
-               (22,10),(22,15),(19,15),(19,17),(16,19),(6,19),
-               (4,17),(2,17),(2,10)),fill=fur)
-    d.rectangle((4,10,5,12),fill=shade)
-    d.rectangle((18,9,19,11),fill=shade)
-    d.rectangle((4,13,7,13),fill=shade)
-    d.polygon(((7,14),(10,14),(10,12),(15,12),(15,13),(17,13),(17,16),
-               (15,18),(9,18),(7,17)),fill=cream)
-    eye_y = 12 if pose == 2 else 10
-    for x in (7,15):
-        d.rectangle((x,eye_y,x+1,12 if pose else 11),fill=INK)
-    d.rectangle((11,13,13,13),fill='#765344')
-    d.point((12,14),fill=shade)
-    d.polygon(((2,7),(4,3),(7,2),(8,0),(14,0),(17,2),(18,5),
-               (20,6),(20,7),(6,8)),fill='#58685a')
-    d.line((6,3,13,2),fill=EDGE_LIT)
-    d.rectangle((4,6,19,7),fill=INK)
-    d.rectangle((16,7,22,7),fill=INK)
+
+    # The cap sits between the ears. Small cheek steps keep the face soft.
+    d.polygon(((3,11),(3,5),(4,4),(5,4),(8,7),(15,7),
+               (19,4),(20,4),(21,5),(21,10),(22,12),(22,15),
+               (19,17),(19,18),(16,19),(8,19),(5,18),(3,16),(2,14),(2,12)),fill=fur)
+    d.polygon(((19,8),(21,10),(22,12),(22,15),(19,17),
+               (19,18),(16,19),(12,19),(12,18),(16,17),(18,15)),fill=shade)
+    d.polygon(((4,5),(5,6),(6,8),(4,8)),fill='#cd9290')
+    d.polygon(((20,5),(20,8),(18,8)),fill='#c68785')
+    d.polygon(((7,15),(9,14),(13,14),(15,15),(16,17),(14,18),
+               (8,18),(6,17),(6,16)),fill=cream)
+    d.line((3,13,4,13),fill=shade)
+    d.line((4,15,5,15),fill=shade)
+    d.line((18,13,19,13),fill='#9f7157')
+    d.polygon(((6,6),(7,4),(9,3),(10,2),(14,2),(16,3),(17,5),
+               (18,6),(20,7),(19,8),(6,8)),fill='#58685a')
+    d.line((9,4,14,3),fill=EDGE_LIT)
+    d.line((7,8,19,8),fill='#334b44')
+    d.line((8,9,16,9),fill='#b68b66')
+
+    # The nearer eye is a little larger. Both pupils rest low toward the paper.
+    if pose == 0:
+        d.line((7,11,8,11),fill=eye)
+        d.rectangle((6,12,8,13),fill=eye)
+        d.point((9,12),fill='#efd6b5')
+        d.point((15,11),fill=eye)
+        d.rectangle((14,12,15,13),fill=eye)
+        d.point((16,12),fill='#e8c7a5')
+    else:
+        lid = 12 + int(pose == 2)
+        d.line((6,lid,9,lid),fill=eye)
+        d.line((14,lid,16,lid),fill=eye)
+        if pose == 1:
+            d.line((7,lid+1,8,lid+1),fill=eye)
+            d.point((15,lid+1),fill=eye)
+    d.line((10,14,11,14),fill=nose)
+    d.line((11,16,12,16),fill='#865b53')
+    d.point((13,15),fill='#a87564')
+    d.line((5,15,6,15),fill='#c28b76')
+    d.line((16,15,17,15),fill='#c28b76')
+
     lift = int(pose == 2)
-    d.polygon(((0,20),(7,21),(11,23),(15,20),(23,18-lift),
-               (22,24),(12,27),(10,27),(1,25)),fill=PAGE)
-    d.line((11,23,11,26),fill=FOLD)
-    d.line((2,22,7,23),fill=PRINT)
-    d.line((15,22,20,20),fill=PRINT)
-    d.rectangle((1,24,4,26),fill=fur)
-    d.rectangle((19,23-lift,22,25-lift),fill=fur)
+    d.polygon(((1,20),(7,20),(11,22),(16,20-lift),(22,19-lift),
+               (22,24-lift),(12,26),(10,26),(2,24)),fill=PAGE)
+    d.line((11,23,11,25),fill=FOLD)
+    d.line((3,21,7,22),fill=PRINT)
+    d.line((15,22-lift,20,21-lift),fill=PRINT)
+    d.rectangle((2,23,4,25),fill=fur)
+    d.rectangle((19,22-lift,21,24-lift),fill=fur)
+    d.line((3,25,4,25),fill=shade)
+    d.line((20,24-lift,21,24-lift),fill=shade)
     return sprite
 
 

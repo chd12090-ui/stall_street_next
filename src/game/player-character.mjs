@@ -1,21 +1,18 @@
-// Coordinates use the native SVG grid so the hand, tap target and contact point scale together.
-// Extra canvas beneath the registered feet lets their shadow extend onto the floor.
-export const floorBleed = 12;
+// All expressions register in the same desk sprite, in its native SVG coordinates.
+const deskPose={width:144,height:144,crown:[72,41],support:[58,132],petBounds:[24,10,110,123]};
 export const characterPoses = [
-  {id:'1',minMental:80,seated:true,fixture:'reclined-fixture',label:'으쓱',width:140,height:200+floorBleed,
-    alt:'뻗은 뒷발 사이에 휴대폰을 끼우고 팔짱을 낀 채 선글라스를 밀어 올리는 고양이',
-    crown:[88,39],support:[54,132],petBounds:[0,9,126,126]},
-  {id:'2',minMental:60,seated:true,fixture:'holding-fixture',label:'평온',width:140,height:200+floorBleed,
-    alt:'앞발로 휴대폰을 받쳐 들고 화면을 톡톡 누르는 고양이',
-    crown:[42,47],support:[52,132],petBounds:[0,28,123,107]},
-  {id:'3',minMental:40,seated:true,phoneOnSeat:true,label:'덤덤',width:140,height:190+floorBleed,alt:'변기 위에 발을 모으고 반쯤 눈을 뜬 고양이',
-    crown:[40,67],support:[55,122],petBounds:[0,51,127,74]},
-  {id:'4',minMental:20,label:'울컥',width:220,height:160+floorBleed,alt:'한쪽 앞발로 변기를 붙잡고 두루마리 휴지로 눈물을 닦으며 대성통곡하는 고양이',
-    crown:[53,34],support:[50,150],petBounds:[0,18,129,135]},
-  {id:'6',minMental:10,brainStage:'5',label:'분노',width:220,height:160+floorBleed,alt:'떨어진 휴대폰을 향해 등을 세우고 털을 곤두세운 고양이',
-    crown:[127,67],support:[83,150],petBounds:[1,20,162,132]},
-  {id:'5',minMental:0,label:'방전',width:184,height:160+floorBleed,alt:'떨어진 휴대폰 옆에 엎드려 눈을 뜬 채 몸을 떠는 고양이',
-    crown:[104,96],support:[73,150],petBounds:[0,76,153,77]},
+  {...deskPose,id:'1',minMental:80,label:'으쓱',crown:[64,37],
+    alt:'책상에서 턱을 치켜들고 선글라스를 낀 채 모니터를 보는 고양이'},
+  {...deskPose,id:'2',minMental:60,label:'평온',
+    alt:'낮은 상에 앞발을 모으고 노트북 화면을 바라보는 고양이'},
+  {...deskPose,id:'3',minMental:40,label:'덤덤',homeEnabled:true,crown:[76,38],
+    alt:'꼬리를 동그랗게 말고 커다란 눈으로 노트북을 바라보는 고양이'},
+  {...deskPose,id:'4',minMental:20,label:'울컥',
+    alt:'모니터 앞에서 울다가 휴지로 눈물을 닦는 고양이'},
+  {...deskPose,id:'6',minMental:10,brainStage:'5',label:'분노',
+    alt:'모니터를 노려보며 키보드 위에 앞발을 버티는 고양이'},
+  {...deskPose,id:'5',minMental:0,label:'방전',homeEnabled:true,crown:[80,66],
+    alt:'앞발에 턱을 기대고 가늘게 뜬 눈으로 노트북을 바라보는 고양이'},
 ];
 
 export function characterPose(mental, preview){
@@ -24,7 +21,13 @@ export function characterPose(mental, preview){
     ?? characterPoses.at(-1);
 }
 
+export function homeCharacterPose(mental,preview){
+  const pose=characterPoses.find(({id,homeEnabled})=>id===preview&&homeEnabled)??characterPose(mental);
+  return pose.homeEnabled?pose:characterPoses.find(({homeEnabled})=>homeEnabled);
+}
+
 const coatDirectories=['','smoke/','calico/','tuxedo/'];
+export const homeCharacterSrc='/art/player/home-desk-cat.svg';
 export function playerPoseSrc(id,avatar=0){
   const directory=coatDirectories[avatar]??'';
   return '/art/player/'+directory+'pose-'+id+'.svg';
@@ -37,8 +40,8 @@ export const petDuration=240;
 const petCooldown=18;
 const strokes=new WeakMap();
 // A slow connection or a tap in progress must not leave the cat or its hand half-drawn.
-export function whenHomePoseReady(pose,isPetting,display,avatar=0){
-  const image=new Image(),url=playerPoseSrc(pose.id,avatar);
+export function whenHomePoseReady(pose,isPetting,display){
+  const image=new Image(),url=homeCharacterSrc;
   let timer,active=true;
   const apply=()=>{
     if(!active)return;

@@ -4,10 +4,37 @@ export const THROW_LEAD_BEATS = .75;
 export const FIELD_WIDTH = 144;
 const GRAVITY = 480; // Stage pixels per second squared.
 
-export const STATION = {x:FIELD_WIDTH/2,lowerTop:72,beltTop:90,handX:108,handY:49,catchY:53};
-export const SEAT_FIT = {mountX:17,mountY:3,pivotX:17,pivotY:5,padInset:4,releaseTilt:-.24};
-export const PRESS = {padHalf:10,seatHalf:7,centerTolerance:7,hold:.25,drop:.036,raisedY:40};
+export const STATION = {x:FIELD_WIDTH/2,lowerTop:72,beltTop:90,handX:99,handY:56,catchY:53};
+const parcelScale = .75;
+export const CARTON = {
+  scale:parcelScale,
+  width:28*parcelScale,
+  height:24*parcelScale,
+  pivotY:12*parcelScale,
+  flapRise:8*parcelScale,
+  releaseTilt:-.27,
+  releaseScale:.78
+};
+export const PRESS = {padHalf:10,seatHalf:7,centerTolerance:7,hold:.25,drop:.036};
 export const CAT_AWAKE_COMBO = 21;
+
+const foldedAt = PRESS.drop+.024;
+const sealedAt = foldedAt+.028;
+const printingAt = sealedAt+.068;
+const labeledAt = printingAt+.055;
+const progress = (age,from,to) => Math.min(1,Math.max(0,(age-from)/(to-from)));
+
+// The head stays down while folding and taping. The label and scanner finish
+// on the carton's clock as it rolls away and the head returns.
+export function packingPose(age) {
+  return {
+    fold:Math.floor(3*progress(age,PRESS.drop,foldedAt)),
+    tape:progress(age,foldedAt,sealedAt),
+    label:progress(age,printingAt,labeledAt),
+    scan:progress(age,labeledAt,labeledAt+.08),
+    feed:progress(age,printingAt+.025,printingAt+.115)
+  };
+}
 
 export function pressCatPose(combo, impactAge, still=false) {
   const awake = combo >= CAT_AWAKE_COMBO;
@@ -39,19 +66,15 @@ export function pressStroke(seconds) {
   if (seconds<0) return 0;
   // Start fast from the input and brake just before contact.
   if (seconds<PRESS.drop) return 1-(1-seconds/PRESS.drop)**3;
-  const retract = Math.max(0,Math.min(1,(seconds-.054)/.054));
+  const retract = progress(seconds,sealedAt,sealedAt+.058);
   return (1-retract)**2;
-}
-
-export function pressPadY(reach,surface) {
-  return PRESS.raisedY + (surface-PRESS.raisedY)*reach;
 }
 
 export function assemblyHeight(seconds,perfect) {
   if (seconds<0) return 1;
   const squeeze = Math.max(0,Math.min(1,.68+seconds/.060,(.081-seconds)/.046));
   const rebound = Math.max(0,Math.min((seconds-.068)/.035,(.158-seconds)/.055));
-  return 1-squeeze*(perfect ? .25 : .18)+rebound*(perfect ? .048 : .032);
+  return 1-squeeze*(perfect ? .14 : .10)+rebound*(perfect ? .048 : .032);
 }
 
 export function releaseBeat(note) {
@@ -65,21 +88,21 @@ export function railProgress(note,beat,bpm,visibleFrom=-Infinity) {
   return (beat-start)/(end-start);
 }
 
-function airborne(t,duration) {
-  const vx = (STATION.x - STATION.handX) / duration;
+function airborne(t,duration,offsetX) {
+  const vx = (STATION.x - STATION.handX - offsetX) / duration;
   const vy = (STATION.catchY - STATION.handY) / duration - GRAVITY * duration / 2;
   return {
-    x:STATION.handX + vx * t,
+    x:STATION.handX + offsetX + vx * t,
     y:STATION.handY + vy * t + GRAVITY * t * t / 2,
-    tilt:SEAT_FIT.releaseTilt * Math.max(0,1 - t / duration)
+    scale:CARTON.releaseScale + (1-CARTON.releaseScale)*Math.min(1,t/duration),
+    tilt:CARTON.releaseTilt * Math.max(0,1 - t / duration)
   };
 }
 
-export function assemblyPose(note,beat,chart,right=FIELD_WIDTH,nextBeat=Infinity) {
+export function assemblyPose(note,beat,chart,right=FIELD_WIDTH,nextBeat=Infinity,offsetX=0) {
   const age = beat - note.beat;
   const spb = 60 / chart.bpm;
   const t = age * spb;
-  const fit = SEAT_FIT;
   const success = note.status === 'perfect' || note.status === 'good';
   const press = note.judgedBeat ?? note.beat;
   const contactAge = success ? (beat - press) * spb : -Infinity;
@@ -90,15 +113,14 @@ export function assemblyPose(note,beat,chart,right=FIELD_WIDTH,nextBeat=Infinity
   const hitX = note.status==='perfect' ? STATION.x : STATION.x + offset*speed;
   let centerX = STATION.x + age*chart.belt;
   if (pressing) {
-    // Let the next body reach the fixed press during closely spaced attacks.
+    // Let the next item reach the printer during closely spaced attacks.
     const gap = (nextBeat-note.beat)*spb;
-    const hold = Math.min(PRESS.hold,Math.max(.048,gap-24/speed));
+    const hold = Math.min(PRESS.hold,Math.max(.048,gap-(CARTON.width+3)/speed));
     centerX = hitX + Math.max(0,contactAge-hold)*speed;
   }
-  const baseX = centerX-fit.mountX;
-  const baseY = STATION.lowerTop;
-  const socket = {x:baseX + fit.mountX,y:baseY + fit.mountY};
+  const socket = {x:centerX,y:STATION.beltTop-CARTON.pivotY};
   const release = releaseBeat(note);
+  const sinceRelease = (beat-release)*spb;
   const flight = THROW_LEAD_BEATS * spb;
   let part = null;
   let trail = null;
@@ -107,20 +129,19 @@ export function assemblyPose(note,beat,chart,right=FIELD_WIDTH,nextBeat=Infinity
   if (joined) {
     part = {...socket,tilt:0};
   } else if (pressing) {
-    // The pad takes over only after it reaches the cover's top surface.
-    const caught = airborne(flight+offset,flight);
-    const pad = pressPadY(pressStroke(contactAge),socket.y-fit.padInset);
-    const y = Math.max(caught.y,pad+fit.padInset);
-    const travel = (y-caught.y)/(socket.y-caught.y);
-    part = {x:caught.x+(socket.x-caught.x)*travel,y,tilt:caught.tilt*(1-travel)};
+    // Close the box at the actual hit, including early and late catches.
+    const caught = airborne(flight+offset,flight,offsetX);
+    const travel = pressStroke(contactAge);
+    part = {x:caught.x+(socket.x-caught.x)*travel,
+      y:caught.y+(socket.y-caught.y)*travel,tilt:caught.tilt*(1-travel)};
   } else if (!note.defective && beat >= release) {
-    const flightTime = (beat - release) * spb;
-    const loose = airborne(flightTime,flight);
-    if (loose.y-fit.pivotY < STATION.beltTop && (t<0 || socket.x<right+fit.pivotX)) {
+    const loose = airborne(sinceRelease,flight,offsetX);
+    if (loose.y-CARTON.pivotY-CARTON.flapRise < STATION.beltTop &&
+        (t<0 || socket.x<right+CARTON.width/2)) {
       part = loose;
       discarded = t > pressWindow(chart)+INPUT_GRACE;
-      if (flightTime < .14) trail = airborne(Math.max(0,flightTime - .027),flight);
+      if (sinceRelease < .14) trail = airborne(Math.max(0,sinceRelease - .027),flight,offsetX);
     }
   }
-  return {age,baseX,baseY,socket,part,trail,pressing,joined,discarded,contactAge,hitX};
+  return {age,socket,part,trail,pressing,joined,discarded,contactAge,hitX,sinceRelease};
 }

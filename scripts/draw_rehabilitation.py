@@ -1,14 +1,12 @@
 """Paint the bank's back entrance and the paper-game poses on one shared pixel grid."""
 
 from pathlib import Path
-from io import BytesIO
-from shutil import which
-from xml.etree import ElementTree as ET
 import json
 import subprocess
 
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw
 
+from draw_pixel_animals import GUIDE_CATS, face_sprite
 from draw_pixel_scenes import box, pixel_sign, slab, stroke
 
 
@@ -17,7 +15,7 @@ ART = ROOT / 'public/art'
 SIZE = (162, 132)
 # The mask patches and markings are drawn in the player's local coordinates.
 COATS = {
-    'tabby': ('#dbb27e', '#ac8059', '#f1d4a2'),
+    'tabby': ('#191820', '#101016', '#43333f'),
     'smoke': ('#8a98a0', '#5b6d7d', '#babcad'),
     'calico': ('#ebdac2', '#ad7855', '#f4e7d3'),
     'tuxedo': ('#424a50', '#30383e', '#eee5d0'),
@@ -149,35 +147,9 @@ def entrance():
 
 
 def player_head(skin):
-    """Bake the registered head from the player's calm pose, facing the teller."""
-    directory = ART/'player'
-    if skin != 'tabby':
-        directory /= skin
-    root = ET.parse(directory/'pose-2.svg').getroot()
-    head = next(node for node in root.iter() if node.get('data-part') == 'head')
-    head.attrib.pop('transform')
-    root[:] = [head]
-    root.set('viewBox', '0 0 19 16')
-    root.set('width', '38')
-    root.set('height', '32')
-    ET.register_namespace('', 'http://www.w3.org/2000/svg')
-    if which('inkscape'):
-        renderer = ['inkscape','--pipe','--export-type=png','--export-png-antialias=0','--export-filename=-']
-    else:
-        render = "require('sharp')(require('node:fs').readFileSync(0)).png().toBuffer().then(bytes=>process.stdout.write(bytes));"
-        renderer = ['node','-e',render]
-    png = subprocess.run(renderer, input=ET.tostring(root), stdout=subprocess.PIPE, check=True, cwd=ROOT).stdout
-    return ImageOps.mirror(Image.open(BytesIO(png)).convert('RGBA'))
-
-
-def startled_head(head,eye='#423633'):
-    # Keep the muzzle and coat markings registered during the wince.
-    squint=head.copy()
-    d=ImageDraw.Draw(squint)
-    for x in (12,28):
-        box(d,(x,16,x+1,19),head.getpixel((x,15)))
-        box(d,(x-1,18,x+2,19),eye)
-    return squint
+    avatar = {'tabby':0, 'smoke':1, 'calico':2, 'tuxedo':3}[skin]
+    cat = GUIDE_CATS[f'avatar-{avatar}']
+    return tuple(face_sprite(cat, pose, (38,32)) for pose in (0, 2))
 
 
 def player(im, head, pose, skin):
@@ -197,6 +169,7 @@ def player(im, head, pose, skin):
              (59,101),(59,104),(51,104),(50,100),(46,100),(44,104),
              (35,104),(35,101),(38,98),(37,92),(36,89),(37,80)], fur)
     if skin == 'tabby':
+        box(d, (17,84,21,85),'#d67e99')
         box(d, (51,98,52,100),mark)
         box(d, (37,86,41,87),mark)
     else:
@@ -225,8 +198,7 @@ def player(im, head, pose, skin):
         box(d,(57,86,60,88),paw)
     head_at = {'hit':(34,43),'recoil':(29,42),'recover':(33,44),'cry':(34,43)}.get(pose,(36,41))
     hurting = pose in ('hit','recoil','recover','cry')
-    eye = '#d7bb82' if skin == 'tuxedo' else '#423633'
-    layer.alpha_composite(startled_head(head,eye) if hurting else head, head_at)
+    layer.alpha_composite(head[int(hurting)], head_at)
     if pose in ('recoil','recover','cry'):
         x,y=head_at
         box(d,(x+11,y+20,x+12,y+23),TEAR)

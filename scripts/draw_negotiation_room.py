@@ -223,76 +223,30 @@ def jacket(d):
 
 
 def face(d, closed_eyes):
-    # A single square per eye leaves the lenses and brow legible at 1×.
-    d.polygon([(46, 28), (47, 28), (47, 22), (49, 22), (52, 25),
-               (58, 25), (61, 22), (63, 22), (63, 27), (64, 29),
-               (64, 32), (63, 32), (63, 34), (61, 34), (61, 35),
-               (59, 35), (59, 36), (57, 36), (57, 37), (52, 37),
-               (52, 36), (50, 36), (50, 35), (48, 35), (48, 34),
-               (47, 34), (47, 32), (46, 32)], '#212d32')
-    d.polygon([(61, 23), (63, 22), (63, 27), (64, 29), (64, 32),
-               (63, 32), (63, 34), (61, 34), (61, 35), (59, 35),
-               (58, 36), (59, 33), (61, 32)], '#1c292f')
-    d.polygon([(48, 24), (50, 26), (48, 26)], '#3f3937')
-    d.polygon([(60, 26), (62, 24), (62, 26)], '#333135')
-    # The hard edge follows the upward-facing fur. The front plane falls into
-    # shadow immediately below the two rows of lit crown and ear tips.
-    d.line((47, 23, 47, 25), fill='#4b493e')
-    d.line((63, 23, 63, 25), fill='#3d3f38')
-    d.polygon([(47, 22), (49, 22), (50, 23), (50, 24),
-               (48, 24), (47, 23)], '#897b60')
-    d.polygon([(61, 22), (63, 22), (63, 23), (62, 24),
-               (60, 24), (60, 23)], '#766b55')
-    d.line((47, 22, 49, 22), fill='#cdbd9a')
-    d.line((61, 22, 63, 22), fill='#beaf90')
-    d.point((48, 22), fill='#e6d9b7')
-    d.point((62, 22), fill='#ded0ac')
-    d.point((49, 23), fill='#ad9873')
-    d.point((61, 23), fill='#a19073')
-    d.point((51, 24), fill='#4a493f')
-    d.point((59, 24), fill='#42423c')
-    # The two inward-sloping ear rims are in shadow. A separate, shallow
-    # patch picks out the upper plane of the forehead rather than its outline.
-    d.polygon([(52, 25), (58, 25), (57, 26), (55, 27), (53, 26)],
-              '#80745a')
-    d.line((52, 25, 54, 25), fill='#c2b08c')
-    d.line((54, 25, 55, 25), fill='#e3d4af')
-    d.point((56, 25), fill='#d3c2a1')
-    d.point((57, 25), fill='#aa9a7c')
-    d.line((54, 26, 55, 26), fill='#b09a76')
-    d.point((56, 26), fill='#c0a983')
-    d.point((55, 27), fill='#695f4a')
-    d.line((46, 29, 48, 29), fill='#232f33')
-    d.line((47, 32, 49, 32), fill='#232f33')
-    d.line((62, 29, 64, 29), fill='#243138')
-    d.line((61, 33, 62, 33), fill='#1c282d')
-    d.polygon([(50, 34), (51, 32), (53, 32), (54, 33), (56, 33),
-               (57, 32), (59, 32), (60, 34), (58, 35), (56, 36),
-               (54, 36), (52, 35)], '#2b3538')
-
-    # Each eye sits exactly in the middle of its lens. Keep the same clear
-    # margin on both sides, with the bridge, nose and mouth on the centerline.
-    d.line([(46, 28), (47, 28), (48, 29)], fill='#364246')
-    d.line([(62, 29), (63, 28), (64, 28)], fill='#364246')
-    for eye in EYE_CENTERS:
-        left, right = eye - 3, eye + 3
-        d.rectangle((left + 1, 29, right - 1, 31), fill='#263136')
-        d.line([(left, 29), (left, 32), (left + 1, 33), (right - 1, 33),
-                (right, 32), (right, 29)], fill='#2b383c')
-        d.line((left, 28, right, 28), fill='#333e40')
-        # Only the upward-facing metal catches the light; the lenses stay clear.
-        d.line((eye - 1, 28, eye + 1, 28), fill='#696b60')
-        inward = eye + 1 if eye < FACE_CENTER else eye - 1
-        d.point((inward, 28), fill='#8d8975')
+    # The lamp picks out the ear tips and the top of the glasses.
+    fur = '#212d32'
+    for rect in ((48,27,62,35), (46,29,64,33), (50,26,60,36), (52,36,58,37)):
+        d.rectangle(rect, fill=fur)
+    for x in (49,56):
+        d.rectangle((x,25,x+5,27), fill=fur)
+        d.rectangle((x+1,23,x+4,25), fill=fur)
+        d.line((x+2,22,x+3,22), fill='#d7c9a0')
+        d.line((x+1,23,x+2,23), fill='#8c7b64')
+        d.rectangle((x+2,24,x+3,26), fill='#a27179')
+    d.line((54,26,56,26), fill='#927e62')
+    d.line((47,30,63,30), fill='#867d65')
+    for x in EYE_CENTERS:
+        d.rectangle((x-3,28,x+3,33), fill='#4d5653')
+        d.line((x-2,28,x+1,28), fill='#9c967c')
+        d.rectangle((x-2,29,x+2,32), fill=fur)
         if closed_eyes:
-            d.point((eye, 31), fill='#1f2b31')
+            d.line((x-1,31,x+1,31), fill='#a49d88')
         else:
-            d.point((eye, 30), fill='#0a141a')
-    cx = FACE_CENTER
-    d.line((cx - 1, 29, cx + 1, 29), fill='#364246')
-    d.line((cx - 1, 32, cx + 1, 32), fill='#3e3d3a')
-    d.point((cx, 33), fill='#252c2e')
-    d.line((cx - 1, 34, cx + 1, 34), fill='#1a242b')
+            d.rectangle((x-2,30,x+2,31), fill='#c1b69b')
+            d.line((x-1,32,x+1,32), fill='#9a947d')
+            d.rectangle((x-1,30,x,31), fill='#161820')
+    d.line((54,34,55,34), fill='#ae7776')
+    d.line((55,35,57,35), fill='#131d24')
 
 
 def folded_arms(d):

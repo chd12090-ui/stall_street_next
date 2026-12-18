@@ -238,7 +238,7 @@ class SoundDesk {
   }
 
   cue(at,note,chart) {
-    if (note.defective) this.sample(at,'warning',chart.guide ? .34 : .64);
+    if (note.defective) this.sample(at,'mouseSniff',chart.guide ? .34 : .64);
     else if (!chart.guide) this.sample(at,'toss',.58,this.throwBus,pitchRate(cuePitch(note,chart),81));
   }
 

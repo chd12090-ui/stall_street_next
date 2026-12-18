@@ -9,8 +9,7 @@ from xml.etree import ElementTree
 
 from PIL import Image, ImageDraw
 
-from draw_loan_office import lender
-from draw_pixel_scenes import SIZE, box, slab, stroke
+from draw_pixel_scenes import box, slab, stroke
 
 
 FRAME = (80, 68)
@@ -300,22 +299,15 @@ def at(o, points):
 
 @lru_cache(maxsize=1)
 def black_head():
-    # The head is the original lender's stepped silhouette and two shaded
-    # planes. Remove jacket pixels and repaint the face for this character.
-    original = Image.new('RGBA',SIZE)
-    lender(ImageDraw.Draw(original),0)
-    original = original.crop((36,78,74,110))
-    material = {
-        '#4a4845':FUR, '#3e3e3d':FUR_SHADE, '#57504a':'#3d3e3a',
-        '#5c554f':'#3c3e39', '#70615d':'#605550', '#665653':'#534945',
-        '#d3a478':FUR, '#393634':FUR, '#866664':'#3c3e39',
-        '#393633':'#3c3e39', '#353433':FUR,
-    }
-    colors = {tuple(bytes.fromhex(k[1:])):tuple(bytes.fromhex(v[1:]))+(255,)
-              for k,v in material.items()}
-    result = Image.new('RGBA',original.size)
-    result.putdata([colors.get(c[:3],(0,0,0,0)) for c in original.getdata()])
-    return result.resize((28, 23), Image.Resampling.NEAREST)
+    # The gat hides the ears. Keep the broad, stepped cheeks under its brim.
+    head = Image.new('RGBA',(28,23))
+    d = ImageDraw.Draw(head)
+    for rect in ((5,5,22,21),(2,7,25,19),(0,10,27,16),(8,20,19,22)):
+        box(d,rect,FUR)
+    box(d,(24,15,27,16),FUR_SHADE)
+    box(d,(22,17,25,19),FUR_SHADE)
+    box(d,(18,20,22,21),FUR_SHADE)
+    return head
 
 
 @lru_cache(maxsize=24)
@@ -328,9 +320,6 @@ def hatted_head(view, left, lowered, contented=False):
         if view==1:
             head=head.resize((26,23),Image.Resampling.NEAREST)
         portrait.alpha_composite(head,(7+view,7))
-        for cutout in ((7,7,14,8),(7,9,9,9),(12,9,14,9),
-                       (27,7,34,8),(27,9,29,9),(32,9,34,9)):
-            box(draw,cutout,(0,0,0,0))
         nose = 19+4*view
         box(draw,(nose,22,nose+2,23),'#76635b')
         box(draw,(nose+1,24,nose+1,25),FUR_SHADE)
@@ -381,11 +370,18 @@ def hatted_head(view, left, lowered, contented=False):
     stroke(draw,[(0,17),(3,16),(8,16),(10,15),(13,15)],'#56625b')
     stroke(draw,[(13,14),(28,14)],'#222927',2)
     stroke(draw,[(13,19),(28,19)],'#394440')
-    if contented and view==1:
-        # A closed near eyelid peeks out beneath the tilted brim.
-        stroke(draw,[(24,22),(25,21),(27,21),(28,22)],'#93836c')
-    elif not lowered and view<3:
-        draw.point(([14,21,29][view],21),fill='#817457')
+    if view < 3:
+        for x in ((14,26), (18,29), (28,))[view]:
+            if lowered:
+                box(draw,(x-3,21,x+2,21),'#afa78f')
+                box(draw,(x-2,22,x+1,22),'#867d65')
+                box(draw,(x+view-1,21,x+view,22),'#191920')
+            elif contented:
+                stroke(draw,[(x-3,22),(x-2,21),(x+1,21),(x+2,22)],'#c8b793')
+            else:
+                box(draw,(x-3,21,x+3,21),'#beaf90')
+                box(draw,(x-2,22,x+2,22),'#ded3b5')
+                box(draw,(x-1+view,21,x+view,22),'#191920')
     if left and view in (1,2,3):
         portrait=portrait.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     return portrait

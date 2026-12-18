@@ -1,56 +1,37 @@
 import {useId,useLayoutEffect,useRef} from 'react';
+import {homeCharacterSrc} from '../game/player-character.mjs';
 
-const tabby='/art/player/pose-3.svg';
-
-function CatEyes({mood}){
-  if(mood==='celebrate')return <>
-    <path fill="#F9F8F1" d="M3 7h1V6h3v1h1v3H7v1H4v-1H3z M11 7h1V6h3v1h1v3h-1v1h-3v-1h-1z"/>
-    <path fill="#423633" d="M5 7h2v3H5z M13 7h2v3h-2z"/>
-    <path fill="#F9F8F1" d="M5 7h1v1H5z M13 7h1v1h-1z"/>
-  </>;
+function GuideEyes({mood}){
+  if(mood==='success')return <path fill="#F9F3E7" d="M14 18h1v-2h2v-1h3v1h2v2h1v1h-3v-2h-3v2h-3z M25 18h1v-2h1v-1h2v1h1v2h1v1h-2v-2h-2v2h-2z"/>;
   if(mood==='wait')return <>
-    <path fill="#F9F8F1" d="M3 7h4v3H3z M12 7h4v3h-4z"/>
-    <path fill="#423633" d="M6 7h1v2H6z M15 7h1v2h-1z"/>
+    <path fill="#F9F3E7" d="M13 17h11v3h-1v1h-2v1h-5v-1h-2v-1h-1z M25 17h6v3h-1v1h-4v-1h-1z"/>
+    <path fill="var(--pet-pupil)" d="M18 17h5v3h-1v1h-4z M28 17h2v3h-2z"/>
   </>;
-  if(mood==='success')return <path fill="#423633" d="M3 9h1V8h2v1h1v1H6V9H4v1H3z M11 9h1V8h2v1h1v1h-1V9h-2v1h-1z"/>;
-  return <path fill="#423633" d="M4 7h2v2H4z M12 7h2v2h-2z"/>;
-}
-
-function CatMouth({mood}){
   return <>
-    <path fill="#F1D4A2" d="M7 11h4v3H7z"/>
-    {mood==='wait'?
-      <path fill="#423633" d="M8 12h2v2H8z"/>:
-      <path fill="#423633" d={mood==='celebrate'?
-        'M6 11h1v1h4v-1h1v2h-1v1h-1v1H8v-1H7v-1H6z':
-        'M6 11h1v1h4v-1h1v1h-1v1H7v-1H6z'}/>}
-    {mood==='celebrate'&&<path fill="#BD8675" d="M8 14h2v1H8z"/>}
-  </>;
-}
-
-function RaisedPaw(){
-  return <>
-    <path fill="#AC8059" d="M0 12h4V4h4V0h12v4h4v12h-4v4h-4v8H0z"/>
-    <path fill="#DBB27E" d="M4 12h4V8h4V4h8v12h-4v4h-4v4H4z"/>
-    <path fill="#F1D4A2" d="M8 4h12v8h-4v4H8z"/>
-    <path fill="#DBB27E" d="M12 4h4v4h-4z"/>
+    <use href={homeCharacterSrc+'#reading-whites'}/>
+    <use href={homeCharacterSrc+'#reading-pupils'}/>
+    {mood==='celebrate'&&<path fill="#FFFEF4" d="M18 15h2v2h-2z M28 16h1v1h-1z"/>}
   </>;
 }
 
 function GuideCat({mood}){
   const up=mood==='celebrate';
-  return <svg className="tutorial-mascot-art" viewBox="-4 42 140 88" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
+  return <svg className="tutorial-mascot-art" data-home-pet-coat="0" viewBox="0 0 35 22" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
     <g className="tutorial-mascot-cat">
-      <use href={tabby+'#torso'}/>
-      {(up||mood==='invite')&&<g transform={up?'translate(83 63)':'translate(87 78)'}><RaisedPaw/></g>}
-      <g transform="translate(2 51) scale(4)">
-        <use href={tabby+'#face-base'}/>
-        <CatEyes mood={mood}/>
-        <CatMouth mood={mood}/>
+      <g transform="translate(0 -3) scale(.8)">
+        <use href={homeCharacterSrc+'#reading-curl'} y="-4"/>
+        <use href={homeCharacterSrc+'#reading-body'}/>
+        <use href={homeCharacterSrc+'#reading-head'}/>
+        <GuideEyes mood={mood}/>
+        {up&&<path fill="var(--pet-ear)" d="M22 22h4v2h-1v1h-2v-1h-1z"/>}
+        {(up||mood==='invite')&&<g transform={up?'translate(1 -5)':undefined}>
+          <path fill="var(--pet-fur)" d="M25 27h3v-3h2v-3h2v-4h1v-2h5v1h1v6h-1v2h-2v2h-2v2h-2v2h-3v2h-4z"/>
+          <path fill="var(--pet-ear)" d="M33 17h1v2h-1z M35 16h1v2h-1z M37 17h1v2h-1z M34 20h3v2h-3z"/>
+        </g>}
       </g>
     </g>
     {up&&<g className="tutorial-mascot-spark" fill="var(--color-reward)">
-      <path d="M100 45h4v4h4v4h-4v4h-4v-4h-4v-4h4z M123 62h4v4h-4z M5 45h4v4H5z"/>
+      <path d="M27 1h1v1h1v1h-1v1h-1V3h-1V2h1z M33 5h1v1h-1z M6 4h1v1H6z"/>
     </g>}
   </svg>;
 }

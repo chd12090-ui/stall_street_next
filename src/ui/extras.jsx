@@ -1,5 +1,5 @@
 import {fortuneSymbols,idleGrid,bingoOdds,bingoReductions,canDrawFortune,canUnlockFortuneReroll,fortuneGridFor,fortuneRerollAdSeconds,lineWins} from '../game/fortune-rules.mjs';
-import {characterPose,characterPoses} from '../game/player-character.mjs';
+import {homeCharacterPose,characterPoses} from '../game/player-character.mjs';
 import {recoverySpot} from '../game/recovery-ad.mjs';
 import {DataRow,Icon,LabDialog} from './controls.jsx';
 import {HomePoseArt,PixelArt} from './home-art.jsx';
@@ -124,13 +124,11 @@ export function AdBody({state,duration}) {
 }
 
 export function CharacterPreviewDialog({state,characterPreview,avatar=0}) {
-  const pose = characterPose(state.mental,characterPreview);
-  // Seated sprites leave space above their ears for the home scene's petting hand.
-  const top = pose.seated ? Math.min(pose.petBounds[1],pose.height-140) : 0;
+  const pose = homeCharacterPose(state.mental,characterPreview);
   return <LabDialog title="캐릭터 표정 미리보기">
     <div className="expression-scope">
       <div className="expression-glass">
-        <svg viewBox={`0 ${top} ${pose.width} ${pose.height-top}`} role="img" aria-label={pose.alt}
+        <svg viewBox={`0 0 ${pose.width} ${pose.height}`} role="img" aria-label={pose.alt}
           className="expression-image" data-character-pose={pose.id} focusable="false">
           <HomePoseArt pose={pose} avatar={avatar}/>
         </svg>
@@ -142,8 +140,8 @@ export function CharacterPreviewDialog({state,characterPreview,avatar=0}) {
       </div>
     </div>
     <div className="expression-keys" role="group" aria-label="캐릭터 표정">
-      {characterPoses.map(({id,label},index)=><button className="ui-control lab-test" key={id} data-act="character-preview" data-value={id}
-        aria-pressed={characterPreview===id}><span>{index+1}번</span><b>{label}</b></button>)}
+      {characterPoses.map(({id,label,homeEnabled},index)=><button className="ui-control lab-test" key={id} data-act="character-preview" data-value={id}
+        aria-pressed={Boolean(homeEnabled&&characterPreview===id)} disabled={!homeEnabled}><span>{index+1}번</span><b>{label}</b></button>)}
     </div>
   </LabDialog>;
 }

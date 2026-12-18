@@ -204,12 +204,12 @@ export function mountRhythmGame(root, {
       gameScreen.toggleAttribute('data-tutorial-playing',active);
       if (!active) gameScreen.removeAttribute('data-tutorial-hit');
       write('start-hint',canChoose ? tutorialStartHint : status==='paused' ?
-        '이어서 하기를 눌러 남은 작업을 마쳐.' : '변기가 프레스 아래에 오면 PUSH');
+        '이어서 하기를 눌러 남은 작업을 마쳐.' : '상품이 라벨기 아래에 오면 PUSH');
     }
     primary.disabled=!live && !selectedChart;
     const paused=status==='paused';
     write('primary-label',paused?'이어서 하기':'PUSH');
-    primary.setAttribute('aria-label',canChoose?'조립 작업 시작':paused?'이어서 하기':'박자에 맞춰 조립');
+    primary.setAttribute('aria-label',canChoose?'포장 작업 시작':paused?'이어서 하기':'박자에 맞춰 포장');
     if (canChoose && !tutorial) {
       const chart=selectedChart;
       const number=BEAT_CHARTS.indexOf(chart)+1;
@@ -259,7 +259,7 @@ export function mountRhythmGame(root, {
     notice.textContent=judge.fever?'Fever!':judge.kind==='perfect'?'PERFECT!':judge.kind==='good'?'GOOD!':judge.kind.toUpperCase();
     if (judge.kind==='pass' || judge.earned || judge.reason==='defective') {
       const detail=document.createElement('small');
-      detail.textContent=judge.kind==='pass' ? '콤보 유지' : judge.reason==='defective' ? '금 간 변기는 흘려보내세요'
+      detail.textContent=judge.reason==='defective' ? '쥐는 지나가게 두세요' : judge.kind==='pass' ? '콤보 유지'
         : (judge.kind==='good'?(judge.early?'조금 빠름':'조금 늦음')+' · ':'')+'+'+money(judge.earned);
       notice.append(detail);
     }
@@ -496,7 +496,7 @@ export function mountRhythmGame(root, {
     } else {
       const stat=(label,value)=>'<div><small>'+label+'</small><b>'+value+'</b></div>';
       body.insertAdjacentHTML('beforeend',
-        '<div class="stat-grid">'+stat('결합 완료',state.perfect+state.good)+stat('정확도',state.accuracy+'%')+stat('최대 콤보',state.maxCombo)+
+        '<div class="stat-grid">'+stat('포장 완료',state.perfect+state.good)+stat('정확도',state.accuracy+'%')+stat('최대 콤보',state.maxCombo)+
         stat('PERFECT',state.perfect)+stat('GOOD',state.good)+stat('MISS',state.miss+state.stray)+'</div>');
       if (state.pass) {
         const protection=document.createElement('p');
@@ -609,7 +609,7 @@ export function mountRhythmGame(root, {
     const effectsChanged=waiting && engine.refreshPressEffects();
     const state=engine.getState();
     if (effectsChanged) syncFever(state);
-    const beat=still ? .12 : (now-waitingSince)*SEAT_CHART.bpm/60000;
+    const beat=still ? 1.16 : (now-waitingSince)*SEAT_CHART.bpm/60000;
     const frame=waiting ? {...waitingFrame(beat),feverCharge:state.feverCharge,rechargeHits:state.rechargeHits} : state;
     if (waiting && registering) frame.notes=[];
     drawStage(scene,frame,still,camera,pets,getAvatar());

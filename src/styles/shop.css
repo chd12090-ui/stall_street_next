@@ -1,8 +1,8 @@
 #overlay[data-dialog="shop"]{padding:0}
 #overlay .shop-sheet{
-  --shop-ground:#0f161a;--shop-list:var(--color-dark-surface);
-  --shop-edge:#52605e;--shop-rule:#353f40;--shop-action:#303b3c;
-  --shop-ink:#ecece2;--shop-muted:var(--color-text-muted-on-dark);--shop-accent:#d7c49c;
+  --shop-ground:var(--color-night);--shop-list:var(--color-dark-surface);
+  --shop-edge:var(--color-border-on-dark);--shop-rule:#494151;--shop-action:var(--color-dark-raised);
+  --shop-ink:var(--color-on-primary);--shop-muted:var(--color-text-muted-on-dark);--shop-accent:#d7c49c;
   --control-focus:var(--shop-accent);
   height:100%;max-height:none;padding:0;border:0;box-shadow:none;overflow:hidden;
   color:var(--shop-ink);background:var(--shop-ground);color-scheme:dark
@@ -59,7 +59,7 @@
 }
 .shop-product:is(:hover,:focus-visible){border-color:var(--shop-accent)}
 .shop-product-art{
-  display:grid;place-items:center;min-height:0;background:#232d2e;
+  display:grid;place-items:center;min-height:0;background:var(--color-dark-raised);
   border-block-end:1px solid var(--shop-rule)
 }
 .shop-product-art img{

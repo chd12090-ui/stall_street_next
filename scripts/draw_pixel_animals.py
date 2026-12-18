@@ -5,7 +5,7 @@ from typing import NamedTuple
 from PIL import Image, ImageDraw
 
 SIZE = (26, 26)
-INK = '#383034'
+INK = '#1b1921'
 FIELDS = ('#637063', '#65574e', '#70654e', '#4f655c', '#605c70')
 
 
@@ -18,6 +18,8 @@ class Cat(NamedTuple):
     muzzle: str
     backdrop: str
     eyes: str = INK
+    eye_shape: str = 'wide'
+    eye_white: str = '#fbf2e6'
 
 
 class Attire(NamedTuple):
@@ -29,17 +31,28 @@ class Attire(NamedTuple):
 
 
 COUNTRY_CATS = {
-    'mora': Cat('치즈 태비 고양이', 'box', 'tabby', '#ebd7a6', '#a0804a', '#f3e7c7', '#9cb095'),
-    'haeon': Cat('삼색 밥테일', 'lean', 'calico', '#f4e5c8', '#bd7e4e', '#55505a', '#bcb7d1'),
-    'chai': Cat('리화 고양이', 'round', 'mackerel', '#b69468', '#665040', '#e4c99a', '#9aada8'),
-    'vietlan': Cat('회색 양말 고양이', 'box', 'tuxedo', '#6e7c83', '#535e66', '#e7dec9', '#b5b68e'),
-    'lumen': Cat('브리티시 쇼트헤어', 'round', 'smoke', '#82919c', '#61747e', '#aab0ad', '#b8ad92', '#4b4340'),
-    'arden': Cat('메인쿤', 'tufts', 'mackerel', '#c69b70', '#79533f', '#ebcc9b', '#a6a8c0'),
-    'kanora': Cat('스핑크스 고양이', 'ears', 'bare', '#d0a089', '#a77566', '#e6bd9e', '#98abb0'),
-    'brazin': Cat('브라질리언 쇼트헤어', 'round', 'patch', '#ae7956', '#775343', '#e9d8af', '#88aa90'),
-    'misran': Cat('이집션 마우', 'ears', 'spots', '#b0ada0', '#635f59', '#e5d7bc', '#bfa78a'),
-    'azania': Cat('회갈색 고양이', 'round', 'mask', '#9e957c', '#6f6858', '#c5bc9d', '#b7a4a0'),
-    'austran': Cat('오스트레일리안 미스트', 'round', 'spots', '#b7a19d', '#8d7d85', '#e3c9b7', '#a6ad92'),
+    'mora': Cat('치즈 태비 고양이', 'box', 'tabby', '#ebd7a6', '#a0804a', '#f3e7c7', '#9cb095',
+                eyes='#51413e', eye_shape='gentle', eye_white='#faf0d9'),
+    'haeon': Cat('삼색 밥테일', 'lean', 'calico', '#f4e5c8', '#bd7e4e', '#55505a', '#bcb7d1',
+                 eye_shape='sidelong'),
+    'chai': Cat('리화 고양이', 'round', 'mackerel', '#b69468', '#665040', '#e4c99a', '#9aada8',
+                eyes='#44383b', eye_shape='stern', eye_white='#f3e2c7'),
+    'vietlan': Cat('회색 양말 고양이', 'box', 'tuxedo', '#6e7c83', '#535e66', '#e7dec9', '#b5b68e',
+                   eye_shape='alert'),
+    'lumen': Cat('브리티시 쇼트헤어', 'round', 'smoke', '#82919c', '#61747e', '#aab0ad', '#b8ad92',
+                 eyes='#423f46', eye_shape='sleepy'),
+    'arden': Cat('메인쿤', 'tufts', 'mackerel', '#c69b70', '#79533f', '#ebcc9b', '#a6a8c0',
+                 eye_shape='sharp', eye_white='#faeac7'),
+    'kanora': Cat('스핑크스 고양이', 'ears', 'bare', '#d0a089', '#a77566', '#e6bd9e', '#98abb0',
+                  eyes='#593d41', eye_shape='slit', eye_white='#efd6aa'),
+    'brazin': Cat('브라질리언 쇼트헤어', 'round', 'patch', '#ae7956', '#775343', '#e9d8af', '#88aa90',
+                  eyes='#4a3639', eye_shape='cheerful', eye_white='#f9ecd4'),
+    'misran': Cat('이집션 마우', 'ears', 'spots', '#b0ada0', '#635f59', '#e5d7bc', '#bfa78a',
+                  eyes='#393c37', eye_shape='watchful', eye_white='#e8e4ca'),
+    'azania': Cat('회갈색 고양이', 'round', 'mask', '#9e957c', '#6f6858', '#c5bc9d', '#b7a4a0',
+                  eye_shape='lidded', eye_white='#eadbb9'),
+    'austran': Cat('오스트레일리안 미스트', 'round', 'spots', '#b7a19d', '#8d7d85', '#e3c9b7', '#a6ad92',
+                   eye_shape='wide'),
 }
 
 # Formal clothing is adapted for the fictional officeholders.
@@ -58,28 +71,24 @@ LEADER_OUTFITS = {
 }
 
 GUIDE_CATS = {
-    'avatar-0': Cat('', 'box', 'tabby', '#dbb27e', '#a27753', '#f1d4a2', '#a1b29a'),
-    'avatar-1': Cat('', 'round', 'smoke', '#8a98a0', '#5b6d7d', '#babcad', '#b5afc2'),
-    'avatar-2': Cat('', 'lean', 'calico', '#ebdac2', '#ad7855', '#57515d', '#b2a48c'),
-    'avatar-3': Cat('', 'box', 'tuxedo', '#424a50', '#30383e', '#eee5d0', '#a7b7af', '#d7bb82'),
+    'avatar-0': Cat('', 'box', 'midnight', '#191820', '#101016', '#292630', '#a1b29a'),
+    'avatar-1': Cat('', 'round', 'smoke', '#8a98a0', '#5b6d7d', '#babcad', '#b5afc2',
+                    eyes='#373742', eye_shape='sleepy', eye_white='#ede3d9'),
+    'avatar-2': Cat('', 'lean', 'calico', '#ebdac2', '#ad7855', '#57515d', '#b2a48c',
+                    eyes='#44343b', eye_shape='sharp'),
+    'avatar-3': Cat('', 'box', 'tuxedo', '#424a50', '#30383e', '#eee5d0', '#a7b7af',
+                    eye_shape='slit', eye_white='#e4c99a'),
 }
 
-# The face and ear silhouettes sit on the same fixed pixel grid.
-HEADS = {
-    'box': ((5,8,20,19), (4,10,21,17), (6,19,19,20),
-            (5,5,7,10), (7,6,8,9), (17,4,19,9), (19,6,20,9)),
-    'lean': ((6,9,19,17), (5,11,21,15), (8,17,18,19), (11,19,16,20),
-             (5,4,7,11), (7,6,8,9), (17,7,20,10), (18,5,21,9)),
-    'round': ((6,8,19,20), (4,10,21,18), (3,12,22,16), (8,20,17,21),
-              (5,6,8,10), (16,5,19,10), (19,7,20,11)),
-    'ears': ((6,9,20,17), (5,10,21,15), (8,17,19,19), (11,19,17,20),
-             (4,4,6,11), (5,5,8,12), (7,7,10,10), (17,6,20,10), (19,3,21,11)),
-    'tufts': ((5,8,20,20), (4,10,21,19), (3,15,22,17), (7,20,18,22),
-              (4,3,5,13), (6,5,7,11), (7,7,9,9), (17,6,19,10), (19,3,20,11), (18,4,19,6)),
-}
+# Leave a 20 × 18 face inside the portrait so the same pixels fit the worker sheet.
+CHEEKS = ((7,9,18,20), (5,10,20,19), (4,11,21,18), (3,13,22,16), (9,20,16,21))
+# One ear in local portrait coordinates. Mirror about the centre of the face.
+EAR = ((8,5,9,9), (7,6,10,10), (6,8,11,10))
+EAR_LINING = ((8,7,9,9), (7,9,10,9))
 
 # Both coat patches are clipped to the silhouette.
 COATS = {
+    'midnight': (((20,17,22,19), (17,19,20,20)), ()),
     'tabby': (((5,10,7,11), (5,14,7,14), (10,8,11,10), (14,8,15,9), (19,12,21,13), (18,15,21,15)),
               ((8,15,17,18), (11,18,16,19))),
     'calico': (((4,4,9,11), (5,11,8,13), (3,14,6,17), (5,17,9,18)),
@@ -102,6 +111,109 @@ COATS = {
             ((10,15,17,19), (7,18,18,19))),
     'mask': (((3,11,8,14), (6,10,10,13), (16,10,22,13), (18,13,22,15), (17,3,20,8)),
              ((8,15,19,18), (11,18,17,19))),
+}
+
+# Six rows on the same grid as the cheeks. Each eye is seven pixels wide.
+# w is the white or iris color, p is the pupil, and l is the lid in coat shade.
+EYES = {
+    'wide': (
+        '.wwwww. .wwwww.',
+        'wwwpppw wwwpppw',
+        'wwppppw wwppppw',
+        'wwppppw wwppppw',
+        'wwwpppw wwwpppw',
+        '.wwwww. .wwwww.',
+    ),
+    'sleepy': (
+        '....... .......',
+        '....... .......',
+        '.lllll. .lllll.',
+        '.wwppw. .wwppw.',
+        '..wppw. ..wppw.',
+        '...ww.. ...ww..',
+    ),
+    'sharp': (
+        '....... .......',
+        '....... .......',
+        '.ww.... ....ww.',
+        '.wwppw. .wppww.',
+        '..wppww wwppw..',
+        '...ww.. ..ww...',
+    ),
+    'slit': (
+        '....... .......',
+        '....... .......',
+        '..lll.. ..lll..',
+        '.wwpww. .wwpww.',
+        '..wpww. .wwpw..',
+        '...w... ...w...',
+    ),
+    'sidelong': (
+        '....... .......',
+        '..www.. .......',
+        '.wwppw. ..wwww.',
+        '.wwppw. .wwpppw',
+        '..wppw. .wwppw.',
+        '...ww.. ..ww...',
+    ),
+    'gentle': (
+        '....... .......',
+        '..www.. ..www..',
+        '.wwppw. .wwppw.',
+        '.wpppw. .wpppw.',
+        '..www.. ..www..',
+        '....... .......',
+    ),
+    'alert': (
+        '..www.. ..www..',
+        '.wwppw. .wwppw.',
+        '.wppppw .wppppw',
+        '.wppppw .wppppw',
+        '..wwww. ..wwww.',
+        '....... .......',
+    ),
+    'stern': (
+        '....... .......',
+        '....... .......',
+        '.wlll.. ..lllw.',
+        '.wpppww wwpppw.',
+        '..wppw. .wppw..',
+        '...ww.. ..ww...',
+    ),
+    'cheerful': (
+        '....... .......',
+        '..www.. .......',
+        '.wpppw. ..www..',
+        '.wpppw. .wpppw.',
+        '..wwww. .wpppw.',
+        '....... ..www..',
+    ),
+    'watchful': (
+        '....... .......',
+        '....... .......',
+        '..www.. ..www..',
+        '.wpppww .wpppww',
+        '.wpppw. .wpppw.',
+        '..www.. ..www..',
+    ),
+    'lidded': (
+        '....... .......',
+        '....... .......',
+        '..lll.. ..lll..',
+        '.wpppww .wpppww',
+        '.wppww. .wppww.',
+        '..www.. ..www..',
+    ),
+}
+
+MOUTHS = {
+    'sleepy': ((12,18,13,19),),
+    'sharp': ((12,18,12,19), (13,19,14,19), (15,18,15,18)),
+    'slit': ((12,18,13,18),),
+    'sidelong': ((12,18,13,18), (14,19,14,19)),
+    'gentle': ((11,18,11,18), (12,19,13,19), (14,18,14,18)),
+    'cheerful': ((11,18,11,18), (12,19,14,19)),
+    'lidded': ((12,18,14,18),),
 }
 
 
@@ -139,22 +251,53 @@ def formal_bust(draw, attire):
 
 def face_pixels(cat, pose):
     silhouette = Image.new('L', SIZE)
-    blocks(ImageDraw.Draw(silhouette), HEADS[cat.shape], 255)
+    mask = ImageDraw.Draw(silhouette)
+    blocks(mask, CHEEKS, 255)
     face = Image.new('RGB', SIZE, cat.coat)
     draw = ImageDraw.Draw(face)
     shade, muzzle = COATS[cat.pattern]
     blocks(draw, shade, cat.shade)
     blocks(draw, muzzle, cat.muzzle)
-    draw.rectangle((12,15,13,15), fill='#8c604e')
-    draw.point((12,16), fill=INK)
-    draw.rectangle((12,17,14,17), fill=INK)
 
-    # Only the eye pixels change during the blink.
-    left, right = (9,17) if cat.shape in ('lean','ears') else (8,17)
-    for eye, (x, y) in enumerate(((left,12),(right,13))):
-        tall = 1 if pose == 0 or (pose == 1 and eye == 1) else 0
-        draw.rectangle((x,y,x+(pose==2),y+tall), fill=cat.eyes)
+    # Keep each breed's ear height and cheek width, with a narrow centre notch.
+    if cat.shape == 'lean':
+        blocks(mask, ((3,13,3,16), (22,13,22,16)), 0)
+    elif cat.shape == 'round':
+        blocks(mask, ((3,12,22,17), (7,20,18,21)), 255)
+    for side in (0, 1):
+        offset = int(cat.shape in ('ears', 'tufts') or side == 1)
+        def ear_rect(x, y, r, b):
+            if side:
+                x, r = 25-r, 25-x
+            return x, y-offset, r, b
+        blocks(mask, [ear_rect(*rect) for rect in EAR], 255)
+        blocks(draw, [ear_rect(*rect) for rect in EAR_LINING], '#e57e9a' if cat.pattern == 'midnight' else '#d78b96')
+        if cat.shape == 'tufts':
+            mask.rectangle(ear_rect(6,6,7,8), 255)
+
+    if pose == 2:
+        color = '#e4b4bf' if cat.pattern == 'midnight' else cat.eyes
+        blocks(draw, ((7,15,10,15), (16,15,19,15)), color)
+    else:
+        colors = {'w': cat.eye_white, 'p': cat.eyes, 'l': cat.shade}
+        for row, pair in enumerate(EYES[cat.eye_shape]):
+            # Compress the existing eye shape for the half-closed blink frame.
+            y = 14 + row // 2 if pose == 1 else 11 + row
+            for x, eye in zip((5, 14), pair.split()):
+                for offset, pixel in enumerate(eye):
+                    if pixel != '.':
+                        draw.point((x + offset, y), fill=colors[pixel])
+    if cat.pattern != 'midnight':
+        draw.line((12,17,13,17), fill='#a96668')
+        blocks(draw, MOUTHS.get(cat.eye_shape, ((12,18,13,18),)), cat.eyes)
     return face, silhouette
+
+
+def face_sprite(cat, pose, size=None):
+    face, silhouette = face_pixels(cat, pose)
+    face.putalpha(silhouette)
+    local = face.crop((3,4,23,22))
+    return local.resize(size, Image.Resampling.NEAREST) if size else local
 
 
 def portrait(cat, index, pose, attire=None):

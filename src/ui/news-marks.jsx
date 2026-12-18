@@ -16,6 +16,6 @@ export function StorefrontArt(){
     <picture className="nr-seller" aria-hidden="true">
       <source media="(prefers-reduced-motion: reduce)" srcSet="/art/pixel/kiosk-still.webp"/>
       <img src="/art/pixel/kiosk.webp" width="24" height="27" alt="" draggable={false}/>
-    </picture><h2>신문 가판대</h2>
+    </picture><h2>신문 사세요</h2>
   </>;
 }

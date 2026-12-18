@@ -75,8 +75,8 @@
 /* The newsroom header and the map share one viewport. All reporting lives in the popup. */
 #frame[data-section="international"]{
   /* The northern open water in atlas-terrain.webp is RGB(31,61,67). */
-  --atlas-sea:#1f3d43;--atlas-panel:#294d53;--atlas-hover:#375e63;--atlas-edge:#84a6a3;
-  --atlas-foam:var(--color-primary-subtle);--atlas-selected:#b4d6ca;--atlas-focus:#ffda92;
+  --atlas-sea:var(--color-primary);--atlas-panel:var(--color-dark-surface);--atlas-hover:var(--color-dark-raised);--atlas-edge:var(--color-border-on-dark);
+  --atlas-foam:var(--color-primary-subtle);--atlas-selected:var(--color-primary-subtle);--atlas-focus:#ffda92;
   background:var(--atlas-sea)
 }
 #frame[data-section="international"] #screen{background:var(--atlas-sea)}
@@ -154,7 +154,7 @@
 .visually-hidden-atlas{position:absolute!important;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
 .atlas-full atlas-popover{
   position:absolute;z-index:4;inset:0;display:flex;align-items:center;justify-content:center;
-  padding:12px var(--page-gutter);background:#1429208c
+  padding:12px var(--page-gutter);background:#1010168c
 }
 .atlas-full .atlas-dialog{
   --control-active:var(--atlas-panel);--control-on-active:var(--atlas-foam);--control-border:var(--atlas-edge);

@@ -42,11 +42,13 @@ def booth():
 def build():
     candidates = {
         'progressive': (
-            Cat('치즈 얼룩 고양이', 'tufts', 'cap', '#f0dcb4', '#c18859', '#fff1d0', '#c0ccad'),
+            Cat('치즈 얼룩 고양이', 'tufts', 'cap', '#f0dcb4', '#c18859', '#fff1d0', '#c0ccad',
+                eye_shape='gentle'),
             Attire('suit', '#354c4a', '#56706a', ('#578477', '#385e59'), '#cbaa69'),
         ),
         'conservative': (
-            Cat('푸른 회색 고양이', 'round', 'smoke', '#8191a2', '#607184', '#bcc5c6', '#c5bdb1'),
+            Cat('푸른 회색 고양이', 'round', 'smoke', '#8191a2', '#607184', '#bcc5c6', '#c5bdb1',
+                eye_shape='stern'),
             Attire('suit', '#3c3d50', '#575b71', ('#a4584c', '#754958'), '#d1b275'),
         ),
     }

@@ -5,8 +5,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageEnhance
 
-from draw_pixel_animals import GUIDE_CATS
-from draw_pixel_scenes import SIZE, box, slab, stroke
+from draw_pixel_animals import GUIDE_CATS, face_sprite
+from draw_pixel_scenes import SIZE, box, counter_head, slab, stroke
 
 ART = Path(__file__).resolve().parent / 'artwork'
 
@@ -38,7 +38,7 @@ def chairman_frame(image, draw):
     image.paste(chairman_canvas(), (16, 65))
 
 
-def lender(draw, pose, pupil_offset=2):
+def lender(draw, pose, *, side_glance=False):
     slab(draw, [(34, 124), (34, 114), (39, 114), (39, 109), (45, 109),
                 (45, 106), (65, 106), (65, 109), (71, 109), (71, 114),
                 (74, 114), (74, 124)], '#62625b')
@@ -48,34 +48,7 @@ def lender(draw, pose, pupil_offset=2):
     box(draw, (54, 114, 56, 122), '#95605b')
     box(draw, (63, 118, 67, 119), '#b99462')
 
-    # Solid Bombay coat with a single shaded plane. The outer edges are coat colors.
-    slab(draw, [(36, 100), (36, 89), (38, 89), (38, 80), (41, 78), (44, 80),
-                (44, 82), (48, 82), (48, 85), (61, 85), (61, 82), (65, 82),
-                (65, 80), (69, 79), (70, 82), (70, 89), (73, 89), (73, 100),
-                (70, 100), (70, 105), (66, 105), (66, 109), (43, 109),
-                (43, 106), (39, 106), (39, 102), (36, 102)], '#4a4845')
-    slab(draw, [(66, 84), (70, 81), (70, 89), (73, 89), (73, 100), (70, 100),
-                (70, 105), (66, 105), (66, 109), (56, 109), (56, 105), (63, 105),
-                (63, 101), (66, 101)], '#3e3e3d')
-    box(draw, (40, 81, 42, 86), '#70615d')
-    box(draw, (65, 83, 68, 87), '#665653')
-    box(draw, (37, 90, 41, 94), '#57504a')
-    box(draw, (39, 97, 43, 101), '#57504a')
-    box(draw, (46, 99, 64, 104), '#5c554f')
-    box(draw, (49, 97, 61, 106), '#5c554f')
-
-    for index, (x, y) in enumerate(((44, 94), (61, 95))):
-        closed = pose == 2 or (pose == 1 and index == 0)
-        if closed:
-            box(draw, (x, y + 1, x + 3, y + 1), '#353433')
-        else:
-            box(draw, (x, y, x + 3, y + 1), '#d3a478')
-            pupil = x + pupil_offset
-            box(draw, (pupil, y, pupil, y + 1), '#393634')
-    box(draw, (53, 98, 56, 100), '#866664')
-    box(draw, (54, 101, 55, 103), '#393633')
-    box(draw, (54, 103, 59, 103), '#393633')
-    box(draw, (59, 102, 60, 102), '#393633')
+    counter_head(draw, pose, boss=True, side_glance=side_glance)
 
 
 def paint_intimidation():
@@ -92,12 +65,7 @@ def paint_intimidation():
 
     boss = Image.new('RGBA', SIZE)
     face = ImageDraw.Draw(boss)
-    lender(face, 0, pupil_offset=1)
-    box(face, (59, 101, 61, 102), '#393633')
-    box(face, (55, 103, 59, 104), '#393633')
-    box(face, (57, 103, 59, 103), '#d8c6a7')
-    box(face, (40, 80, 41, 80), '#847368')
-    box(face, (38, 87, 39, 88), '#70615d')
+    lender(face, 0, side_glance=True)
     image.alpha_composite(boss.crop((33, 78, 75, 125)), (43, 1))
 
     # The tuxedo cat ducks its head and lifts a paw in surprise.
@@ -105,21 +73,11 @@ def paint_intimidation():
                 (32, 35), (37, 35), (37, 39), (40, 39), (40, 48), (28, 48), (28, 49)], tuxedo.coat)
     box(draw, (13, 43, 17, 48), tuxedo.shade)
     slab(draw, [(22, 33), (34, 33), (34, 39), (32, 39), (32, 44), (27, 44), (27, 41), (24, 41)], tuxedo.muzzle)
-    slab(draw, [(11, 19), (11, 12), (14, 12), (14, 14), (17, 14), (17, 17), (28, 17),
-                (28, 14), (31, 14), (31, 12), (34, 12), (34, 10), (37, 10), (37, 18),
-                (39, 18), (39, 22), (41, 22), (41, 29), (38, 29), (38, 32), (35, 32),
-                (35, 35), (20, 35), (20, 33), (16, 33), (16, 30), (12, 30), (12, 26), (10, 26), (10, 19)], tuxedo.coat)
-    box(draw, (12, 14, 13, 18), '#6b747a')
-    box(draw, (34, 13, 35, 17), '#69585c')
-    box(draw, (34, 19, 38, 24), tuxedo.shade)
-    slab(draw, [(26, 20), (28, 20), (28, 24), (31, 24), (31, 26), (37, 26), (37, 30),
-                (34, 30), (34, 34), (23, 34), (23, 32), (19, 32), (19, 28), (23, 28), (23, 26), (26, 26)], tuxedo.muzzle)
-    stroke(draw, [(16, 22), (19, 23), (20, 24), (17, 25)], '#302c31')
-    stroke(draw, [(30, 21), (32, 22), (33, 23), (30, 24)], '#302c31')
-    box(draw, (27, 26, 29, 27), '#967266')
-    box(draw, (27, 28, 31, 32), '#382e31')
-    box(draw, (28, 31, 30, 32), '#bf8c7d')
-    box(draw, (28, 28, 30, 28), '#fff2d7')
+    startled = tuxedo._replace(eye_shape='alert', eye_white='#fbf2e6')
+    image.alpha_composite(face_sprite(startled, 0, (32,28)), (10,9))
+    box(draw, (25, 31, 29, 35), '#382e31')
+    box(draw, (26, 34, 28, 35), '#bf8c7d')
+    box(draw, (26, 31, 28, 31), '#fff2d7')
 
     slab(draw, [(8, 33), (13, 33), (13, 34), (16, 34), (16, 38), (14, 38), (14, 40),
                 (10, 40), (10, 39), (8, 39)], '#4a4845')

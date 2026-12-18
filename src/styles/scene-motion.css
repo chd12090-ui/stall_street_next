@@ -1,12 +1,7 @@
 .pixel-art{display:contents}
 .character-art{
-  /* The original drawings share one scale and register at the toilet base. */
-  display:block;position:absolute;left:22.34%;bottom:12.5%;width:59.574%;height:auto;
-  image-rendering:pixelated
+  display:block;position:relative;width:100%;image-rendering:pixelated
 }
-.character-art:is([data-character-pose="4"],[data-character-pose="5"],[data-character-pose="6"]){bottom:4.167%}
-.character-art:is([data-character-pose="4"],[data-character-pose="6"]){left:-11.702%;width:93.617%}
-.character-art[data-character-pose="5"]{left:5.319%;width:78.298%}
 @keyframes character-rest{
   0%,100%{transform:none}
   42%{transform:scaleY(.993)}
@@ -21,7 +16,7 @@
 @media(prefers-reduced-motion:no-preference){
   .home-cat-frames{animation-timing-function:step-end;animation-iteration-count:infinite}
   [data-character-pose="1"] .home-cat-frames{animation-name:home-cat-shades;animation-duration:6.4s}
-  [data-character-pose="2"] .home-cat-frames{animation-name:home-cat-phone;animation-duration:7s}
+  [data-character-pose="2"] .home-cat-frames{animation-name:home-cat-typing;animation-duration:7s}
   [data-character-pose="3"] .home-cat-frames{animation-name:home-cat-side-eye;animation-duration:5.4s}
   [data-character-pose="4"] .home-cat-frames{animation-name:home-cat-sob;animation-duration:3.8s}
   [data-character-pose="5"] .home-cat-frames{animation-name:home-cat-tremble;animation-duration:2.6s}
@@ -36,7 +31,7 @@
   46%,53%{transform:translateX(-300%)}
   50%{transform:translateX(-400%)}
 }
-@keyframes home-cat-phone{
+@keyframes home-cat-typing{
   0%,12%,51%,77%,100%{transform:none}
   10%,75%{transform:translateX(-100%)}
   20%,45%,87%{transform:translateX(-200%)}
@@ -44,9 +39,9 @@
   32%,38%{transform:translateX(-400%)}
 }
 @keyframes home-cat-side-eye{
-  0%,33%,70%,100%{transform:none}
-  17%,59%{transform:translateX(-100%)}
-  49%,85%{transform:translateX(-200%)}
+  0%,36%,60%,93%,100%{transform:none}
+  23%,66%,86%{transform:translateX(-100%)}
+  56%,89%{transform:translateX(-200%)}
 }
 @keyframes home-cat-sob{
   0%,35%,68%,100%{transform:none}
@@ -87,6 +82,11 @@
 .workshop-pet-hand{position:absolute;z-index:1;width:0;pointer-events:none}
 .workshop-pet-hand svg{display:block;width:100%;height:auto;overflow:visible}
 .pov-pet-hand{opacity:0}
+[data-home-pet-coat="0"]{
+  --pet-fur:#191820;--pet-shade:#101016;--pet-highlight:#302b36;--pet-muzzle:#292630;--pet-tabby:none;
+  --pet-ear:#e57e9a;--pet-nose:#c5738b;--pet-pupil:#151419;--pet-lid:#896477;
+  --pet-scuff:#28242e;--pet-wear:#423545;--pet-nose-shade:#855469
+}
 [data-home-pet-coat="1"]{
   --pet-fur:#8a98a0;--pet-shade:#5b6d7d;--pet-muzzle:#babcad;--pet-highlight:#70828d;
   --pet-tabby:none;--pet-smoke:#5b6d7d

@@ -11,13 +11,13 @@
   --px-shadow: var(--color-divider);
   --px-ink: var(--ink);
   --px-muted: var(--muted);
-  --px-quiet: #5d6c56;
+  --px-quiet: var(--color-text-muted);
   --px-pine: var(--color-primary);
   --px-night: var(--color-night);
   --px-lit: var(--scene-accent);
   --px-action-text: var(--scene-text);
-  --px-up: var(--color-rise);
-  --px-down: var(--color-fall);
+  --px-up: var(--color-rise-text);
+  --px-down: var(--color-fall-text);
 }
 #frame #screen {scrollbar-color:var(--px-line) transparent}
 .broker,.atlas-page,.nr-kiosk,.nr-article {color-scheme:light}
@@ -48,17 +48,17 @@
   color:var(--control-on-active);background:var(--control-active);border-color:var(--control-active);box-shadow:none;
 }
 .nr-controls nav button[aria-pressed=true],.atlas-kind-tabs button[aria-pressed=true]{
-  color:var(--px-action-text);background:var(--px-pine);border-color:var(--px-pine);box-shadow:inset 0 -2px #1b3225;
+  color:var(--px-action-text);background:var(--px-pine);border-color:var(--px-pine);box-shadow:inset 0 -2px var(--color-night);
 }
 .bk-selects{gap:6px}
 .broker .bk-story {border-color:var(--px-rule)}
 .bk-instrument-name small,.bk-rank,.bk-last .bk-flat {color:var(--px-quiet)}
 .bk-instrument-name b {color:var(--px-ink)}
 .broker .bk-mark {
-  border:1px solid #d6decd;border-radius:0;box-shadow:none;background:#fff;
+  border:1px solid var(--px-rule);border-radius:0;box-shadow:none;background:var(--color-raised-surface);
   padding:0;font:normal var(--body-size)/1 var(--pixel);letter-spacing:0;text-align:center;
 }
-.broker .bk-mark>.ico{color:var(--px-pine)}
+.broker .bk-mark>.ico{color:var(--px-ink)}
 .bk-badge-art{display:block;object-fit:contain;image-rendering:pixelated}
 .broker .bk-badge-art{width:100%;height:100%}
 .broker .bk-mark:has(>.bk-pixel-mark){border:0;background:transparent;box-shadow:none}
@@ -68,7 +68,7 @@
 .bk-pages,.bk-closed span{color:var(--px-muted)}
 .bk-detail-tabs {border-bottom:1px solid var(--px-rule)}
 .broker .bk-detail-tabs button {color:var(--px-muted)}
-.broker .bk-detail-tabs button.active {color:var(--control-active);border-bottom:3px solid var(--control-active)}
+.broker .bk-detail-tabs button.active {color:var(--color-selection-ink);border-bottom:3px solid var(--color-selection-ink)}
 .bk-note,.bk-stat dt,.bk-table thead,.bk-story small{color:var(--px-muted)}
 .broker .bk-segment {background:var(--px-soft);border:1px solid var(--px-rule)}
 .bk-table :is(th,td),.bk-metrics>div {border-color:var(--px-rule)}
@@ -76,9 +76,9 @@
 .bk-flow-bars>div>span {color:var(--px-ink)}
 .broker :is(.bk-flow-bars,.bk-history-summary){background:var(--bk-layer2)}
 .bk-table td:not([class]) {color:var(--px-ink)}
-.bk-table tr.sel {background:var(--px-paper)}.bk-table tr.sel th button {color:var(--control-active)}
+.bk-table tr.sel {background:var(--px-paper)}.bk-table tr.sel th button {color:var(--color-selection-ink)}
 .bk-metrics dt,.bk-metrics dd.na {color:var(--px-muted)}
-.bk-flow-bars i{background:linear-gradient(90deg,transparent calc(50% - .5px),#84957d calc(50% - .5px),#84957d calc(50% + .5px),transparent calc(50% + .5px))}
+.bk-flow-bars i{background:linear-gradient(90deg,transparent calc(50% - .5px),var(--px-line) calc(50% - .5px),var(--px-line) calc(50% + .5px),transparent calc(50% + .5px))}
 .bk-order-actions {background:var(--px-paper)}
 
 /* One continuous surface for the quote, tools, canvas and order controls. */
@@ -106,12 +106,12 @@
   color:var(--px-ink);border:1px solid var(--px-line);background:var(--px-soft);border-radius:0;
 }
 .atlas-page .atlas-map {
-  background:var(--px-night);border:1px solid #243e2f;border-radius:0;
-  box-shadow:1px 2px #a9b69b;
+  background:var(--px-night);border:1px solid var(--color-dark-raised);border-radius:0;
+  box-shadow:1px 2px var(--px-line);
 }
 .atlas-map-canvas {
   background-color:var(--px-night);
-  background-image:linear-gradient(120deg,#1b3429,#263e30 68%,#1c362c);
+  background-image:linear-gradient(120deg,var(--color-primary),var(--color-dark-raised) 68%,var(--color-dark-surface));
 }
 .atlas-shape {fill:#657f60;stroke:#253f30}
 .atlas-shape.muted {fill:#51694f}
@@ -150,7 +150,7 @@
 .atlas-pair-detail header>button {color:var(--px-muted)}.atlas-disclose{border-color:var(--px-muted)}
 
 .nr-kiosk,.nr-article {
-  --nr-sub:var(--px-muted);--nr-rule:var(--px-rule);--nr-paper:var(--px-sheet);--nr-print:#23382a;
+  --nr-sub:var(--px-muted);--nr-rule:var(--px-rule);--nr-paper:var(--px-sheet);--nr-print:var(--px-ink);
   background:var(--px-paper);color:var(--px-ink);
 }
 .nr-chips :is(button,.nr-industry),.nr-controls nav button {
@@ -159,7 +159,7 @@
 .nr-controls nav button {border-color:transparent;background:transparent}
 .nr-line {color:var(--px-ink)}
 .nr-article .nr-paper {
-  border:1px solid var(--px-line);border-top:3px solid var(--desk-accent,#52714d);
+  border:1px solid var(--px-line);border-top:3px solid var(--desk-accent,var(--color-text-muted));
   border-radius:0;box-shadow:var(--panel-shadow-offset) var(--px-shadow);
 }
 .nr-article .nr-paper.nr-weekly {border-top-width:4px}

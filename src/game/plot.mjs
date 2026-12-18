@@ -1,20 +1,39 @@
 import {drawAnnotations} from './chart-drawings.mjs';
 import {barsPerDay,candlePeriod} from './tape.mjs';
 import {candleWindow} from './candle-gestures.mjs';
+import {isBlackMode} from './color-mode.mjs';
 import {tradingColors} from '../styles/trading-colors.mjs';
 
 const studyBlue='#286997',donchianEdge='#32704b',keltnerEdge='#a04d8e';
 export const colors={
   up:tradingColors['--color-rise-mark'],down:tradingColors['--color-fall-mark'],
-  even:'#879591',band:'#3d75a8',mid:'#7855a8',sma:'#587549',ema:'#b04d63',vwap:'#24704e',
+  even:'#87808e',band:'#3d75a8',mid:'#7855a8',sma:'#587549',ema:'#b04d63',vwap:'#24704e',
   rsi:'#794d98',macd:studyBlue,signal:'#985360',stochK:studyBlue,stochD:'#975670',atr:'#9a5745',
-  pctb:'#4769a4',bbw:'#577837',grid:'#dce3e0',axis:'#51635f',mark:'#685182',wma:'#15797c',
+  pctb:'#4769a4',bbw:'#577837',grid:'#dce3e0',axis:'#5d5666',mark:'#685182',wma:'#15797c',
   dcHi:donchianEdge,dcMid:'#687b62',dcLo:donchianEdge,kcHi:keltnerEdge,kcMid:'#a27a81',kcLo:keltnerEdge,adx:'#675480',
   plusDI:'#227a49',minusDI:'#a33d63',mfi:'#6247a8',cmf:'#297a64',cci:'#745685',willr:'#356d9a',roc:'#915473',
-  livePrice:'#28322f',averagePrice:tradingColors['--color-fall'],
+  livePrice:'#191820',averagePrice:tradingColors['--color-fall'],
   bandFill:'rgba(90,146,199,.095)',referenceFill:'rgba(168,142,196,.062)',histUp:'#e58591',histDown:'#86b2eb',
   timeBand:'rgba(159,176,205,.105)',volume:'rgba(117,130,147,.36)',
+  noteSurface:'rgba(255,255,255,.5)',noteSolid:'rgba(255,255,255,.92)',
+  paneTitle:'#314740',paneRule:'#d7e1dc',histLabel:'#556d61',
+  extreme:'#82918d',selection:'#7d8b85',crosshair:'#7b8b84',cursor:'#31513e',
 };
+const darkColors={
+  ...colors,
+  up:'#eb6c80',down:'#79a7ed',even:'#aaa1b4',axis:'#cdc3d6',
+  band:'#82addf',mid:'#b99cdd',sma:'#a2bc82',ema:'#e894a3',vwap:'#77be9d',wma:'#7dc6c7',
+  dcHi:'#8ec39f',dcLo:'#8ec39f',dcMid:'#a3b5a2',kcHi:'#d992c8',kcLo:'#d992c8',kcMid:'#dfafb6',
+  rsi:'#b994d8',macd:'#88badf',signal:'#dba1ad',stochK:'#88badf',stochD:'#d5a4c0',atr:'#dca98e',
+  pctb:'#a1b8eb',bbw:'#aec98f',adx:'#bcabd2',plusDI:'#8ecaaa',minusDI:'#e78da8',
+  mfi:'#b9a1ed',cmf:'#84c9ae',cci:'#bea5ce',willr:'#98bfe1',roc:'#dca3be',
+  grid:'#544b60',mark:'#c9a9ee',livePrice:'#f2edf5',averagePrice:tradingColors['--color-fall-on-dark'],
+  volume:'rgba(167,154,189,.35)',noteSurface:'rgba(32,30,39,.75)',noteSolid:'rgba(32,30,39,.96)',
+  paneTitle:'#e2d7ec',paneRule:'#504759',histLabel:'#c3bacd',
+  extreme:'#b7a9c4',selection:'#d4c5e1',crosshair:'#ac9fb9',cursor:'#ded4e9',
+  annotationInk:'#a4caac',annotationFill:'rgba(164,202,172,.15)',
+};
+export function getChartColors(){return isBlackMode()?darkColors:colors;}
 const finite=Number.isFinite;
 const numberFormats=new Map();
 function formatNumber(value,minimum,maximum=minimum){
@@ -67,14 +86,14 @@ const bandSpans=[
   ...[1,2,4,7,14,28,91,182,365,730,1825].map(days=>days*barsPerDay),
 ];
 
-function shadeTimeBands(ctx,bars,start,end,left,unit,height){
+function shadeTimeBands(ctx,bars,start,end,left,unit,height,fill){
   if(end-start<2)return;
   // Anchor the bands to tape time so they travel with the candles when panning.
   const pace=(bars[end-1].key-bars[start].key)/Math.min(8,end-start-1);
   if(pace<=0)return;
   const span=bandSpans.find(step=>step>=pace)??pace;
   let first=start,band=Math.floor(bars[start].key/span);
-  ctx.fillStyle=colors.timeBand;
+  ctx.fillStyle=fill;
   for(let i=start+1;i<=end;i++){
     const next=i<end?Math.floor(bars[i].key/span):null;
     if(next===band)continue;
@@ -91,6 +110,7 @@ export function plotChart(canvas,model,view) {
   if(width<80)return null;
   const ctx=canvas.getContext('2d');
   if(!ctx)return null;
+  const colors=getChartColors();
   const dpr=Math.min(window.devicePixelRatio||1,3);
   const rowHeight=20;
   const fontFamily='"Stall Street Text", sans-serif';
@@ -134,11 +154,11 @@ export function plotChart(canvas,model,view) {
     const [title,keys,baseHeight]=paneInfo[id];
     const period=params[id].n || (id==='macd'?[params.macd.fast,params.macd.slow,params.macd.signal].join('/'):'');
     const heading=title+(period?' '+period:'');
-    const display=id==='macd'?[['M',macdLabel(data.macd[chosen]),colors.macd],['S',macdLabel(data.signal[chosen]),colors.signal],['H',macdLabel(data.hist[chosen]),'#556d61']]:
+    const display=id==='macd'?[['M',macdLabel(data.macd[chosen]),colors.macd],['S',macdLabel(data.signal[chosen]),colors.signal],['H',macdLabel(data.hist[chosen]),colors.histLabel]]:
       id==='stoch'?[['K',numeral(data.stochK[chosen],1),colors.stochK],['D',numeral(data.stochD[chosen],1),colors.stochD]]:
       id==='dmi'?[['ADX',numeral(data.adx[chosen],1),colors.adx],['+',numeral(data.plusDI[chosen],1),colors.plusDI],['−',numeral(data.minusDI[chosen],1),colors.minusDI]]:
       [['',numeral(data[id][chosen]),colors[id]]];
-    const entries=[[heading,'#314740'],...display.map(([name,value,color])=>[(name?name+' ':'')+value,color])];
+    const entries=[[heading,colors.paneTitle],...display.map(([name,value,color])=>[(name?name+' ':'')+value,color])];
     // Reserve room for typical readings so the legend stays stable as values change.
     const series=longestSeriesLabels[id];
     const budget=width-left-9;
@@ -163,7 +183,7 @@ export function plotChart(canvas,model,view) {
   if(canvas.height!==bitmapH)canvas.height=bitmapH;
   ctx.setTransform(bitmapW/width,0,0,bitmapH/height,0,0);
   ctx.font=font;ctx.textBaseline='middle';ctx.clearRect(0,0,width,height);
-  shadeTimeBands(ctx,bars,start,end,left,unit,height);
+  shadeTimeBands(ctx,bars,start,end,left,unit,height,colors.timeBand);
   const line=(x1,y1,x2,y2,color,w=1,dash=[])=>{
     ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=w;ctx.setLineDash(dash);
     ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);
@@ -250,7 +270,7 @@ export function plotChart(canvas,model,view) {
         const [ax,ay]=anchor;
         line(ax,ay,Math.max(x+2,Math.min(ax,x+w-2)),Math.max(y,Math.min(ay,y+h)),color,.7);
       }else if(Math.abs(y-y0)>2)line(Math.max(left,Math.min(xx,right)),yy,x+2,y+noteHeight/2,color,.7);
-      ctx.fillStyle=anchor?'rgba(255,255,255,.5)':'rgba(255,255,255,.92)';ctx.fillRect(x,y,w,h);
+      ctx.fillStyle=anchor?colors.noteSurface:colors.noteSolid;ctx.fillRect(x,y,w,h);
       ctx.font=noteFont;
       lines.forEach((str,j)=>label(str,x+2,y+(j+.5)*noteHeight,color,w-4,!!guide));
       if(covered)ctx.restore();
@@ -311,6 +331,7 @@ export function plotChart(canvas,model,view) {
     }
     drawAnnotations(view.drawings,{
       bars,start,end,x,py,left,right,priceH,line,label:(text,x,y,color)=>annotationLabel(text,x,y,color),format,measure,
+      ink:colors.annotationInk,fill:colors.annotationFill,
       area(points,fill){
         tracePoints(points);ctx.closePath();ctx.fillStyle=fill;ctx.fill();
       },
@@ -333,7 +354,7 @@ export function plotChart(canvas,model,view) {
   }
   function extreme(title,i,value,above){
     const xx=x(i),yy=py(value);
-    ctx.beginPath();ctx.arc(xx,yy,2.7,0,Math.PI*2);ctx.fillStyle='#82918d';ctx.fill();
+    ctx.beginPath();ctx.arc(xx,yy,2.7,0,Math.PI*2);ctx.fillStyle=colors.extreme;ctx.fill();
     annotationLabel(title+' '+format(value),xx,yy+(above?-15:15),colors.axis,{anchor:[xx,yy]});
   }
   function priceGuide(price,color,prefix='',dashOffset=0){
@@ -355,7 +376,7 @@ export function plotChart(canvas,model,view) {
   let y0=priceH+volumeH;
   for(const {id,keys,h,header,legend} of panes){
     const y1=y0+h;
-    line(0,y0,width,y0,'#d7e1dc',1);
+    line(0,y0,width,y0,colors.paneRule,1);
     const {low:lo,high:hi,refs}=studyScale(id,data,params,start,end);
     const ypos=v=>y0+header+9+(hi-v)/(hi-lo)*(h-header-18);
     if(refs.length===2){
@@ -387,11 +408,11 @@ export function plotChart(canvas,model,view) {
       ctx.beginPath();
       if(ctx.roundRect)ctx.roundRect(pos-w/2,(high+low-h)/2,w,h,Math.min(2,w/3));
       else ctx.rect(pos-w/2,(high+low-h)/2,w,h);
-      ctx.strokeStyle='#7d8b85';ctx.lineWidth=1.25;ctx.stroke();
+      ctx.strokeStyle=colors.selection;ctx.lineWidth=1.25;ctx.stroke();
     }else{
       const y=py(bar.c);
-      line(pos,0,pos,height,'#7b8b84',.8);
-      ctx.fillStyle='#31513e';ctx.fillRect(pos-2.5,y-2.5,5,5);
+      line(pos,0,pos,height,colors.crosshair,.8);
+      ctx.fillStyle=colors.cursor;ctx.fillRect(pos-2.5,y-2.5,5,5);
     }
   }
   clip(()=>{

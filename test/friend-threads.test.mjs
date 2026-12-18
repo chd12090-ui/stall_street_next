@@ -14,7 +14,7 @@ import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 import {bindElectionCalendar,refreshElection,shortcutState,voteInElection} from '../src/game/election.mjs';
 
 const {FriendsPage,ElectionPage,InviteBody,ShareBody}=await loadJsx(new URL('../src/ui/social.jsx',import.meta.url));
-const {HomePage}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url));
+const {HomeHud}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url));
 const communityPage=(view,state,invite='')=>renderView(FriendsPage,{view,state,invite});
 
 test('bot activity reports only the selected symbol’s buy percentage through the current game time',()=>{
@@ -267,7 +267,7 @@ test('the React ballot shows the live candidates, records a vote and restores th
   });
   await enterRoom({action:'guest'});
   const state={...initial(),day,openingDay:day-2,clockMode:'kst'},page=()=>renderView(ElectionPage,{state});
-  const home=()=>renderView(HomePage,{state,options:{}});
+  const home=()=>renderView(HomeHud,{state});
   const voteDue=/data-tab="election"[^>]*data-today-action=""/;
   const electionDay=/data-tab="election"[^>]*data-election-day=""/;
   bindElectionCalendar(state);

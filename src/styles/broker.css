@@ -294,7 +294,7 @@
 .bk-panel-sentiment [data-band]{--sentiment-accent:var(--color-reward)}
 .bk-panel-sentiment [data-band="extreme-fear"]{--sentiment-accent:var(--color-rise)}
 .bk-panel-sentiment [data-band="fear"]{--sentiment-accent:var(--orange)}
-.bk-panel-sentiment [data-band="greed"]{--sentiment-accent:var(--scene-accent-edge)}
+.bk-panel-sentiment [data-band="greed"]{--sentiment-accent:#a7be8b}
 .bk-panel-sentiment [data-band="extreme-greed"]{--sentiment-accent:var(--bk-green)}
 .bk-sentiment-gauge{
   --sentiment-fill:var(--sentiment-accent);--sentiment-ink:var(--scene-task-ink);
@@ -479,7 +479,7 @@ span.bk-fund-member{padding-inline-end:22px}
 .bk-valuation-rows dd{display:grid;gap:4px;min-width:0;font-size:var(--info-text);font-variant-numeric:tabular-nums;color:var(--px-muted)}
 .bk-valuation-rows .issuer dd{color:var(--finance-primary)}
 .bk-valuation-track{display:block;height:6px;background:var(--px-soft)}
-.bk-valuation-track>i{display:block;height:100%;background:#788976}
+.bk-valuation-track>i{display:block;height:100%;background:var(--color-border-on-dark)}
 .issuer .bk-valuation-track>i{background:var(--finance-primary)}
 .broker .bk-finance-note{margin-top:9px;color:var(--px-muted);font-size:var(--info-text);line-height:1.45}
 .bk-filing-chart{
@@ -564,7 +564,7 @@ span.bk-fund-member{padding-inline-end:22px}
 .order-history-state b[data-side="buy"]{color:var(--px-up)}
 .order-history-state b[data-side="sell"]{color:var(--px-down)}
 .order-history-badge{padding:1px 5px;color:var(--px-muted);background:var(--px-soft);font-weight:var(--control-label-weight)}
-.order-history-badge[data-status="체결"]{color:var(--px-ink);background:#dfebd5}
+.order-history-badge[data-status="체결"]{color:var(--px-ink);background:var(--px-soft)}
 .order-history-badge[data-status="대기"]{color:#72502b;background:#f4e8cc}
 .order-history-details dl{margin:0 0 9px 32px;padding:6px 8px;background:var(--px-soft);color:var(--px-muted)}
 .order-history-details dl>div{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:baseline;gap:2px 8px}

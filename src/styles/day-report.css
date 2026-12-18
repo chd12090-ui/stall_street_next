@@ -27,7 +27,7 @@
   --day-edge:linear-gradient(#000,#000) bottom / 100% calc(100% - 3px) no-repeat,
     repeating-linear-gradient(90deg,transparent 0 3px,#000 3px 8px) top / 100% 3px no-repeat;
   min-height:0;padding:15px var(--page-gutter) var(--page-bottom);
-  background:repeating-linear-gradient(0deg,transparent 0 3px,#53684908 3px 4px),var(--day-stock);
+  background:repeating-linear-gradient(0deg,transparent 0 3px,#302b360a 3px 4px),var(--day-stock);
   border:0;box-shadow:none;pointer-events:auto;animation:none;
   -webkit-mask:var(--day-edge);mask:var(--day-edge);
   scrollbar-color:var(--px-line) var(--day-stock)
@@ -52,7 +52,7 @@
   padding:10px 0;border-bottom:1px dashed var(--day-rule)
 }
 .day-balance>div{min-width:0;padding-inline:0 9px}
-.day-balance>div+div{border-inline-start:1px solid #d5d7c0;padding-inline:11px 0}
+.day-balance>div+div{border-inline-start:1px solid var(--day-row-rule);padding-inline:11px 0}
 .day-balance dt,.day-balance small{color:var(--px-muted)}
 .day-balance dd{margin-top:2px}
 .day-balance strong{font-size:var(--section-title);line-height:1.25}
@@ -66,7 +66,7 @@
 .day-midnight{padding-top:4px}
 .day-cash-flow>div+div{border-top:1px dashed var(--day-row-rule)}
 .day-midnight .day-net,.day-slip .settlement-report .spent-total{
-  padding-inline:7px;border-block:3px double #879b78;
+  padding-inline:7px;border-block:3px double var(--day-rule);
   background:var(--day-tint);font-weight:750
 }
 .day-net dd{font-size:var(--section-title)}
@@ -116,7 +116,7 @@
 
 #overlay[data-dialog="settlement-report"]{z-index:21}
 .day-paper-dialog.day-centered{
-  width:min(100%,370px);filter:drop-shadow(0 4px 0 #acaa92) drop-shadow(0 7px 12px #11261d52)
+  width:min(100%,370px);filter:drop-shadow(0 4px 0 #acaa92) drop-shadow(0 7px 12px #10101652)
 }
 .day-centered .day-slip{
   padding:18px clamp(14px,calc(5 * var(--game-vw)),24px) var(--page-bottom);

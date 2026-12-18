@@ -267,8 +267,7 @@ export async function mountLanding() {
     const gate = createRoomGate(session, {
       readUrl: () => new URL(location.href),
       replaceUrl: url => history.replaceState(history.state, '', url),
-      loadGame: (fromLobby, lobbyKey) => {
-        frame.toggleAttribute('data-lobby-play',fromLobby);
+      loadGame: (_fromLobby, lobbyKey) => {
         frame.dataset.lobbyTutorial=lobbyKey;
         return import('../game/app.mjs');
       },

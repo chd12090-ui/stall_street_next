@@ -49,7 +49,7 @@ function TutorialNews({onConfirm}){
 
 function workBalanceMessage(pay){
   const remaining=Math.ceil((tutorialRequiredPay-pay)/tutorialAssemblyPay);
-  return '모은 성과급 '+payLabel(pay)+' · '+remaining+'개 더 조립해 보자.';
+  return '모은 성과급 '+payLabel(pay)+' · '+remaining+'개 더 포장해 보자.';
 }
 
 export function TutorialFlow({progress,onProgress,onFinish,onSkip=onFinish,sound=true,replay=false,canReward=true}){

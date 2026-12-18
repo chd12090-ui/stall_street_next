@@ -5,9 +5,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from draw_pixel_animals import COUNTRY_CATS, GUIDE_CATS, LEADER_OUTFITS, face_pixels, portrait
+from draw_pixel_animals import COUNTRY_CATS, GUIDE_CATS, LEADER_OUTFITS, face_sprite, portrait
+from draw_home_desk import home_desk_layers, plain_home_room
 from draw_loan_office import lender, office_counter, paint_intimidation, paint_office
-from draw_newsstand import draw_kiosk, seller
+from draw_newsstand import SELLER_BLINK_MS, draw_kiosk, seller
 from draw_public_stall import DRIP_MS, stall_frames
 from draw_stall_mouse import mouse_catch, mouse_visit
 from draw_slot_jackpot import jackpot_sheet
@@ -74,14 +75,10 @@ def draw_profiles():
 
 
 def draw_workshop_faces():
-    # Keep the hand-drawn tabby in the first tile. Each tile has a transparent gutter.
+    # A one-pixel gutter prevents adjacent faces bleeding into scaled sprites.
     sheet = Image.new('RGBA', (88,20))
-    with Image.open(ROOT/'scripts/artwork/workshop-tabby.webp') as tabby:
-        sheet.paste(tabby, (1,1))
-    for index,cat in enumerate(list(GUIDE_CATS.values())[1:], start=1):
-        face, outline = face_pixels(cat, 0)
-        face.putalpha(outline)
-        sheet.paste(face.crop((3,4,23,22)), (index*22+1,1))
+    for index,cat in enumerate(GUIDE_CATS.values()):
+        sheet.paste(face_sprite(cat, 0), (index*22+1,1))
     sheet.save(ROOT/'public/rhythm/worker-faces.webp', **COMPACT_WEBP)
 
 
@@ -200,11 +197,15 @@ def main():
     OUT.mkdir(parents=True,exist_ok=True)
     save_loop('bank',lambda pose:scene('bank',pose),IDLE_POSES,TELLER_MS)
     draw_kiosk().save(OUT/'kiosk-booth.webp', **WEBP)
-    save_loop('kiosk', seller, IDLE_POSES, TELLER_MS)
+    save_loop('kiosk', seller, IDLE_POSES, SELLER_BLINK_MS)
     still, *drip = stall_frames()
     still.save(OUT/'room-stall-still.webp', **WEBP)
     still.save(OUT/'room-stall.webp', save_all=True, append_images=drip,
                duration=DRIP_MS, loop=0, minimize_size=True, **WEBP)
+    room, front = home_desk_layers()
+    room.save(OUT/'home-desk-room.webp', **WEBP)
+    front.save(OUT/'home-desk-front.webp', **WEBP)
+    plain_home_room().save(OUT/'home-room-plain.webp', **WEBP)
     save_stall_mouse()
     save_loop('loan-office',paint_office,IDLE_POSES,TELLER_MS)
     paint_intimidation().save(OUT/'loan-office-intimidation.webp', **WEBP)
