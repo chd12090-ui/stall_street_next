@@ -99,7 +99,7 @@ button,div,span,em,p,strong{overflow-wrap:break-word}
   box-shadow:inset 0 -3px var(--scene-accent-edge);font-weight:750
 }
 .scene-action:focus-visible{outline:2px solid var(--ink)}
-#tabbar{grid-area:2/1;position:relative;z-index:3;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:var(--nav-padding) var(--page-gutter) var(--nav-bottom-padding);border-top:1px solid var(--scene-rule);background:var(--scene-pine);min-height:var(--nav-height)}
+#tabbar{grid-area:2/1;position:relative;z-index:3;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:var(--nav-padding) var(--page-gutter) var(--nav-bottom-padding);border-top:1px solid var(--scene-rule);background:var(--scene-pine);min-height:var(--nav-height)}
 .tab{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;min-height:var(--nav-item-height);padding:4px 0;color:var(--scene-muted);border:1px solid transparent;font-size:var(--body-size);font-weight:700;line-height:1.2;white-space:nowrap}
 .tab .ico{--is:19px}
 .tab.on{background:var(--scene-accent);border-color:var(--scene-accent);box-shadow:inset 0 -2px var(--scene-accent-edge);color:var(--ink)}

@@ -70,7 +70,7 @@ test('friends show the room actions and five independent bot chats',async t=>{
   t.after(()=>{globalThis.localStorage=storage;});
   const state=initial();
   const waiting=communityPage('',state);
-  for(const [action,label,icon] of [['chat-invite','초대하기','friend-invite'],['friend-settings','설정','gear']]){
+  for(const [action,label,icon] of [['chat-invite','초대하기','friend-invite'],['friend-settings','설정','gear'],['friend-home','화장실 홈','home']]){
     assert.match(waiting,new RegExp('class="view-toolbar-button" data-act="'+action+'" aria-label="'+label+'"[^>]*><i aria-hidden="true" class="ico i-'+icon+'"></i></button>'));
   }
   assert.match(waiting,/data-act="friend-ownership"[^>]*aria-label="승리확률 0%, 변투지주 지분 보기"[^>]*><i[^>]*i-trophy/);
@@ -83,7 +83,8 @@ test('friends show the room actions and five independent bot chats',async t=>{
   assert.match(tower,/<footer class="ownership-dock">.*ownership-roster-open[^>]*>.*주주 명부/);
   assert.doesNotMatch(tower,/주차|이전 주|다음 주/);
   assert.doesNotMatch(waiting,/주주총회|shareholder-meeting|friend-rank|순위보기/);
-  assert.doesNotMatch(waiting,/data-act="friend-settings"[^>]*aria-haspopup/);
+  assert.match(waiting,/data-act="friend-settings"[^>]*>.*?<\/button><button[^>]*data-act="friend-home"/);
+  assert.doesNotMatch(waiting,/data-act="friend-(?:settings|home)"[^>]*aria-haspopup/);
   assert.match(renderView(InviteBody,{}),/data-act="change-room">친구 방 만들러 가기<\/button>/);
   assert.match(waiting,/<section class="friend-chat-list" aria-label="친구 채팅방"><ul aria-label="채팅 목록"><li/);
   assert.doesNotMatch(waiting,/friends-footwashing|friend-podium|친구 메뉴|<h2[^>]*>채팅<\/h2>/);

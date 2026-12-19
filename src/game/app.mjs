@@ -110,9 +110,10 @@ async function openSavedProgress(){
 }
 
 const tabs = [
-  ['home','home','홈'], ['assets','coin','자산'], ['news','news','소식'], ['market','market','거래소'], ['league','users','친구'],
+  ['news','news','소식'], ['assets','coin','자산'], ['market','market','거래소'], ['league','users','친구'],
 ];
-let tab='home', lastFeed='paper', assetId=null, articleId=null, leagueView='', modal = null, returnFocus = null, toastTimer = 0;
+const defaultTab=tabs[0][0];
+let tab=defaultTab, lastFeed='paper', assetId=null, articleId=null, leagueView='', modal = null, returnFocus = null, toastTimer = 0;
 let articleStock;
 let assetsView='overview',marketCalendar=false;
 let workshopOpen=false;
@@ -161,7 +162,7 @@ function setWorkshopPlaying(playing){
 }
 function renderNavigation() {
   const navSection=['credit','loan-desk'].includes(tab)?'assets':['international','ritual'].includes(tab)?'news':
-    tab==='election'||inWorkshopRoom(tab)?'home':tab==='settings'?'league':tab;
+    ['home','election','settings'].includes(tab)||inWorkshopRoom(tab)?'league':tab;
   const avatar=String(equippedAvatar(state));
   if(frame.dataset.playerAvatar!==avatar)frame.dataset.playerAvatar=avatar;
   if(frame.dataset.section!==tab)frame.dataset.section=tab;
@@ -385,7 +386,7 @@ function rememberArticleView() {
   });
   if(articleViews.size>12)articleViews.delete(articleViews.keys().next().value);
 }
-const validSection=section=>inWorkshopRoom(section)||['status','credit','loan-desk','international','ritual','election','settings'].includes(section)||tabs.some(([id])=>id===section);
+const validSection=section=>inWorkshopRoom(section)||['home','status','credit','loan-desk','international','ritual','election','settings'].includes(section)||tabs.some(([id])=>id===section);
 function route(path,write=false){
   const [first,second,third]=path.split('/');
   const isWorld=first==='international'||(first==='news'&&second==='world');
@@ -453,11 +454,13 @@ function route(path,write=false){
   const returningToList=returning&&(section==='market'?assetId===null&&!marketCalendar:!item);
   screen.scrollTop=articleViews.get(articleViewKey())?.scrollTop??(returningToList?listPosition[section]||0:0);
   screen.focus({preventScroll:true});
-  if(frame.hasAttribute('data-lobby-play')){
-    frame.removeAttribute('data-lobby-play');
-    showHomeGuide();
+  if(tab==='home'&&!workshopOpen){
+    if(frame.hasAttribute('data-lobby-play')){
+      frame.removeAttribute('data-lobby-play');
+      showHomeGuide();
+    }
+    if(!state.homeGift&&modal?.type!=='home-guide')void startHomeGifts();
   }
-  if(tab==='home'&&!workshopOpen&&!state.homeGift&&modal?.type!=='home-guide')void startHomeGifts();
   if(investmentSection)screen.querySelector('[data-status-investment]')?.scrollIntoView({block:'start'});
   if(bankEntry)openModal(bankEntry==='rehabilitation'?bankEntry:'bank-'+bankEntry);
   if(returningFromSettings)screen.querySelector('[data-act="friend-settings"]')?.focus({preventScroll:true});
@@ -584,7 +587,7 @@ function updateModal() {
   const key=focused?.dataset.act, val=focused?.dataset.value;
   const notices=modal.type==='settlement-report'&&modal.day===undefined?intimidationReportNotices(state):[];
   if(modal.type==='settlement-report')modal.noticeIds=notices.map(notice=>notice.id);
-  paintDialog(overlay,{state,modal,session:dialogSession,characterPreview,notices,intimidationView,closeGuide:()=>go('home'),finishGuide:finishTutorialReplay,
+  paintDialog(overlay,{state,modal,session:dialogSession,characterPreview,notices,intimidationView,closeGuide:()=>go(defaultTab),finishGuide:finishTutorialReplay,
     recoverMental:finishMentalFocus,math:modal.type==='trade'?orderMath():undefined});
   const sheet=overlay.querySelector('.sheet');
   if(sheet&&sheet.scrollTop!==y)sheet.scrollTop=y;
@@ -1867,6 +1870,7 @@ function act(name, el) {
       }
       break;
     case 'friend-settings':go('league/settings');break;
+    case 'friend-home':go('home');break;
     case 'friend-ownership':go('league/ownership');break;
     case 'ownership-back':
       if(history.state?.openedOwnership)history.back();
@@ -2099,7 +2103,7 @@ document.addEventListener('click', e => {
   }
 });
 bindFortuneLever(overlay,pullFortune);
-window.addEventListener('hashchange',()=>route(location.hash.slice(1)||'home'));
+window.addEventListener('hashchange',()=>route(location.hash.slice(1)||defaultTab));
 document.addEventListener('input',e=>{
   if(e.target.id==='friend-chat-input'){setChatDraft(e.target.value,leagueView);return;}
   if(loanDeskInput(e.target,state)||creditInput(e.target,state))return;
@@ -2305,7 +2309,7 @@ useElectionReset(state.electionReset);
 muteGame(!state.sound);
 if(state.sound)preparePaperAudio();
 const initialHash=location.hash.slice(1), legacyElection=new URLSearchParams(location.search).has('election');
-route(validSection(initialHash.split('/')[0])?initialHash:legacyElection?'election':'home');
+route(validSection(initialHash.split('/')[0])?initialHash:legacyElection?'election':defaultTab);
 // A previous tab may have closed while a finished shift was waiting for the save lock.
 const openingRun=state.resetId;
 void pendingShifts(storeKey+':'+openingRun,receipt=>saveWorkshopShift(openingRun,receipt),()=>state.workshopShifts??[]).flush();

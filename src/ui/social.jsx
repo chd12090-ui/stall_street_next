@@ -51,6 +51,7 @@ function ChatList({chat,state,chance,ownershipError}) {
     </h1><div className="view-toolbar-actions">
       <FriendAction action="chat-invite" label="초대하기" icon="friend-invite"/>
       <FriendAction action="friend-settings" label="설정" icon="gear" popup={false}/>
+      <FriendAction action="friend-home" label="화장실 홈" icon="home" popup={false}/>
     </div></header>
     <p className="friend-chat-notice" role="status">{chat.notice}</p>
     <section className="friend-chat-list" aria-label="친구 채팅방">
