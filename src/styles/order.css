@@ -24,8 +24,8 @@
 }
 .trade-quote-values{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap}
 .trade-quote small{font-size:var(--type-note)}
-.trade-rise{color:var(--color-rise-text)}
-.trade-fall{color:var(--color-fall-text)}
+.trade-rise{color:var(--color-rise)}
+.trade-fall{color:var(--color-fall)}
 .trade-even{color:var(--color-text-muted)}
 .trade-switch{--switch-track:var(--color-primary-subtle);border:1px solid var(--color-border)}
 .trade-switch::before{background:var(--control-active);border-color:var(--control-active)}
@@ -97,7 +97,7 @@
 }
 .trade-total{margin:0;font-size:var(--body-size);font-variant-numeric:tabular-nums}
 .trade-total dd{font-size:var(--section-title);font-weight:750}
-.trade-message{margin:0;color:var(--color-rise-text);font-size:var(--type-note);font-weight:650}
+.trade-message{margin:0;color:var(--color-rise);font-size:var(--type-note);font-weight:650}
 .trade-footer{
   display:grid;flex:none;gap:clamp(16px,3dvh,24px);
   padding:0 var(--page-gutter) var(--screen-bottom)

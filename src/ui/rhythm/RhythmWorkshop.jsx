@@ -74,7 +74,7 @@ function GameMenu({ negotiationDue }) {
 
 function GameField() {
   return (
-    <section className="field" id="field" aria-label="리듬 포장 게임">
+    <section className="field" id="field" aria-label="리듬 조립 게임">
       <div id="count-cue" className="count-cue cue-panel" role="status" hidden>
         <span id="count-number" className="cue-number" />
       </div>
@@ -85,7 +85,7 @@ function GameField() {
       <div id="judgement" className="judgement" aria-hidden="true" />
       <div id="live-stats" className="live-stats" hidden>
         <div><span>이번 성과급</span><strong id="session-pay">+0원</strong></div>
-        <div><span>포장 완료</span><strong id="assembled">0</strong></div>
+        <div><span>결합 완료</span><strong id="assembled">0</strong></div>
       </div>
     </section>
   );
@@ -131,7 +131,7 @@ function WorkshopField({ options, scope, negotiationDue, tutorial }) {
           id="scene"
           width={144}
           height={116}
-          aria-label="리듬 포장 작업장. 상품이 기계 아래로 오면 PUSH를 누르세요. 쥐가 지나갈 때는 기다리세요."
+          aria-label="무사고 001일 표지판이 붙은 작업장. 뒤쪽 벨트에서 변기 본체가 다가온다."
         />
         {!tutorial && <header className="topbar">
           <GameMenu negotiationDue={negotiationDue}/>
@@ -144,7 +144,7 @@ function WorkshopField({ options, scope, negotiationDue, tutorial }) {
         <GameField />
         {!tutorial && <>
           <slot name="pet-hands" />
-          <PetTarget id="pet-beam" className="workshop-pet-target" label="라벨기 위 고양이 쓰다듬기" onPet={()=>controller.current?.pet('beam')}/>
+          <PetTarget id="pet-beam" className="workshop-pet-target" label="프레스 위 고양이 쓰다듬기" onPet={()=>controller.current?.pet('beam')}/>
           <PetTarget id="pet-worker" className="workshop-pet-target" label="작업대 고양이 쓰다듬기" onPet={()=>controller.current?.pet('worker')}/>
           <div id="fever-battery" className="sr" role="meter" aria-label="피버 배터리" aria-valuemin={0} />
         </>}
@@ -191,7 +191,7 @@ export default function RhythmWorkshop({
     setShadow(host.current.shadowRoot || host.current.attachShadow({mode: 'open'}));
   }, []);
   return <>
-    <div ref={host} className="rhythm-workshop" data-tutorial={tutorial||undefined} role="region" aria-label="리듬 포장 작업장"
+    <div ref={host} className="rhythm-workshop" data-tutorial={tutorial||undefined} role="region" aria-label="리듬 조립공장"
       style={{display:'block',height:'100%',width:'100%',minHeight:tutorial?0:undefined}}>
       {!tutorial && children}
       {/* The slot keeps the hands in the scene while using the same animation styles as home. */}

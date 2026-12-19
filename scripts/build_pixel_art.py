@@ -6,7 +6,6 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from draw_pixel_animals import COUNTRY_CATS, GUIDE_CATS, LEADER_OUTFITS, face_sprite, portrait
-from draw_home_desk import home_desk_layers, plain_home_room
 from draw_loan_office import lender, office_counter, paint_intimidation, paint_office
 from draw_newsstand import SELLER_BLINK_MS, draw_kiosk, seller
 from draw_public_stall import DRIP_MS, stall_frames
@@ -202,10 +201,6 @@ def main():
     still.save(OUT/'room-stall-still.webp', **WEBP)
     still.save(OUT/'room-stall.webp', save_all=True, append_images=drip,
                duration=DRIP_MS, loop=0, minimize_size=True, **WEBP)
-    room, front = home_desk_layers()
-    room.save(OUT/'home-desk-room.webp', **WEBP)
-    front.save(OUT/'home-desk-front.webp', **WEBP)
-    plain_home_room().save(OUT/'home-room-plain.webp', **WEBP)
     save_stall_mouse()
     save_loop('loan-office',paint_office,IDLE_POSES,TELLER_MS)
     paint_intimidation().save(OUT/'loan-office-intimidation.webp', **WEBP)

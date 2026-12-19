@@ -78,7 +78,7 @@ function InspectionStation({hired}){
       <path fill="#798f8c" d="M1-20h5v3H3v3H1z"/>
       <path fill="#ebe0c9" d="M4-12h5v3H4z"/>
     </g>}
-    <use href="#contract-parcel" x="-25" y="-19"/>
+    <image x="-25" y="-20" width="17" height="12" href="/rhythm/lower.webp"/>
     <path fill="#a48560" d="M12-12h8v3h-8z"/>
     <path fill="#93675a" d="M13-13h6v2h-6z"/>
   </>;
@@ -143,7 +143,7 @@ function KilnRoomBackdrop(){
     <path fill="#969077" d="M31 75h64v2h-6v2h-6v2h-6v2h-6v2h-6v1H7v-2h5v-2h5v-2h5v-2h5v-2h4z"/>
     <path fill="#6e7260" d="M0 86h192v1H0zM0 97h192v1H0zM47 75h2v5h-2v4h-2v2h-2v-3h2v-5h2zM131 75h2v5h2v5h2v4h2v6h2v4h-2v-4h-2v-5h-2v-4h-2v-6h-2z"/>
 
-    {/* Spare rolls of tape under the shop cat's box. */}
+    {/* Glazed bowl blanks dry in the rack underneath the shop cat's box. */}
     <path fill="#354d47" d="M0 11h31v49H0z"/>
     <path fill="#485e53" d="M3 14h25v45H3z"/>
     <path fill="#657267" d="M1 10h2v52H1zM27 11h3v51h-3z"/>
@@ -157,8 +157,8 @@ function KilnRoomBackdrop(){
     </g>
     <path fill="#a07e58" d="M4 28h8v2h5v-2h11v6H4z"/>
     <path fill="#d2b588" d="M4 27h8v2H4zM17 27h12v2H17zM24 29h2v3h-2z"/>
-    <use href="#contract-tape" x="0" y="39"/><use href="#contract-tape" x="14" y="39"/>
-    <use href="#contract-tape" x="7" y="51"/>
+    <use href="#contract-drying-bowl" x="0" y="39"/><use href="#contract-drying-bowl" x="14" y="39"/>
+    <use href="#contract-drying-bowl" x="7" y="51"/>
 
     {/* The kiln's angled flue leads up into the rafters. */}
     <path fill="#3d4c46" d="M172-10h11v18h-3v3h-3v4h-16V8h7V5h4z"/>
@@ -181,20 +181,20 @@ function KilnRoomBackdrop(){
   </g>;
 }
 
-// Employees share the profile sheet with the other workshop scenes.
+// The shop-floor scene shares the workshop's original cat and porcelain sprites.
 // Its three benches stay in place, so each hire visibly fills an empty station.
 const SubcontractRoom=memo(function SubcontractRoom({count,ratePerWorker}){
   const pace=Math.log2(ratePerWorker/subcontractBaseRate)+1;
   return <svg className="subcontract-room" viewBox="0 -45 192 152" shapeRendering="crispEdges" role="img"
     style={{'--crew-beat':Math.max(.8,2.8/pace)+'s','--dispatch-period':Math.max(3,9/pace)+'s'}}
-    aria-label={'포장 작업대 세 곳 중 '+count+'곳에서 고양이 직원이 일하는 하청 작업실'}>
+    aria-label={'부품 조립 작업대 세 곳 중 '+count+'곳에서 고양이 직원이 일하는 하청 작업실'}>
     <defs>
       <pattern id="contract-firebrick" width="12" height="8" patternUnits="userSpaceOnUse">
         <path fill="#996d51" d="M0 0h12v8H0z"/><path fill="#b38460" d="M0 0h8v3H0zM9 0h3v3H9zM0 4h2v3H0zM3 4h9v3H3z"/>
       </pattern>
-      <g id="contract-tape">
-        <path fill="#b79369" d="M3 0h7v1h2v7h-2v1H3V8H1V1h2z"/>
-        <path fill="#e4cf9e" d="M3 0h5v1h2v7H8v1H3V8H1V1h2z"/><path fill="#756859" d="M4 2h3v1h1v3H7v1H4V6H3V3h1z"/>
+      <g id="contract-drying-bowl">
+        <path fill="#788881" d="M0 0h13v3h-2v2H8v3h1v1H4V6h1V5H3V3H1V2H0z"/>
+        <path fill="#c1c7ae" d="M0 0h13v1H0zM1 1h9v2H3V2H1z"/>
       </g>
       <g id="contract-parcel">
         <path fill="#75573e" d="M0 0h16v10H0z"/><path fill="#ba8d5f" d="M1 0h14v8H1z"/>

@@ -3,6 +3,7 @@ import {makeFactoryImpact} from './factory-impact.js';
 // Build the sound buffers once, so each hit can start immediately.
 const TAU = 2 * Math.PI;
 const joinTone = 880;
+const warningTone = 587.3295;
 
 function instrument(ctx, length, seed, paint, amplitude = .9) {
   const rate = ctx.sampleRate;
@@ -75,12 +76,11 @@ export function makeKit(ctx) {
       ring(0,joinTone*2,.009,.32);
       grit(.003,710,4780,.008,.47,.0011);
     }),
-    mouseSniff:instrument(ctx,.166,153,({glide,grit}) => {
-      grit(0,390,2850,.018,1.34,.007);
-      glide(0,396,274,.017,.018,.32);
-      grit(.068,480,3050,.022,1.06,.006);
-      glide(.068,423,286,.013,.016,.24);
-    },.68),
+    warning:instrument(ctx,.096,153,({ring,grit}) => {
+      ring(0,warningTone/2,.029,1.01);
+      ring(0,warningTone,.024,.86);
+      grit(0,790,3950,.009,1.33,.0003);
+    }),
     stick:instrument(ctx,.061,61,({ring,grit}) => {
       ring(0,844,.010,.70);
       ring(0,1772,.007,.35);

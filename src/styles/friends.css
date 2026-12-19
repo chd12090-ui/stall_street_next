@@ -1,7 +1,7 @@
 #frame[data-section="league"]{
-  --office-paper:var(--color-bg);--office-surface:var(--color-raised-surface);--office-field:var(--color-primary-subtle);
-  --office-border:var(--color-border);--office-rule:var(--color-divider);--office-ink:var(--color-text);
-  --office-muted:var(--color-text-muted);--office-steel:var(--color-dark-raised);
+  --office-paper:var(--color-bg);--office-surface:var(--color-white);--office-field:var(--color-primary-subtle);
+  --office-border:#aab5ad;--office-rule:#d1d8cf;--office-ink:var(--color-text);
+  --office-muted:#506058;--office-steel:#526861;
   background:var(--office-paper)
 }
 #frame[data-section="league"] #screen{
@@ -12,10 +12,10 @@
   --px-ink:var(--office-ink);--px-muted:var(--office-muted);--px-quiet:var(--office-muted);
   --px-pine:var(--office-steel);--px-paper:var(--office-paper);--px-sheet:var(--office-surface);
   --px-soft:var(--office-field);--px-hover:var(--office-field);--px-line:var(--office-border);--px-rule:var(--office-rule);
-  --page:var(--office-paper);--focus-ring:var(--color-focus);--control-focus:var(--focus-ring);
+  --page:var(--office-paper);--focus-ring:#3b6268;--control-focus:var(--focus-ring);
   --control-ink:var(--office-ink);--control-muted:var(--office-muted);
   --control-paper:var(--office-surface);--control-subtle:var(--office-field);--control-border:var(--office-border);
-  --control-active:var(--color-selection);--control-on-active:var(--color-on-primary);
+  --control-active:#485c55;--control-on-active:#f6f5e8;
   background:var(--office-paper);color:var(--office-ink)
 }
 .friend-lobby .view-heading{margin-bottom:8px}

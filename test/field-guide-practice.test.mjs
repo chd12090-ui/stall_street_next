@@ -16,7 +16,7 @@ test('standalone cutscenes keep the skip button and use the current room nicknam
   assert.match(scene,/data-mode="cutscene"/);
   assert.match(scene,/<bdi>복슬냥<\/bdi> 씨의 회사 화장실/);
   assert.match(scene,/회사에는 가짜 변비 환자로 가득하다/);
-  assert.match(scene,/home-desk-cat\.svg#reading-head.*data-part="tissue".*landing-stall-door\.webp/);
+  assert.match(scene,/pose-4\.svg#cat.*landing-stall-door\.webp/);
   assert.match(scene,/건너뛰기 \(SKIP\)/);
   assert.match(scene,/class="guide-count"[^>]*>1 \/ 9<\/span><button class="guide-skip"/);
   assert.doesNotMatch(scene.split('<footer')[1],/guide-count/);

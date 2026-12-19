@@ -1,6 +1,5 @@
 import {useRef,useState} from 'react';
 import {getRoomSession} from '../game/room-session.mjs';
-import {isBlackMode,setBlackMode} from '../game/color-mode.mjs';
 import {avatarOffer,avatarUnlocked,equippedAvatar,friendAvatars,friendAvatarSrc} from '../game/friend-avatar.mjs';
 import {limitNickname,nicknameLimit} from '../game/nickname.mjs';
 import {exchangeable} from '../game/market.mjs';
@@ -112,22 +111,6 @@ function ToggleValue({enabled,pending}){
   return <span className="settings-toggle-value">{pending?'저장 중…':enabled?'켜짐':'꺼짐'}<i aria-hidden="true"/></span>;
 }
 
-function DisplayPreferences(){
-  const [enabled,setEnabled]=useState(isBlackMode);
-  return <section className="settings-section" aria-labelledby="settings-display-title">
-    <h2 id="settings-display-title">화면</h2>
-    <div className="settings-group">
-      <button type="button" className="settings-command ui-control" role="switch" aria-label="블랙 모드"
-        aria-checked={enabled} onClick={()=>{
-          setBlackMode(!enabled);
-          setEnabled(!enabled);
-        }}>
-        <Icon name="moon"/>블랙 모드<ToggleValue enabled={enabled}/>
-      </button>
-    </div>
-  </section>;
-}
-
 function Preferences({sound,room,onSave}){
   const [pending,setPending]=useState(''),[error,setError]=useState('');
   async function toggle(key,enabled){
@@ -167,7 +150,6 @@ export function SettingsPage({state,onSave}){
     </header>
     <div className="settings-content">
       <ProfileForm state={state} room={room} onSave={onSave}/>
-      <DisplayPreferences/>
       <Preferences sound={Boolean(state.sound)} room={room} onSave={onSave}/>
       <section className="settings-section" aria-labelledby="settings-game-title">
         <h2 id="settings-game-title">게임 관리</h2>

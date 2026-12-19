@@ -212,44 +212,7 @@ test('reducing the battery capacity preserves earned charge and triggers at the 
   }
 });
 
-test('letting a mouse pass retains the combo, and tapping it never starts a packing job', t => {
-  let now=10_000;
-  t.mock.method(performance,'now',()=>now);
-  globalThis.document=new EventTarget();
-  globalThis.window=new EventTarget();
-  const engine=new RhythmEngine({});
-  try {
-    engine.mode='playing';
-    engine.origin=now/1000;
-    const product={beat:0,status:'pending'};
-    const skippedMouse={beat:2,defective:true,status:'pending'};
-    const tappedMouse={beat:4,defective:true,status:'pending'};
-    engine.notes=[product,skippedMouse,tappedMouse];
-
-    const first=engine.hit(now);
-    assert.equal(first.kind,'perfect');
-    now+=1500;
-    engine.expire(engine.currentBeat());
-    assert.equal(skippedMouse.status,'skipped');
-    assert.equal(engine.getState().combo,1);
-    assert.equal(engine.pay,first.earned);
-
-    now+=500;
-    const rejected=engine.hit(now);
-    assert.equal(rejected.kind,'miss');
-    assert.equal(rejected.reason,'defective');
-    assert.equal(rejected.earned,0);
-    assert.equal(engine.getState().combo,0);
-    assert.equal(engine.pay,first.earned);
-    assert.equal(engine.pressNote,null);
-  } finally {
-    engine.destroy();
-    delete globalThis.document;
-    delete globalThis.window;
-  }
-});
-
-test('press protection passes missed notes, mice and stray taps without paying or breaking Fever', t => {
+test('press protection passes missed notes, defective presses and stray taps without paying or breaking Fever', t => {
   let now = 10_000, roll = .00199;
   t.mock.method(performance,'now',()=>now);
   t.mock.method(Math,'random',()=>roll);

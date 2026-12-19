@@ -1,5 +1,5 @@
 import {drawAnnotations} from './chart-drawings.mjs';
-import {colors as lightColors,getChartColors,overlaySeries,paneInfo,studyScale} from './plot.mjs';
+import {colors,overlaySeries,paneInfo,studyScale} from './plot.mjs';
 import {calculate,defaultStudies} from './studies.mjs';
 
 const width=160,height=63,left=7,right=width-7,top=8,bottom=height-8;
@@ -33,7 +33,7 @@ const rounded=n=>Math.round(n*100)/100;
 const coords=(x,y)=>rounded(x)+' '+rounded(y);
 const pointsPath=points=>points.map(([x,y],i)=>(i?'L':'M')+coords(x,y)).join('');
 
-function buildPreview(id,tool,colors){
+function buildPreview(id,tool){
   const shapes=[];
   const add=(type,props)=>shapes.push({type,props});
   const line=(x1,y1,x2,y2,stroke,strokeWidth=1,dash=[])=>add('line',{
@@ -96,7 +96,6 @@ function buildPreview(id,tool,colors){
     });
     drawAnnotations([{tool:id,points}],{
       bars:priceBars,start,end,x,py:y,left,right,priceH:height,line,area,box,trace,
-      ink:colors.annotationInk,fill:colors.annotationFill,
       label:()=>{},measure:()=>0,format:rounded,
     });
   }else if(id!=='bb'){
@@ -105,8 +104,7 @@ function buildPreview(id,tool,colors){
   return shapes;
 }
 export function chartPreview(id,tool){
-  const colors=getChartColors();
-  const key=(colors===lightColors?'light:':'dark:')+(tool?'tool:':'study:')+id;
-  if(!cache.has(key))cache.set(key,buildPreview(id,tool,colors));
+  const key=(tool?'tool:':'study:')+id;
+  if(!cache.has(key))cache.set(key,buildPreview(id,tool));
   return cache.get(key);
 }

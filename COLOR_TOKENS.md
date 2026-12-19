@@ -8,23 +8,21 @@
 
 | 토큰 | 값 | 용도 |
 | --- | --- | --- |
-| `--color-primary` | `#191820` | 고양이 몸 색, 주요 버튼, 선택 상태 |
-| `--color-primary-subtle` | `#EBE9EF` | 밝은 선택 상태와 보조 면 |
+| `--color-primary` | `#283E33` | 주요 버튼, 선택 상태, 진녹색 면 |
+| `--color-primary-subtle` | `#EDF2E2` | 연녹색 선택 배경과 보조 면 |
 | `--color-hover` | `var(--color-primary-subtle)` | 포인터를 올렸을 때 |
-| `--color-on-primary` | `#FAF5EF` | 어두운 면 위 글자 |
+| `--color-on-primary` | `#FFF7E3` | 진녹색 면 위 글자 |
 | `--color-bg` | `#FCFBF5` | 기본 페이지 바탕 |
 | `--color-surface` | `#FFFBED` | 시트, 팝업, 밝은 종이 카드 |
 | `--color-ivory` | `#F3EFDF` | 신문과 연습 화면의 톤 다운된 종이, 어두운 작업 화면의 밝은 글자 |
 | `--color-white` | `#FFFFFF` | 거래 버튼 글자, 밝은 표면 |
-| `--color-night` | `#101016` | 고양이 그림자 색, 바깥 배경, 로딩 |
-| `--color-dark-surface` | `#24222A` | 암시장과 급여 협상의 차콜 면 |
-| `--color-dark-raised` | `#302B36` | 고양이 하이라이트 색, 어두운 패널과 선택 면 |
-| `--color-border-on-dark` | `#817989` | 어두운 패널 테두리와 구분선 |
+| `--color-night` | `#172B23` | 바깥 배경, 로딩, 어두운 컷씬 |
+| `--color-dark-surface` | `#1C2325` | 암시장과 급여 협상의 차콜 면 |
 | `--color-text` | `var(--color-primary)` | 기본 본문과 제목 |
-| `--color-text-muted` | `#5D5666` | 설명과 보조 라벨 |
-| `--color-text-muted-on-dark` | `#C8C2CE` | 어두운 면 위 설명과 보조 라벨 |
-| `--color-border` | `#A6A0AE` | 카드와 입력 요소의 테두리 |
-| `--color-divider` | `#CBC5D1` | 행 구분선과 밝은 픽셀 그림자 |
+| `--color-text-muted` | `#52664E` | 설명과 보조 라벨 |
+| `--color-text-muted-on-dark` | `#BCC3B7` | 어두운 면 위 설명과 보조 라벨 |
+| `--color-border` | `#A5B598` | 카드와 입력 요소의 테두리 |
+| `--color-divider` | `#C3CCB5` | 행 구분선과 밝은 픽셀 그림자 |
 | `--color-focus` | `#1E74AD` | 키보드 포커스 표시 |
 | `--color-attention` | `#F2A7B8` | 정신력과 회복 조작의 분홍 강조 |
 | `--color-reward` | `#F0CB86` | 설비 투자, 2차 하청, 튜토리얼의 금색 강조 |
@@ -41,13 +39,13 @@
 
 | 용도 | 정리 전 | 공통값 |
 | --- | --- | --- |
-| 기본 글자와 주요 버튼 | `#233D2E` · `#283E33` | `#191820` |
+| 진녹색 기본 글자와 주요 버튼 | `#233D2E` · `#283E33` | `#283E33` |
 | 문서와 정산 종이 | `#FFFCF0` · `#FAF7E9` · `#FFFBED` | `#FFFBED` |
 | 신문 종이와 튜토리얼 본문 | `#F3EFDF` · `#F5F3E7` · `#F7F3DF` | `#F3EFDF` |
-| 구분선과 밝은 픽셀 그림자 | `#C7CBB7` · `#C3CFB5` · `#C3CCB5` | `#CBC5D1` |
-| 로딩과 바깥 배경 | `#142820` · `#17271F` · `#182A22` · `#172B23` | `#101016` |
-| 급여 협상과 암시장 차콜 면 | `#1C2424` · `#1C2325` | `#24222A` |
-| 어두운 화면의 보조 글자 | `#BBC0B8` · `#BCC3B7` | `#C8C2CE` |
+| 구분선과 밝은 픽셀 그림자 | `#C7CBB7` · `#C3CFB5` · `#C3CCB5` | `#C3CCB5` |
+| 진녹색 로딩과 바깥 배경 | `#142820` · `#17271F` · `#182A22` · `#172B23` | `#172B23` |
+| 급여 협상과 암시장 차콜 면 | `#1C2424` · `#1C2325` | `#1C2325` |
+| 어두운 화면의 보조 글자 | `#BBC0B8` · `#BCC3B7` | `#BCC3B7` |
 | 설비·하청·튜토리얼 금색 | `#F0CB86` · `#EBCB8A` · `#F0CF82` | `#F0CB86` |
 | MACD와 스토캐스틱의 첫 번째 선 | `#286997` · `#2A6897` | `#286997` |
 
@@ -66,20 +64,21 @@
 | `--cream` | `var(--color-surface)` |
 | `--muted` | `var(--color-text-muted)` |
 | `--orange` | `#F5AD68` |
-| `--scene-pine` | `var(--color-primary)` |
-| `--scene-panel` | `color-mix(in srgb,var(--scene-pine) var(--scene-panel-opacity),transparent)` |
+| `--scene-pine` | `rgb(var(--scene-pine-rgb))` |
+| `--scene-panel` | `rgba(var(--scene-pine-rgb),var(--scene-panel-opacity))` |
 | `--scene-text` | `var(--color-on-primary)` |
-| `--scene-rule` | `var(--color-border-on-dark)` |
+| `--scene-rule` | `#91A083` |
 | `--focus-ring` | `var(--color-focus)` |
-| `--scene-shadow` | `var(--panel-shadow-offset) #10101655` |
-| `--scene-muted` | `var(--color-text-muted-on-dark)` |
+| `--scene-shadow` | `var(--panel-shadow-offset) #10241F55` |
+| `--scene-muted` | `#CEDEC2` |
 | `--scene-accent` | `var(--color-primary-subtle)` |
-| `--scene-accent-edge` | `var(--color-border)` |
+| `--scene-accent-edge` | `#A7BE8B` |
 | `--scene-task-gold` | `#EFC875` |
 | `--scene-task-ink` | `#4D3919` |
 | `--browser-background` | `var(--color-night)` |
 | `--control-fill` | `var(--px-paper)` |
 | `--control-text` | `var(--px-ink)` <br> `var(--px-up)` |
+| `--scene-pine-rgb` | `32,55,45` |
 | `--scene-panel-opacity` | `93.333%` |
 
 ### 공통 픽셀 스킨, 거래소, 국제, 기사
@@ -99,7 +98,7 @@
 | `--px-shadow` | `var(--color-divider)` |
 | `--px-ink` | `var(--ink)` |
 | `--px-muted` | `var(--muted)` |
-| `--px-quiet` | `var(--color-text-muted)` |
+| `--px-quiet` | `#5D6C56` |
 | `--px-pine` | `var(--color-primary)` |
 | `--px-night` | `var(--color-night)` |
 | `--px-lit` | `var(--scene-accent)` |
@@ -122,7 +121,7 @@
 | `--nr-sub` | `var(--px-muted)` |
 | `--nr-rule` | `var(--px-rule)` |
 | `--nr-paper` | `var(--px-sheet)` |
-| `--nr-print` | `var(--px-ink)` |
+| `--nr-print` | `#23382A` |
 
 ### 공용 버튼과 드롭다운
 
@@ -169,7 +168,7 @@
 | `--letter` | `#C5E7EE` |
 | `--sentiment-track` | `#EBEBEB` |
 | `--sentiment-muted` | `#626262` |
-| `--sentiment-accent` | `var(--color-rise)` <br> `var(--orange)` <br> `var(--color-reward)` <br> `#A7BE8B` <br> `var(--bk-green)` |
+| `--sentiment-accent` | `var(--color-rise)` <br> `var(--orange)` <br> `var(--color-reward)` <br> `var(--scene-accent-edge)` <br> `var(--bk-green)` |
 | `--sentiment-fill` | `var(--sentiment-accent)` <br> `color-mix(in srgb,var(--sentiment-accent) 48%,var(--color-white))` <br> `color-mix(in srgb,var(--sentiment-accent) 60%,var(--color-white))` |
 | `--sentiment-ink` | `var(--scene-task-ink)` <br> `#762334` <br> `#633813` <br> `#33451F` <br> `var(--px-pine)` |
 | `--impact-paper` | `var(--control-subtle)` <br> `var(--color-rise-soft)` <br> `var(--color-fall-soft)` |
@@ -188,7 +187,7 @@
 | 토큰 | 정의된 값 |
 | --- | --- |
 | `--control-fill` | `transparent` <br> `var(--control-subtle)` |
-| `--control-text` | `var(--px-muted)` <br> `var(--control-ink)` |
+| `--control-text` | `#66716E` <br> `var(--control-ink)` |
 | `--control-edge` | `var(--control-active)` |
 
 ### 자산과 내역
@@ -202,7 +201,7 @@
 | `--st-muted` | `var(--px-muted)` |
 | `--st-line` | `var(--px-rule)` |
 | `--st-soft` | `var(--px-soft)` |
-| `--section-selected-bg` | `color-mix(in srgb,var(--px-pine) 88%,var(--color-white))` |
+| `--section-selected-bg` | `color-mix(in srgb,var(--px-pine) 35%,var(--st-muted))` |
 
 ### 하루 정산
 
@@ -225,11 +224,11 @@
 
 | 토큰 | 정의된 값 |
 | --- | --- |
-| `--home-switch-bg` | `color-mix(in srgb,var(--scene-accent) 36%,transparent)` <br> `color-mix(in srgb,var(--color-dark-raised) 88%,transparent)` |
-| `--home-switch-hover` | `color-mix(in srgb,var(--scene-accent) 56%,transparent)` <br> `var(--color-primary)` |
-| `--home-switch-label-bg` | `color-mix(in srgb,var(--scene-accent) 88%,transparent)` <br> `var(--color-dark-raised)` |
-| `--home-switch-text` | `var(--color-text)` <br> `var(--scene-text)` |
-| `--browser-background` | `var(--home-wall)` <br> `#A7B8A4` |
+| `--home-switch-bg` | `color-mix(in srgb,var(--scene-accent) 36%,transparent)` |
+| `--home-switch-hover` | `color-mix(in srgb,var(--scene-accent) 56%,transparent)` |
+| `--home-switch-label-bg` | `color-mix(in srgb,var(--scene-accent) 88%,transparent)` |
+| `--home-switch-text` | `var(--color-text)` |
+| `--browser-background` | `#5C6E64` <br> `#A7B8A4` |
 | `--pov-shadow` | `var(--scene-shadow)` |
 | `--pov-hud` | `var(--scene-panel)` |
 | `--pov-ivory` | `var(--scene-text)` |
@@ -239,19 +238,19 @@
 | `--control-fill` | `var(--scene-accent)` <br> `var(--scene-muted)` <br> `var(--lab-pink)` |
 | `--control-text` | `var(--ink)` <br> `var(--lab-edge)` <br> `var(--lab-key-ink)` |
 | `--control-edge` | `var(--scene-accent-edge)` <br> `var(--lab-rim)` <br> `#634B50` |
-| `--lab-shell` | `#777080` |
-| `--lab-trim` | `var(--color-border)` |
-| `--lab-rim` | `var(--color-dark-raised)` |
-| `--lab-edge` | `var(--color-primary)` |
-| `--lab-well` | `var(--color-dark-surface)` |
-| `--lab-glow` | `#E4DEEA` |
+| `--lab-shell` | `#72917B` |
+| `--lab-trim` | `#ABC49B` |
+| `--lab-rim` | `#385B4B` |
+| `--lab-edge` | `#233E35` |
+| `--lab-well` | `#233E38` |
+| `--lab-glow` | `#CEE6AA` |
 | `--lab-pink` | `var(--color-attention)` |
 | `--lab-paper` | `var(--color-ivory)` |
 | `--lab-key-ink` | `#432C37` |
 | `--control-focus` | `var(--lab-key-ink)` |
-| `--control-shadow` | `inset 1px 1px var(--color-primary-subtle),inset -1px -1px var(--color-border-on-dark),1px 2px var(--lab-rim)` <br> `inset 1px 1px #FBD3D5,inset -1px -2px #BE8096,1px 1px var(--lab-edge)` |
-| `--signal` | `#D8D1E1` <br> `var(--lab-pink)` |
-| `--track` | `#4C4556` |
+| `--control-shadow` | `inset 1px 1px #EDF0D6,inset -1px -1px #A4BA99,1px 2px var(--lab-rim)` <br> `inset 1px 1px #FBD3D5,inset -1px -2px #BE8096,1px 1px var(--lab-edge)` |
+| `--signal` | `#B7D9A3` <br> `var(--lab-pink)` |
+| `--track` | `#456253` |
 
 ### 캐릭터 표정과 회복 화면
 
@@ -275,7 +274,7 @@
 | --- | --- |
 | `--pine` | `var(--scene-pine)` |
 | `--muted` | `var(--color-text-muted)` |
-| `--sage` | `var(--scene-accent)` |
+| `--sage` | `#E7ECDA` |
 | `--scene-accent-ink` | `var(--color-text)` |
 | `--control-edge` | `var(--control-border)` |
 | `--control-divider` | `var(--color-divider)` |
@@ -289,10 +288,10 @@
 
 | 토큰 | 정의된 값 |
 | --- | --- |
-| `--upgrade-panel` | `var(--color-dark-surface)` |
-| `--upgrade-rule` | `var(--scene-rule)` |
+| `--upgrade-panel` | `#273633` |
+| `--upgrade-rule` | `#607066` |
 | `--upgrade-text` | `#FBEFCF` |
-| `--upgrade-muted` | `var(--scene-muted)` |
+| `--upgrade-muted` | `#C2CEC0` |
 | `--upgrade-accent` | `var(--color-reward)` |
 | `--upgrade-bevel` | `#A88A55` |
 | `--focus-ring` | `#FAE2A5` |
@@ -372,11 +371,11 @@
 | `--topic-paper` | `#F2E1D8` <br> `#E2EAF1` <br> `var(--color-primary-subtle)` <br> `#F4E8CC` |
 | `--topic-rule` | `#BA968C` <br> `#94A9BC` <br> `#9AAFA0` <br> `#BBA480` |
 | `--desk-accent` | `#385347` <br> `#80512C` <br> `#734737` <br> `#365C71` |
-| `--stand-filter-paper` | `var(--px-soft)` |
+| `--stand-filter-paper` | `#DCE2D5` |
 | `--section-selected-text` | `var(--color-on-primary)` |
 | `--section-selected-shadow` | `var(--scene-pine)` |
-| `--scene-panel` | `var(--color-dark-raised)` |
-| `--scene-rule` | `var(--color-border-on-dark)` |
+| `--scene-panel` | `#39534E` |
+| `--scene-rule` | `#667C71` |
 | `--scene-text` | `var(--color-ivory)` |
 | `--control-paper` | `var(--stand-filter-paper)` |
 | `--control-border` | `var(--scene-rule)` |
@@ -395,12 +394,12 @@
 | `--control-fill` | `var(--control-active)` <br> `var(--atlas-hover)` <br> `var(--atlas-panel)` |
 | `--control-text` | `var(--control-on-active)` <br> `var(--atlas-foam)` |
 | `--control-edge` | `var(--control-active)` <br> `var(--atlas-edge)` |
-| `--atlas-sea` | `var(--color-primary)` |
-| `--atlas-panel` | `var(--color-dark-surface)` |
-| `--atlas-hover` | `var(--color-dark-raised)` |
-| `--atlas-edge` | `var(--color-border-on-dark)` |
+| `--atlas-sea` | `#1F3D43` |
+| `--atlas-panel` | `#294D53` |
+| `--atlas-hover` | `#375E63` |
+| `--atlas-edge` | `#84A6A3` |
 | `--atlas-foam` | `var(--color-primary-subtle)` |
-| `--atlas-selected` | `var(--color-primary-subtle)` |
+| `--atlas-selected` | `#B4D6CA` |
 | `--atlas-focus` | `#FFDA92` |
 | `--section-selected-bg` | `var(--atlas-selected)` |
 | `--section-selected-text` | `var(--atlas-sea)` |
@@ -467,12 +466,12 @@
 
 | 토큰 | 정의된 값 |
 | --- | --- |
-| `--slot-black` | `var(--color-night)` |
+| `--slot-black` | `#14261F` |
 | `--slot-display` | `#EED8A6` |
-| `--slot-label` | `#E5D9BD` |
+| `--slot-label` | `#D8DEB9` |
 | `--slot-panel` | `var(--color-primary)` |
 | `--slot-trim` | `#8B8255` |
-| `--slot-shadow` | `var(--color-night)` |
+| `--slot-shadow` | `#0E2019` |
 | `--slot-rule` | `var(--color-text-muted)` |
 | `--match-paper` | `#F2DCAA` <br> `#F8DFA4` <br> `#F9E1A8` |
 | `--match-edge` | `#C39555` <br> `#C18B47` <br> `#C17B50` |
@@ -497,11 +496,11 @@
 | `--office-paper` | `var(--color-bg)` |
 | `--office-surface` | `var(--color-white)` |
 | `--office-field` | `var(--color-primary-subtle)` |
-| `--office-border` | `var(--color-border)` |
-| `--office-rule` | `var(--color-divider)` |
+| `--office-border` | `#AAB5AD` |
+| `--office-rule` | `#D1D8CF` |
 | `--office-ink` | `var(--color-text)` |
-| `--office-muted` | `var(--color-text-muted)` |
-| `--office-steel` | `var(--color-dark-raised)` |
+| `--office-muted` | `#506058` |
+| `--office-steel` | `#526861` |
 | `--px-ink` | `var(--office-ink)` |
 | `--px-muted` | `var(--office-muted)` |
 | `--px-quiet` | `var(--office-muted)` |
@@ -531,12 +530,12 @@
 
 | 토큰 | 정의된 값 |
 | --- | --- |
-| `--shop-ground` | `var(--color-night)` |
+| `--shop-ground` | `#0F161A` |
 | `--shop-list` | `var(--color-dark-surface)` |
-| `--shop-edge` | `var(--color-border-on-dark)` |
-| `--shop-rule` | `#494151` |
-| `--shop-action` | `var(--color-dark-raised)` |
-| `--shop-ink` | `var(--color-on-primary)` |
+| `--shop-edge` | `#52605E` |
+| `--shop-rule` | `#353F40` |
+| `--shop-action` | `#303B3C` |
+| `--shop-ink` | `#ECECE2` |
 | `--shop-muted` | `var(--color-text-muted-on-dark)` |
 | `--shop-accent` | `#D7C49C` |
 | `--control-focus` | `var(--shop-accent)` |
@@ -700,4 +699,4 @@
 | `--terrain` · 고산 | `#9C9382` |
 | `--swatch` · 차트 범례 | 위 차트 팔레트의 지표색 |
 
-브라우저의 기본 테마 색은 `#101016`이며 작업장의 모바일 배경은 `--browser-background`에서 장면 색을 사용한다. [layout.jsx](src/app/layout.jsx)
+브라우저의 기본 테마 색은 `#1B3128`이며 홈과 작업장의 모바일 배경은 `--browser-background`로 이어진다. [layout.jsx](src/app/layout.jsx)

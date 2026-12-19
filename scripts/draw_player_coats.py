@@ -60,9 +60,9 @@ CALICO_RECLINING_BODY = (
     ((27,19,32,26),(26,25,29,28)),
 )
 HOME_TONES = {
-    'smoke': {'#D8AA76':'#82949f', '#EBC898':'#a7b4ba', '#D19D76':'#71828c'},
-    'calico': {'#D8AA76':'#e1c8a9', '#EBC898':'#f4e3cc', '#D19D76':'#c39275'},
-    'tuxedo': {'#D8AA76':'#525d64', '#EBC898':'#6b747a', '#D19D76':'#69585c'},
+    'smoke': {'#292735':'#82949f', '#3F3745':'#a7b4ba', '#E57E9A':'#d78b96'},
+    'calico': {'#292735':'#e1c8a9', '#3F3745':'#f4e3cc', '#E57E9A':'#d78b96'},
+    'tuxedo': {'#292735':'#525d64', '#3F3745':'#6b747a', '#E57E9A':'#d78b96'},
 }
 
 
@@ -154,30 +154,30 @@ def draw_pose(number, coat):
         if name not in ('head', 'body', 'gripping-paw', 'wiping-paw', 'eyelids', 'brow', 'teeth'):
             continue
         paths = list(fur_paths(part))
-        muzzle = next((path for _, path in paths if path.get('fill') == '#F1D4A2'),None)
+        muzzle = next((path for _, path in paths if path.get('fill') == '#302D39'),None)
         eyes = next((path for _, path in paths if path.get('fill') == '#423633'),None)
         for layer, path in paths:
             fill = path.get('fill')
-            if fill == '#AC8059':
+            if fill == '#101016':
                 if name == 'head':
                     layer.remove(path)  # Cheeks and ears have coat-specific markings.
                 else:
                     path.set('fill', coat.shade)
-            elif name == 'brow' and fill == '#956752':
+            elif name == 'brow' and fill == '#C5738B':
                 path.set('fill', coat.shade)
             elif fill in tones:
                 path.set('fill', tones[fill])
-            elif fill == '#F1D4A2':
+            elif fill == '#302D39':
                 tooth = name == 'teeth' or (name == 'head' and path is not muzzle)
                 path.set('fill', '#f4e7d3' if calico or tooth else coat.muzzle)
-            elif fill == '#C3986B':
+            elif fill == '#0F0E15':
                 path.set('fill', '#c4ae96' if calico else coat.shade if tuxedo else '#70828d')
             elif tuxedo and path is eyes and ((number in (2,4) and name in ('head','eyelids'))
                                               or part.get('id') == 'home-adjust'):
                 path.set('fill', coat.eyes)
             elif tuxedo and fill == '#484C46':
                 path.set('fill', '#252b2c')
-            elif fill == '#DBB27E':
+            elif fill == '#191820':
                 path.set('fill', coat.coat)
                 marks, origin = markings(number, part, coat)
                 if marks:

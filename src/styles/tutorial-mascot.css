@@ -1,5 +1,5 @@
 .tutorial-mascot{
-  --guide-ink:var(--color-text);
+  --guide-ink:var(--color-primary);
   --guide-paper:var(--color-surface);
   --guide-line:var(--color-border);
   --guide-inset:clamp(14px,4.5cqw,18px);
@@ -11,7 +11,7 @@
 .tutorial-mascot[data-overlay]{
   position:absolute;inset:0;z-index:1;
   display:grid;align-items:end;justify-items:center;
-  background:rgb(16 16 22 / 63%);
+  background:rgb(24 42 32 / 63%);
 }
 .tutorial-mascot-card{
   position:relative;isolation:isolate;min-inline-size:0;inline-size:100%;
@@ -23,7 +23,7 @@
   display:block;height:auto;overflow:visible;
   position:absolute;z-index:-1;pointer-events:none;inset-inline-start:calc(var(--guide-inset) - var(--guide-portrait) * 6 / 140);
   inset-block-end:calc(100% - var(--guide-overlap));width:var(--guide-portrait);
-  filter:drop-shadow(2px 3px 0 rgb(16 16 22 / 40%));
+  filter:drop-shadow(2px 3px 0 rgb(24 42 32 / 40%));
 }
 .tutorial-mascot-art .tutorial-mascot-cat{transform-origin:50% 90%;transform-box:fill-box}
 [data-mood="celebrate"] .tutorial-mascot-cat{animation:tutorial-mascot-leap .48s steps(7,end) both}
@@ -33,7 +33,7 @@
   display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:14px var(--guide-inset);
   background:var(--guide-paper);color:var(--guide-ink);
   border:1px solid var(--guide-line);border-block-start:3px solid var(--guide-ink);
-  box-shadow:3px 3px 0 rgb(16 16 22 / 32%);
+  box-shadow:3px 3px 0 rgb(24 42 32 / 32%);
 }
 .tutorial-mascot h2{
   outline:0;

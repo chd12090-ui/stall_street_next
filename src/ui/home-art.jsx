@@ -1,41 +1,35 @@
 import React, {memo,useEffect,useRef} from 'react';
-import {characterPose,homeCharacterSrc} from '../game/player-character.mjs';
+import {characterPose,playerPoseSrc} from '../game/player-character.mjs';
 import {mouseFrameSize,mouseAtlasColumns,mouseFrames,mouseCatchDurations} from '../game/stall-mouse-frames.mjs';
 import {stallMouseInterval} from '../game/stall-mouse.mjs';
 
 const poseFrames={
   1:['home-proud','home-chin','home-lift','home-adjust','home-glint'],
   2:['home-hold','home-blink','home-watch','home-reach','home-tap'],
-  3:['home-numb','home-glance','home-droop'],
+  3:['cat','home-glance','home-droop'],
   4:['home-sob','home-sniff','home-dab'],
   5:['home-tense','home-tremble-left','home-tremble-right'],
-  6:['home-glare','home-bristle','home-hiss'],
+  6:['cat','home-bristle','home-hiss'],
 };
 
-export function HomeDeskLighting(){
-  return <svg className="pov-light-filters" width="0" height="0" aria-hidden="true" focusable="false">
-    <defs>
-      <filter id="home-desk-light" colorInterpolationFilters="sRGB">
-        <feColorMatrix type="matrix" values="
-          .97 .012 .008 0 .01
-          .016 .94 .016 0 .013
-          .015 .034 .91 0 .024
-          0 0 0 1 0"/>
-      </filter>
-    </defs>
-  </svg>;
-}
-
 export function HomePoseArt({pose,avatar,tail,children}){
-  return <g className="pov-pet-body" style={{'--cat-support':`${pose.support[0]}px ${pose.support[1]}px`}} data-home-pet-coat={avatar}>
-    {tail}
-    <svg width={pose.width} height={pose.height} viewBox={`0 0 ${pose.width} ${pose.height}`}
-      overflow="hidden" shapeRendering="crispEdges" aria-hidden="true">
-      <g className="home-cat-frames">{poseFrames[pose.id].map((id,index)=>
-        <use key={id} x={index*pose.width} href={homeCharacterSrc+'#'+id}/>)}</g>
-    </svg>
-    {children}
-  </g>;
+  const url=playerPoseSrc(pose.id,avatar);
+  const tailCrossesLegs=pose.id==='6';
+  return <>
+    <use href={url+'#'+(pose.fixture??'fixture')}/>
+    <g className="pov-pet-body" style={{'--cat-support':`${pose.support[0]}px ${pose.support[1]}px`}}>
+      {!tailCrossesLegs&&tail}
+      {/* Held props share the cat's frames. The fixture has its own layer. */}
+      <svg width={pose.width} height={pose.height} viewBox={`0 0 ${pose.width} ${pose.height}`}
+        overflow="hidden" shapeRendering="crispEdges" aria-hidden="true">
+        <g className="home-cat-frames">{poseFrames[pose.id].map((id,index)=>
+          <use key={id} x={index*pose.width} href={url+'#'+id}/>)}</g>
+      </svg>
+      {tailCrossesLegs&&tail}
+      {children}
+    </g>
+    {pose.phoneOnSeat&&<use href={url+'#phone'}/>}
+  </>;
 }
 
 export const PixelArt=memo(function PixelArt({id,className='',alt='',width,height,eager=false,animated=true}) {
@@ -171,7 +165,7 @@ export function MentalBrain({value}) {
 export function MentalGauge({value,className}) {
   const segments=15,width=segments*4-2,filledSegments=Math.round(value*segments/100);
   return <svg className={className} width={width} height="18" viewBox={`0 0 ${width} 18`} shapeRendering="crispEdges" aria-hidden="true">
-    {Array.from({length:segments},(_,index)=><rect key={index} x={index*4} width="2" height="18" fill={index<filledSegments?'currentColor':'#4c4556'}/>)}
+    {Array.from({length:segments},(_,index)=><rect key={index} x={index*4} width="2" height="18" fill={index<filledSegments?'currentColor':'#3f513f'}/>)}
   </svg>;
 }
 
@@ -185,23 +179,7 @@ export function StallIllustration({avatar=0}) {
           <path fill="#40584b" opacity=".30" d="M5 145H15V142H77V145H96V148H106V153H94V157H19V154H6V151H1V148H5Z"/>
         </svg>
         <svg className="room-mascot" viewBox="0 0 220 172" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
-          <g data-home-pet-coat={avatar} transform="translate(116 22) scale(-3.65 3.65)">
-            <use href={homeCharacterSrc+'#reading-curl'}/>
-            <use href={homeCharacterSrc+'#reading-body'}/>
-            <use href={homeCharacterSrc+'#reading-head'}/>
-            <use href={homeCharacterSrc+'#reading-whites'}/>
-            <use href={homeCharacterSrc+'#reading-pupils'}/>
-            <path fill="#fffaf1" d="M18 15h2v2h-2z M28 16h1v1h-1z"/>
-            <path fill="#8bc1ca" d="M14 20h5v2h-2v2h-1v2h-1v-4h-1z M26 20h4v3h-2v-2h-2z"/>
-            <path fill="#df8993" d="M21 22h4v1h1v2h-1v1h-4v-1h-1v-2h1z"/>
-            <path fill="#592f43" d="M21 23h4v1h-4z"/>
-            <g data-part="tissue">
-              <path fill="#e6e2c5" d="M26 20h5v1h1v3h-1v3h-2v2h2v4h-6v-1h-1v-2h2v-3h1v-3h-1z"/>
-              <path fill="#bbbda8" d="M27 21h2v2h-2z M29 28h2v2h-2z M25 31h3v1h-3z"/>
-              <path fill="var(--pet-fur)" d="M17 26h5v-1h3v-1h3v1h1v3h-2v1h-6v1h-4z"/>
-              <path fill="var(--pet-ear,#d49097)" d="M27 25h1v1h-1z M27 27h1v1h-1z"/>
-            </g>
-          </g>
+          <use href={playerPoseSrc('4',avatar)+'#cat'}/><use href={playerPoseSrc('4',avatar)+'#wipe'}/>
         </svg>
       </div>
       <img className="room-door" src="/art/player/landing-stall-door.webp?v=e06c9448" width="162" height="324" alt="" />

@@ -7,7 +7,7 @@ import {fxRates} from './fx.mjs';
 import {averagePurchasePrice} from './market.mjs';
 import {timeframes,chartBars,calendar,candlePeriod,tapeCivilDay,money,barsPerDay,isIntraday,quoteInfo,releaseChartSeries} from './tape.mjs';
 import {defaultStudies,readStudies,studySpecs,calculate} from './studies.mjs';
-import {plotChart,numeral,getChartColors} from './plot.mjs';
+import {plotChart,numeral,colors} from './plot.mjs';
 
 const prefKey='stall-street:chart-settings:1';
 const readPrefs=()=>{try{return JSON.parse(localStorage.getItem(prefKey))||{};}catch{return {};}};
@@ -115,7 +115,6 @@ const activeLegend=()=>{
   if(params.ema.on)items.push(['ema','EMA '+params.ema.n]);
   if(params.vwap.on&&isIntra())items.push(['vwap','VWAP']);
   for(const [key,label,color] of [['wma','WMA','wma'],['don','DC','dcHi'],['kelt','KC','kcHi']])if(params[key].on)items.push([color,label+' '+params[key].n]);
-  const colors=getChartColors();
   const legend=items.map(([key,label])=>({color:colors[key],label}));
   if(model.target!=null)legend.push({color:colors.mark,label:'지정가 '+quote(model.target)});
   return legend;

@@ -1,5 +1,6 @@
 import {useId,useLayoutEffect,useRef} from 'react';
-import {homeCharacterSrc} from '../game/player-character.mjs';
+
+const guideCatSrc='/art/player/guide-cat.svg';
 
 function GuideEyes({mood}){
   if(mood==='success')return <path fill="#F9F3E7" d="M14 18h1v-2h2v-1h3v1h2v2h1v1h-3v-2h-3v2h-3z M25 18h1v-2h1v-1h2v1h1v2h1v1h-2v-2h-2v2h-2z"/>;
@@ -8,8 +9,8 @@ function GuideEyes({mood}){
     <path fill="var(--pet-pupil)" d="M18 17h5v3h-1v1h-4z M28 17h2v3h-2z"/>
   </>;
   return <>
-    <use href={homeCharacterSrc+'#reading-whites'}/>
-    <use href={homeCharacterSrc+'#reading-pupils'}/>
+    <use href={guideCatSrc+'#reading-whites'}/>
+    <use href={guideCatSrc+'#reading-pupils'}/>
     {mood==='celebrate'&&<path fill="#FFFEF4" d="M18 15h2v2h-2z M28 16h1v1h-1z"/>}
   </>;
 }
@@ -19,9 +20,9 @@ function GuideCat({mood}){
   return <svg className="tutorial-mascot-art" data-home-pet-coat="0" viewBox="0 0 35 22" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
     <g className="tutorial-mascot-cat">
       <g transform="translate(0 -3) scale(.8)">
-        <use href={homeCharacterSrc+'#reading-curl'} y="-4"/>
-        <use href={homeCharacterSrc+'#reading-body'}/>
-        <use href={homeCharacterSrc+'#reading-head'}/>
+        <use href={guideCatSrc+'#reading-curl'} y="-4"/>
+        <use href={guideCatSrc+'#reading-body'}/>
+        <use href={guideCatSrc+'#reading-head'}/>
         <GuideEyes mood={mood}/>
         {up&&<path fill="var(--pet-ear)" d="M22 22h4v2h-1v1h-2v-1h-1z"/>}
         {(up||mood==='invite')&&<g transform={up?'translate(1 -5)':undefined}>

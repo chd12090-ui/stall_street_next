@@ -10,7 +10,7 @@ import * as discover from './discovery.mjs';
 import * as broker from './broker.mjs';
 import {calendarDay} from './exchange-calendar.mjs';
 import * as news from './newsroom.mjs';
-import {selectHomeRoomSkin} from './home-room-skins.mjs';
+import {newsCategory} from './news-category.mjs';
 import {canOpenAtlasCountry,handleAtlas,openAtlasRoute,atlasRouteSuffix} from './atlas.mjs';
 import {creditAction,creditInput,setBankDesk,bankLoanContract} from './credit-view.mjs';
 import {loanDeskInput,loanDeskPreset,refreshLoanDesk,clearLoanDeskDraft,deskLoanDraftAmount,loanDeskNext,loanDeskStage,deskLoanContract,setLoanDeskToss,loanDiceTiming} from './loan-desk-view.mjs';
@@ -40,6 +40,7 @@ import {assemblyPay,negotiateSalary,negotiationAdSeconds,salaryQuote,todaysNegot
 import {applyForRehabilitation,leaveRehabilitationSession,rehabilitationView,startRehabilitationRound,stopRehabilitationRound} from './rehabilitation.mjs';
 import {afterHomePat,homePatReaction} from './home-pet-recovery.mjs';
 import {claimHomeGift} from './home-gift.mjs';
+import {claimStallMouse} from './stall-mouse.mjs';
 import {recordWorkshopShift} from './workshop-wages.mjs';
 import {workshopInvestment} from './workshop-investment.mjs';
 import {pendingShifts} from './rhythm/pending-shifts.js';
@@ -59,6 +60,7 @@ const $ = selector => document.querySelector(selector);
 const frame = $('#frame'), screen = $('#screen'), tabbar = $('#tabbar'), overlay = $('#overlay');
 window.addEventListener(roomRemovedEvent,()=>location.replace('?lobby=1&removed=1'),{once:true});
 const storeKey=await migrateLegacyGame(gameSaveBase,loadable);
+const homeGuideKey=roomStorageKey('stall-street:home-guide:v1');
 const savedGame=await openSavedProgress();
 setRoomProgressId(savedGame?.roomProgressId??'');
 let [intimidationView,openingRituals]=savedGame?.roomProgressResets?.length?[null,null]:
@@ -120,6 +122,7 @@ const inWorkshopRoom=section=>section===workshopRooms.press||section===workshopR
 let chatInvite='',dialogSession=0;
 let deferredSettlementNotice=false,deferredDayReport=false,chartRenderPending=false;
 const spinTimers=[];
+let headlineIndex=0,homeNews=[];
 let characterPreview='auto';
 const won=n=>fmtMoney(n,'KRW');
 const quantity=q=>q.toLocaleString('ko-KR',{maximumFractionDigits:8});
@@ -168,7 +171,25 @@ function renderNavigation() {
   tabbar.dataset.route=navKey;
   paintNavigation(tabbar,tabs,navSection,lastFeed);
 }
-function renderScreen(){
+function homeOptions() {
+  const feed=discover.homeHeadlines(state).map(story=>({id:story.id,title:news.headline(story),category:newsCategory(story)}));
+  if(feed[0]?.id!==homeNews[0]?.id)headlineIndex=0;
+  homeNews=feed;
+  headlineIndex=homeNews.length?headlineIndex%homeNews.length:0;
+  return {latest:homeNews[headlineIndex],characterPreview};
+}
+function rotateHeadline(){
+  if(tab!=='home'||modal||document.hidden||homeNews.length<2)return;
+  const button=screen.querySelector('.pov-headline');
+  if(!button||document.activeElement===button)return;
+  headlineIndex=(headlineIndex+1)%homeNews.length;
+  renderScreen();
+}
+function renderScreen(rebuildHeadlines=false){
+  const options=tab==='home'&&!workshopOpen?{
+    ...(rebuildHeadlines?homeOptions():{latest:homeNews[headlineIndex],characterPreview}),
+    onMouseCatch:catchHomeMouse,
+  }:undefined;
   const run=state.resetId;
   const workshop=workshopOpen?{
     scope:storeKey+':'+run, shifts:state.workshopShifts, initialFocus:workshopInitialFocus,
@@ -178,7 +199,7 @@ function renderScreen(){
     getAssemblyPay:()=>({...assemblyPay(state),mentalBonus:mentalBenefits(state.mental).performanceBonus}),
   }:null;
   const articleView=articleId?{...articleViews.get(articleViewKey()),impactCode:articleStock}:undefined;
-  paintScreen(screen,{tab,state,workshop,assetsView,articleId,articleView,
+  paintScreen(screen,{tab,state,options,workshop,assetsView,articleId,articleView,
     assetId,marketCalendar,leagueView,chatInvite,saveFriendSettings,openOwnershipDialog});
 }
 function render(){
@@ -187,7 +208,7 @@ function render(){
   const chat=screen.querySelector('.friend-chat-log');
   const chatTop=chat&&chat.scrollHeight-chat.scrollTop-chat.clientHeight>=80?chat.scrollTop:null;
   renderNavigation();
-  renderScreen();
+  renderScreen(true);
   screen.scrollTop=last;
   const transcript=screen.querySelector('.friend-chat-log');
   if(transcript)transcript.scrollTop=chatTop??transcript.scrollHeight;
@@ -432,6 +453,11 @@ function route(path,write=false){
   const returningToList=returning&&(section==='market'?assetId===null&&!marketCalendar:!item);
   screen.scrollTop=articleViews.get(articleViewKey())?.scrollTop??(returningToList?listPosition[section]||0:0);
   screen.focus({preventScroll:true});
+  if(frame.hasAttribute('data-lobby-play')){
+    frame.removeAttribute('data-lobby-play');
+    showHomeGuide();
+  }
+  if(tab==='home'&&!workshopOpen&&!state.homeGift&&modal?.type!=='home-guide')void startHomeGifts();
   if(investmentSection)screen.querySelector('[data-status-investment]')?.scrollIntoView({block:'start'});
   if(bankEntry)openModal(bankEntry==='rehabilitation'?bankEntry:'bank-'+bankEntry);
   if(returningFromSettings)screen.querySelector('[data-act="friend-settings"]')?.focus({preventScroll:true});
@@ -478,6 +504,12 @@ function openOwnershipDialog(type,trigger,attachContent){
   trigger.focus({preventScroll:true});
   openModal(type,{attachContent});
 }
+function showHomeGuide(){
+  if(tab!=='home'||workshopOpen||modal)return;
+  const run=state.resetId??'initial';
+  try{if(localStorage.getItem(homeGuideKey)===run)return;}catch{}
+  openModal('home-guide',{run});
+}
 function openModal(type, data={}) {
   const bankContract=type==='bank-loan'?bankLoanContract(state):null;
   if(bankContract)return openLoanPaper('대출 계약서',bankContract.lender,loanContractBody(bankContract),'bank-loan-popup');
@@ -496,6 +528,7 @@ function openModal(type, data={}) {
   if(['settlement-report','day-summary','market-calendar-day'].includes(type))overlay.querySelector('.sheet').scrollTop=0;
   const focusTarget=type==='fortune'?'.fortune-sheet':
     type==='home-gift'?'.gift-opening':
+    type==='home-guide'?'#home-guide-title':
     type==='tutorial-replay'?'.training-skip':
     type==='reset-save'?'[data-act="reset-cancel"]':
     type==='market-search'?'#bk-search':
@@ -525,6 +558,9 @@ function dismiss(restore=true) {
   const returning=modal.type;
   const resume=restore&&returning==='settlement-report'?modal.resume:null;
   if(restore&&returning==='settlement-report')acknowledgeSettlement(modal);
+  if(restore&&returning==='home-guide'){
+    try{localStorage.setItem(homeGuideKey,modal.run);}catch{}
+  }
   modal=null; overlay.hidden=true;delete overlay.dataset.dialog;paintDialog(overlay,null);
   screen.inert=false;tabbar.inert=false;
   if(restore){
@@ -532,6 +568,7 @@ function dismiss(restore=true) {
     target.focus({preventScroll:true});
   }
   returnFocus=null;
+  if(restore&&returning==='home-guide'&&!state.homeGift)void startHomeGifts();
   if(resume)openModal(resume);
   if(deferredDayReport||(restore&&deferredSettlementNotice))queueMicrotask(()=>{
     if(!modal&&(deferredDayReport||deferredSettlementNotice))showSettlementReport(!deferredDayReport);
@@ -831,7 +868,7 @@ function setOrderQuantity(qty,preset){
 const orderStamp=i=>[state.orders[i],state.orderPrices[i],state.orderTime?.[i],Boolean(state.orderAutoFx?.[i])].join('/');
 function showSettlementReport(onlyForNotice=false){
   if(onlyForNotice&&!intimidationReportNotices(state).length){deferredSettlementNotice=false;return;}
-  if(workshopOpen||inWorkshopRoom(tab)||modal?.type==='home-skins'){
+  if(workshopOpen||inWorkshopRoom(tab)||modal?.type==='home-guide'){
     if(onlyForNotice)deferredSettlementNotice=true;
     else deferredDayReport=true;
     return;
@@ -1017,7 +1054,8 @@ function syncAndSave(now=Date.now(),checkpoint=false){
   return tick;
 }
 function renderDayChange(){
-  if(inWorkshopRoom(tab)||['market-calendar-day','market-search','shop','ai-forecast-confirm','ai-forecast','home-gift','rehabilitation','trade','ownership-goal','tutorial-replay','home-skins'].includes(modal?.type)||modal?.type==='fx'&&modal.returning){
+  headlineIndex=0;
+  if(inWorkshopRoom(tab)||['market-calendar-day','market-search','shop','ai-forecast-confirm','ai-forecast','home-gift','rehabilitation','trade','ownership-goal','tutorial-replay','home-guide'].includes(modal?.type)||modal?.type==='fx'&&modal.returning){
     deferredDayReport=true;
     render();updateModal();return;
   }
@@ -1116,6 +1154,36 @@ function writeToday(action){
     action();
   });
 }
+function catchHomeMouse(visitAt){
+  if(modal||tab!=='home'||workshopOpen)return false;
+  if(state.sound)prepareGameAudio();
+  const run=state.resetId;
+  return withSaveLock(()=>{
+    if(!stillCurrentGame(run))return false;
+    const tick=syncAndSave();
+    const next=claimStallMouse(state,visitAt);
+    const credited=Boolean(next&&save(next));
+    if(credited){
+      state=next;
+      beep('mouseCatch');
+    }
+    if(tick.rolled)renderDayChange();
+    else if(credited&&(tab==='home'||tab==='assets'))renderScreen();
+    return credited;
+  });
+}
+function startHomeGifts(){
+  const resetId=state.resetId;
+  return withSaveLock(()=>{
+    if(!stillCurrentGame(resetId)||tab!=='home'||workshopOpen)return;
+    if(!state.homeGift){
+      const next={...state,homeGift:{startedAt:Date.now(),glasses:0}};
+      if(!save(next,{syncPortfolio:false}))return;
+      state=next;
+    }
+    renderScreen();
+  });
+}
 function openHomeGift(opensAt,trigger){
   if(modal||tab!=='home'||workshopOpen)return;
   const clickedAt=Date.now();
@@ -1191,7 +1259,7 @@ function purchaseWorkshopUpgrade(kind,level,cost){
         if(state.sound)void playWorkshopUpgradeAudio(kind);
       }else beep('money');
       const messages={staff:'하청 직원이 작업을 시작했어.',productivity:'직원들의 초당 수입이 올랐어.',
-        recharge:'피버캣이 피버 배터리를 더 빨리 충전해.',guard:'라벨기의 콤보 보호 확률이 올랐어.'};
+        recharge:'피버캣이 피버 배터리를 더 빨리 충전해.',guard:'프레스의 콤보 보호 확률이 올랐어.'};
       feedback(messages[kind]);
     }
     renderScreen();
@@ -1783,10 +1851,6 @@ function act(name, el) {
     case 'ritual-repair':void repairPreviousRitual(true);break;
     case 'ritual-start':void startRitual(v,el.dataset.previous);break;
     case 'tab':go(el.dataset.tab);break;
-    case 'home-skins':if(tab==='home'&&!workshopOpen&&!modal)openModal('home-skins');break;
-    case 'home-skin-select':
-      if(modal?.type==='home-skins'&&selectHomeRoomSkin(v)){renderScreen();dismiss();}
-      break;
     case 'workshop-back':returnToWorkshop();break;
     case 'market-search':if(tab==='market'&&assetId===null&&!marketCalendar)openModal('market-search');break;
     case 'dismiss':dismiss();break;
@@ -1869,7 +1933,7 @@ function act(name, el) {
     case 'pet-cat':patHomeCat(el);break;
     case 'character-test':if(modal?.type==='mental')openModal('character-test');break;
     case 'character-preview':{
-      if(modal?.type!=='character-test'||(v!=='auto'&&!characterPoses.some(({id,homeEnabled})=>id===v&&homeEnabled))||v===characterPreview)break;
+      if(modal?.type!=='character-test'||(v!=='auto'&&!characterPoses.some(({id})=>id===v))||v===characterPreview)break;
       characterPreview=v;
       renderScreen();
       updateModal();break;
@@ -2249,6 +2313,7 @@ if(state.history.length||deferredSettlementNotice||state.intimidationInbox?.leng
 void electionPulse();
 void intimidationPulse();
 void chatPulse();
+setInterval(rotateHeadline,3000);
 setInterval(()=>{if(!document.hidden)void clockPulse();},1000/gameClockRate);
 setInterval(()=>{if(document.hidden)void clockPulse(true);},10_000);
 setInterval(()=>{if(!document.hidden)void electionPulse();},15000);

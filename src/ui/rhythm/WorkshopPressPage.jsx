@@ -6,11 +6,11 @@ import {Icon} from '../controls.jsx';
 import {WorkshopPressArt} from './WorkshopPressArt.jsx';
 
 const parts={
-  recharge:{name:'피버캣',effect:'피버 재충전',label:'재충전에 필요한 포장 횟수',action:'피버캣 강화',
-    note:'피버캣이 꾹꾹이로 배터리를 채워 줘. 강화하면 더 적게 포장해도 피버가 돌아와.',
+  recharge:{name:'피버캣',effect:'피버 재충전',label:'재충전에 필요한 결합',action:'피버캣 강화',
+    note:'피버캣이 꾹꾹이로 배터리를 채워 줘. 강화하면 결합을 덜 해도 피버가 돌아와.',
     format:value=>value+'회'},
-  guard:{name:'라벨기',effect:'콤보 보호',label:'MISS가 PASS가 될 확률',action:'라벨기 강화',
-    note:'라벨기를 강화하면 실수해도 가끔 PASS가 떠서 콤보를 이어 갈 수 있어.',
+  guard:{name:'프레스',effect:'콤보 보호',label:'MISS가 PASS가 될 확률',action:'프레스 강화',
+    note:'프레스를 강화하면 실수해도 가끔 PASS가 떠서 콤보를 이어 갈 수 있어.',
     format:value=>(value*100).toLocaleString('ko-KR',{maximumFractionDigits:1})+'%'},
 };
 

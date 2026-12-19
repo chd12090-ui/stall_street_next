@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {HomePage,HomeHud,GameClockSheet,AssetsPage,MentalBody,DayReview,DaySlip,SettlementSummary} from './home.jsx';
 import {HomeGiftSheet} from './home-gift.jsx';
-import {HomeSkinsSheet} from './home-room.jsx';
+import {HomeGuide} from './home-guide.jsx';
 import {MarketPage,MarketSearchSheet,NewsPage,ChartSettings} from './exchange.jsx';
 import {FriendsPage,ElectionPage,ShareBody,InviteBody} from './social.jsx';
 import {AvatarPurchaseSheet,SettingsPage} from './friend-settings.jsx';
@@ -58,11 +58,11 @@ function WorkshopHome({state,workshop,avatar}){
     </RhythmWorkshop>
   </Suspense>;
 }
-function GamePage({tab,state,workshop,assetsView,articleId,articleView,assetId,marketCalendar,leagueView,chatInvite,saveFriendSettings,openOwnershipDialog}){
+function GamePage({tab,state,options,workshop,assetsView,articleId,articleView,assetId,marketCalendar,leagueView,chatInvite,saveFriendSettings,openOwnershipDialog}){
   switch(tab){
     case 'home':return workshop
       ? <WorkshopHome key={workshop.scope} workshop={workshop} state={state} avatar={equippedAvatar(state)}/>
-      : <HomePage state={state} avatar={equippedAvatar(state)}/>;
+      : <HomePage state={state} options={options} avatar={equippedAvatar(state)}/>;
     case 'workshop-press':return <Suspense fallback={null}><WorkshopPressPage state={state}/></Suspense>;
     case 'workshop-subcontract':return <Suspense fallback={null}><SubcontractPage state={state}/></Suspense>;
     case 'assets':return <AssetsPage state={state} view={assetsView}/>;
@@ -107,7 +107,7 @@ function Dialog(props){
     case 'market-calendar-day':return <CalendarDaySheet state={state} date={modal.date}/>;
     case 'market-search':return <MarketSearchSheet state={state}/>;
     case 'game-clock':return <GameClockSheet state={state}/>;
-    case 'home-skins':return <HomeSkinsSheet/>;
+    case 'home-guide':return <HomeGuide/>;
     case 'home-gift':return <HomeGiftSheet reward={modal.reward}/>;
     case 'day-summary':return <DaySlip title="하루 정산" date={dayLabel(state)}><DayReview state={state}/></DaySlip>;
     case 'shop':return <ShopSheet sound={state.sound} state={state} problem={modal.problem}/>;

@@ -1,7 +1,6 @@
 // Root layout. The stylesheets keep the order of the original index.html:
 // later files intentionally override earlier ones (ui-controls.css near the end).
 import {tradingColors} from '../styles/trading-colors.mjs';
-import {blackModeInit} from '../game/color-mode.mjs';
 import '../styles/theme.css';
 import '../styles/icons.css'; // was @import at the top of style.css
 import '../styles/style.css';
@@ -22,7 +21,6 @@ import '../styles/community.css';
 import '../styles/election.css';
 import '../styles/status.css';
 import '../styles/home-desk.css';
-import '../styles/home-room.css';
 import '../styles/shop.css';
 import '../styles/rehabilitation-art.css'; // was @import at the top of rehabilitation.css
 import '../styles/rehabilitation.css';
@@ -41,7 +39,6 @@ import '../styles/tutorial-tower.css';
 import '../styles/ui-controls.css';
 import '../styles/order.css';
 import '../styles/next-shell.css';
-import '../styles/black-mode.css';
 
 export const metadata = {
   title: '변기투자 · STALL STREET',
@@ -53,14 +50,13 @@ export const viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'auto',
-  themeColor: '#101016',
+  themeColor: '#1b3128',
 };
 
 export default function RootLayout({children}) {
   return (
-    <html lang="ko" style={tradingColors} suppressHydrationWarning>
+    <html lang="ko" style={tradingColors}>
       <head>
-        <script dangerouslySetInnerHTML={{__html:blackModeInit}} />
         {/* Common game characters load together; the remaining glyphs load as needed. */}
         <link rel="stylesheet" href="/art/fonts/pretendard/pretendard.css" />
       </head>

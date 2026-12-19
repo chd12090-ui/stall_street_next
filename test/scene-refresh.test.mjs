@@ -5,32 +5,40 @@ import {rollDeskRate} from '../src/game/loan-desk.mjs';
 import {characterPoses,homeHandOrigin,whenHomePoseReady,petDuration} from '../src/game/player-character.mjs';
 import {setBankDesk} from '../src/game/credit-view.mjs';
 import {gameTime} from '../src/game/clock-calendar.mjs';
-import {selectHomeRoomSkin} from '../src/game/home-room-skins.mjs';
 import {loadJsx,renderView} from '../test-support/render-jsx.mjs';
 const {BankPage,DeskPage,FinanceBody}=await loadJsx(new URL('../src/ui/finance.jsx',import.meta.url));
 const {HomePage,HomeHud,HomeCharacter,GameClockSheet,AssetsPage,MentalBody,DayReview}=await loadJsx(new URL('../src/ui/home.jsx',import.meta.url));
-const {HomeSkinsSheet}=await loadJsx(new URL('../src/ui/home-room.jsx',import.meta.url));
 import {fmtMoney,symbolIndex} from '../src/game/world.mjs';
 
-test('home shows the plain room, the lift target and a room skin picker',t=>{
-  t.after(()=>selectHomeRoomSkin('plain'));
-  const state={...initial(),day:0,openingDay:0,mental:75};
-  const home=()=>renderView(HomePage,{state});
+test('home updates headlines, day and fortune while keeping the same artwork and pet target',()=>{
+  const state={...initial(),day:0,openingDay:0,mental:75}, options={latest:{id:'old',title:'이전 기사',category:'stock'}};
+  const home=()=>renderView(HomePage,{state,options});
+  const fortuneDue=/data-act="fortune"[^>]*data-today-action=""/;
   const before=home();
-  assert.match(before,/data-room-skin="plain".*home-room-plain\.webp/s);
-  assert.match(before,/data-act="pet-cat" aria-label="고양이 들어올리기"/);
-  assert.match(before,/data-act="home-skins"[^>]*>.*?내 스킨/);
-  assert.deepEqual([...before.matchAll(/data-act="([^"]+)"/g)].map(match=>match[1]),['pet-cat','home-skins']);
-  state.day++;
+  assert.match(before,fortuneDue);
   state.luck='bingo';
-  assert.equal(home(),before);
-  assert.match(renderView(HomeSkinsSheet,{}),/data-value="plain" aria-pressed="true".*data-value="menhera" aria-pressed="false".*멘헤라방/);
-  assert.ok(selectHomeRoomSkin('menhera'));
-  assert.match(home(),/data-room-skin="menhera".*home-desk-room\.webp.*home-desk-front\.webp/s);
-  assert.match(renderView(HomeSkinsSheet,{}),/data-value="menhera" aria-pressed="true"/);
+  const completed=home();
+  assert.doesNotMatch(completed,fortuneDue);
+  state.day++;state.luck=null;state.phase='closed';
+  assert.doesNotMatch(home(),/data-today-action=""/);
+  state.phase='open';
+  assert.match(home(),fortuneDue);
+  state.luck='bingo';options.latest={id:'next',title:'새 기사',category:'market'};
+  const after=home();
+  const figure=html=>html.match(/<figure class="pov-character-stage">.*?<\/figure>/)?.[0];
+  assert.ok(figure(before)?.includes('data-act="pet-cat"'));
+  assert.equal(figure(before),figure(after));
+  assert.match(after,/data-pov-day="">Day 2</);
+  assert.match(after,/data-pov-fortune="">운세 확인</);
+  assert.match(after,/data-act="article" data-value="next"/);
+  assert.match(after,/data-headline="">새 기사</);
+  assert.doesNotMatch(after,/data-act="spending"|실시간 소비/);
+  assert.match(after,/data-tab="home\/workshop"[^>]*>.*?class="home-switch-label">일하기</);
+  assert.doesNotMatch(after,/급여 협상/);
+  assert.doesNotMatch(after,/analysis-archive|분석 메모/);
 });
 
-test('assets and the account widget show spendable won after reservations and the workshop has no clock',()=>{
+test('the bathroom and asset screen show spendable won after reservations and the workshop has no clock',()=>{
   const state=initial();
   assert.equal(rollDeskRate(state,()=>0),'');
   assert.equal(takeDeskLoan(state,1_000_000),'');
@@ -39,7 +47,7 @@ test('assets and the account widget show spendable won after reservations and th
   assert.ok(netWealth(state)<grossAssets(state));
   const available=exchangeable(state,'KRW');
   assert.ok(available<state.cash&&available!==netWealth(state));
-  const home=renderView(HomeHud,{state});
+  const home=renderView(HomePage,{state,options:{}});
   const assets=renderView(AssetsPage,{state,view:'overview'});
   const amount=fmtMoney(available);
   const depositCard=home.match(/data-tab="assets" aria-label="예금 ([^"]+)">(.+?)<\/button>/);
@@ -62,7 +70,6 @@ test('assets and the account widget show spendable won after reservations and th
   assert.match(bathroom,/aria-label="게임 시간 정보 · Day 1"><b data-pov-day="">Day 1<\/b>/);
   assert.doesNotMatch(bathroom,/<time\b/);
   const workshop=renderView(HomeHud,{state:live,workshop:true});
-  assert.match(workshop,/data-tab="home"[^>]*>.*?class="home-switch-label">추노</);
   assert.doesNotMatch(workshop,/pov-summary|data-pov-deposit|data-pov-day|<time\b|data-act="(?:mental|spending|game-clock)"/);
   assert.match(workshop,/data-pov-investment=""/);
   const {day}=gameTime(Date.UTC(2026,11,4,14,40));
@@ -85,14 +92,14 @@ test('pose transitions wait for the drawing and the current stroke and cancel st
   const cancel=whenHomePoseReady(next,()=>petting,pose=>{current=pose;});
   assert.equal(requests.length,1);
   assert.equal(current.id,'2');
-  assert.match(requests[0].src,/home-desk-cat\.svg$/);
+  assert.match(requests[0].src,/pose-5\.svg$/);
   requests[0].onload();
   assert.equal(current.id,'2');
   petting=false;
   t.mock.timers.tick(petDuration);
   assert.equal(current.id,'5');
   const html=renderView(HomeCharacter,{pose:current});
-  assert.ok(html.includes('viewBox="0 0 '+next.width+' '+next.height+'"'));
+  assert.ok(html.includes('viewBox="0 0 184 172"'));
   assert.ok(html.includes(`translate(${homeHandOrigin(next).join(' ')})`));
   assert.ok(html.includes(`--cat-support:${next.support.join('px ')}px`));
   assert.ok(html.includes('aria-description="'+next.alt+'"'));

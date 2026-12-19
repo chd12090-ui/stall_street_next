@@ -10,7 +10,7 @@ const previousBasePerHour=600;
 const previousRaisePerHour=120;
 const upgrades={
   recharge:{label:'피버캣 강화',maxLevel:50,cost:level=>250_000*(level+1),value:level=>feverRechargeHits-level*2},
-  guard:{label:'라벨기 강화',maxLevel:50,cost:level=>300_000*(level+1),value:level=>level*.002},
+  guard:{label:'프레스 강화',maxLevel:50,cost:level=>300_000*(level+1),value:level=>level*.002},
   staff:{label:'2차 하청 직원 고용',maxLevel:3,cost:level=>2_000_000*5**level,value:(level,productivity)=>level*workerRate(productivity)},
   productivity:{label:'하청 생산량 강화',maxLevel:50,cost:level=>150_000+25_000*level,value:workerRate},
 };

@@ -20,13 +20,13 @@
 .st-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .st-detail-heading .term-hint{width:min(276px,calc(100cqw - 24px))}
 .st-statement{position:relative;padding:17px 16px 14px;background:var(--px-pine);color:var(--scene-text);box-shadow:var(--panel-shadow-offset) var(--px-shadow)}
-.st-wealth-head{display:block;font-weight:750;color:var(--scene-highlight)}
+.st-wealth-head{display:block;font-weight:750;color:var(--scene-accent)}
 .st-balance{display:block;font:normal 22px/1.32 var(--pixel,var(--ui));letter-spacing:-.045em;margin:4px 0 13px;font-variant-numeric:tabular-nums}
 .st-statement :is(.st-wealth-head,.st-balance){padding-inline-end:40px}
 .st-statement .friend-chat-share{position:absolute;inset:8px 8px auto auto;color:var(--scene-muted)}
 .st-statement .friend-chat-share:active{background:#ffffff1a}
 @media(hover:hover){.st-statement .friend-chat-share:hover{background:#ffffff1a}}
-.status-desk .st-statement .friend-chat-share:focus-visible{outline-color:var(--scene-highlight);outline-offset:-2px}
+.status-desk .st-statement .friend-chat-share:focus-visible{outline-color:var(--scene-accent);outline-offset:-2px}
 .st-breakdown,.st-offices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .st-breakdown{border-top:1px solid var(--scene-rule);padding-top:8px;color:var(--scene-muted)}
 .st-breakdown>span{display:grid;grid-template-rows:minmax(24px,auto) auto;align-content:start;align-items:center;gap:1px}
@@ -67,7 +67,7 @@
 }
 .st-entry-icon{display:grid;place-items:center;min-height:30px;background:var(--st-soft);color:var(--st-muted);border:1px solid var(--st-line)}
 .st-entry-icon .ico{--is:15px}
-.st-entry-icon.entry-income{color:var(--px-ink);background:var(--px-soft)}.st-entry-icon.entry-living{color:#8a5a3d;background:#f2e4ce}
+.st-entry-icon.entry-income{color:var(--px-pine);background:var(--px-soft)}.st-entry-icon.entry-living{color:#8a5a3d;background:#f2e4ce}
 .st-entry-icon.entry-fx{color:#3c625c;background:#e0ebe6}
 .st-entry-text h3{font:750 var(--body-size)/1.35 var(--ui);word-break:keep-all}
 .st-entry-meta{line-height:1.4;color:var(--st-muted);margin-top:2px}

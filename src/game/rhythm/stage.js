@@ -1,31 +1,30 @@
-import {assemblyHeight, assemblyPose, packingPose, CAT_AWAKE_COMBO, FIELD_WIDTH as WIDTH, PRESS, pressCatPose, pressGrade, pressStroke, railProgress, REAR_PREVIEW_SECONDS, releaseBeat, CARTON, STATION, THROW_LEAD_BEATS} from './motion.js';
-import {drawProduct,drawCarton,drawBarcode,drawBeltMouse} from './parcels.js';
+import {assemblyHeight, assemblyPose, CAT_AWAKE_COMBO, FIELD_WIDTH as WIDTH, PRESS, pressCatPose, pressGrade, pressPadY, pressStroke, railProgress, REAR_PREVIEW_SECONDS, releaseBeat, SEAT_FIT, STATION, THROW_LEAD_BEATS} from './motion.js';
+import {ceramic, loadCeramics} from './ceramics.js';
 import {feverRechargeHits, feverSeconds} from './fever.js';
-import {paintPackingRoom} from './packing-room.js';
+import {workerFaceRects, workerFacesPath} from './worker-faces.js';
 
 const HEIGHT = 116;
+const FOOT = 19;
 const FRONT_BELT_Y = STATION.beltTop;
 const FIXTURE_TOP = FRONT_BELT_Y+4;
 const FIXTURE_BOTTOM = FIXTURE_TOP+11;
 const PRESS_BEAM_Y = 14;
-const LABEL_OUTPUT_Y = 31;
-const flapHeights = [4,7,4,0];
 const feverLampStep = .18;
 const beamCat = {x:STATION.x-30,y:PRESS_BEAM_Y};
 const workerCat = {x:123,y:60};
 const workerFace = {x:workerCat.x-10,y:workerCat.y-16,width:21,height:18};
 const workerCoats = [
-  {body:'#1B1A27',shade:'#11111C',ear:'#DE829B',paw:'#DB91A2',lids:[0,0],pupilTrim:0},
-  {body:'#808595',shade:'#575C71',ear:'#E6A0AA',paw:'#EFE2CE',lids:[1,1],pupilTrim:1,eye:'#EDE3D9'},
-  {body:'#F0D6B4',shade:'#B8765D',ear:'#E09291',paw:'#FCE6CE',lids:[-1,0],pupilTrim:1},
-  {body:'#39414D',shade:'#222534',ear:'#E2A3A5',paw:'#F5E5D5',lids:[0,-1],pupilTrim:3,eye:'#E4C99A'},
+  {body:'#191820',throwArm:'#191820',pressArm:'#101016',paw:'#302B36'},
+  {body:'#8A98A0',throwArm:'#8A98A0',pressArm:'#5B6D7D',paw:'#BABCAD'},
+  {body:'#EBDAC2',throwArm:'#AD7855',pressArm:'#57515D',paw:'#EBDAC2'},
+  {body:'#424A50',chest:'#EEE5D0',throwArm:'#424A50',pressArm:'#30383E',paw:'#EEE5D0'},
 ];
 export const workshopCatAreas = {
   beam:{x:beamCat.x-1,y:beamCat.y-15,width:45,height:20,crown:[beamCat.x+8,beamCat.y-10]},
   worker:{x:workerCat.x-11,y:workerCat.y-17,width:25,height:32,crown:[workerCat.x-2,workerCat.y-15]},
 };
-const frontBelt = {edge:'#BCB1BD',rail:'#8B828F',face:'#5C5566',clip:'#A79EAA',slot:'#393542',lip:'#484353'};
-const rearBelt = {edge:'#C4BBC0',rail:'#ABA2A9',face:'#99919C',clip:'#BBB1BA',slot:'#867F8B',lip:'#B4A6A8'};
+const frontBelt = {edge:'#ACBDA0',rail:'#7B9783',face:'#648370',clip:'#9CAE96',slot:'#506E5F',lip:'#879C86'};
+const rearBelt = {edge:'#849886',rail:'#708679',face:'#617769',clip:'#7B8F80',slot:'#586F62',lip:'#748A78'};
 const timerDigits = [
   ['111','101','101','101','111'],
   ['010','110','010','010','111'],
@@ -40,6 +39,7 @@ const timerDigits = [
 ];
 const defaultCamera = {width:WIDTH,height:HEIGHT,x:0,y:0};
 const pictures = {};
+const workerFaces = [];
 let backdrop,pressFrame,artReady,feverCatReady;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi,n));
 const phase = (n,length) => ((n % length) + length) % length;
@@ -54,15 +54,31 @@ function loadPicture(name,url='/rhythm/'+name+'.webp') {
 export function loadFeverCatArt() {
   return feverCatReady ??= loadPicture('beam-fever','/rhythm/beam-fever.svg');
 }
+async function loadWorkerFaces() {
+  await loadPicture('worker-faces',workerFacesPath);
+  const atlas = pictures['worker-faces'];
+  if (!atlas.naturalWidth) return;
+  // Cache individual tiles so the pet animation scales each face independently.
+  for (const {x,y,width,height} of workerFaceRects) {
+    const face = document.createElement('canvas');
+    face.width = width;
+    face.height = height;
+    face.getContext('2d').drawImage(atlas,x,y,width,height,0,0,width,height);
+    workerFaces.push(face);
+  }
+}
 export function loadStageArt() {
-  return artReady ??= Promise.all([loadPicture('safety-counter','/rhythm/safety-counter.svg'),loadFeverCatArt()]);
+  return artReady ??= Promise.all([
+    loadPicture('workshop'),loadPicture('safety-counter','/rhythm/safety-counter.svg'),
+    loadWorkerFaces(),loadFeverCatArt(),loadCeramics(),
+  ]);
 }
 function rect(ctx,x,y,w,h,color) {
   ctx.fillStyle = color;
   ctx.fillRect(Math.round(x),Math.round(y),w,h);
 }
-function blit(ctx,name,x,y) {
-  const image = pictures[name];
+function blit(ctx,name,x,y,defective=false,rear=false) {
+  const image = pictures[name] ?? ceramic(name,defective,rear);
   if (image && (image.naturalWidth ?? image.width)) ctx.drawImage(image,Math.round(x),Math.round(y));
 }
 
@@ -102,8 +118,54 @@ function stretchCat(ctx,x,y,pressure) {
   ctx.translate(-x,-y);
 }
 
+function drawWorkshop(ctx,view) {
+  const left = -view.x, top = -view.y;
+  const right = left+view.width, bottom = top+view.height;
+  rect(ctx,left,top,view.width,view.height,'#AEBCA8');
+  if (top<0) {
+    rect(ctx,left,top,view.width,Math.max(0,-37-top),'#A7B8A4');
+    if (top<-85) {
+      rect(ctx,left,top,view.width,-85-top,'#9DB09D');
+      rect(ctx,left,-85,view.width,3,'#91A895');
+      rect(ctx,left,-82,view.width,2,'#B2C0AC');
+      rect(ctx,11,-80,2,43,'#A0B29F');
+      rect(ctx,130,-80,3,43,'#A0B29F');
+    }
+    rect(ctx,left,-37,view.width,3,'#9EAF9C');
+    rect(ctx,left,-34,view.width,2,'#B8C5B0');
+    rect(ctx,65,-34,2,34,'#9EAE9B');
+    rect(ctx,62,-32,8,3,'#A4B3A0');
+    if (top<-57) {
+      rect(ctx,108,-55,23,10,'#9CAC9B');
+      rect(ctx,109,-55,21,2,'#B1C0AD');
+      for (let x=111;x<129;x+=4) rect(ctx,x,-51,2,4,'#93A592');
+    }
+  }
+  const room = pictures.workshop;
+  if (room?.complete && room.naturalWidth) {
+    ctx.drawImage(room,0,0);
+    if (left<0) ctx.drawImage(room,2,0,1,HEIGHT,left,0,-left,HEIGHT);
+    if (right>WIDTH) ctx.drawImage(room,WIDTH-1,0,1,HEIGHT,WIDTH,0,right-WIDTH,HEIGHT);
+  }
+  // Keep the wall sign above the press in the visible part of the wall.
+  blit(ctx,'safety-counter',STATION.x-17,Math.max(-31,top+2));
+  if (bottom>HEIGHT) {
+    rect(ctx,left,HEIGHT,view.width,bottom-HEIGHT,'#BEC6AD');
+    for (let y=HEIGHT;y<bottom;y+=3) {
+      const depth = y-116;
+      rect(ctx,4-Math.floor(depth*.28),y,6+Math.floor(depth*.07),3,'#94A48C');
+      rect(ctx,122+Math.floor(depth*.52),y,11+Math.floor(depth*.11),3,'#94A48C');
+    }
+    for (const y of [133,163,204,256]) {
+      if (y>=bottom) break;
+      rect(ctx,left,y,view.width,2,'#B3BEA5');
+    }
+  }
+}
+
 function workshopBackdrop(view) {
-  const ready = Boolean(pictures['safety-counter']?.naturalWidth);
+  const room = pictures.workshop;
+  const ready = Boolean(room?.complete && room.naturalWidth);
   if (backdrop?.view === view && backdrop.ready === ready) return backdrop.canvas;
   const canvas = backdrop?.canvas ?? document.createElement('canvas');
   canvas.width = view.width;
@@ -111,10 +173,14 @@ function workshopBackdrop(view) {
   const ctx = canvas.getContext('2d',{alpha:false});
   ctx.imageSmoothingEnabled = false;
   ctx.setTransform(1,0,0,1,view.x,view.y);
-  paintPackingRoom(ctx,view);
-  blit(ctx,'safety-counter',STATION.x-17,-34);
+  drawWorkshop(ctx,view);
   backdrop = {canvas,view,ready};
   return canvas;
+}
+
+function drawBody(ctx,x,y,defective,rear=false) {
+  blit(ctx,'cistern',x+14,y-16,defective,rear);
+  blit(ctx,'lower',x,y,defective,rear);
 }
 
 function drawBelt(ctx,left,right,top,travel,scale,colors) {
@@ -137,7 +203,7 @@ function drawBelt(ctx,left,right,top,travel,scale,colors) {
   }
 }
 
-function drawRearBelt(ctx,notes,beat,lineBeat,bpm,left,right,visibleFrom,still) {
+function drawRearBelt(ctx,notes,beat,lineBeat,bpm,left,right,visibleFrom) {
   const top = 53;
   const scale = .5;
   const span = right-left+34*scale;
@@ -152,40 +218,11 @@ function drawRearBelt(ctx,notes,beat,lineBeat,bpm,left,right,visibleFrom,still) 
     if (progress===null) continue;
     const x = right-2-progress*span;
     ctx.save();
-    ctx.translate(Math.round(x)+8,top);
+    ctx.translate(Math.round(x),top-Math.round(FOOT*scale));
     ctx.scale(scale,scale);
-    ctx.globalAlpha=note.defective ? .92 : .62;
-    if (note.defective) drawBeltMouse(ctx,0,0,(beat-releaseBeat(note))*60/bpm,-1,still);
-    else drawProduct(ctx,note,0,0);
+    drawBody(ctx,0,0,note.defective,true);
     ctx.restore();
   }
-}
-
-// Work jacket shared by all coats. Its cuffs follow the two independent paw poses.
-function drawUniform(r,palmX,palmY,pushX,pushY) {
-  const navy='#313F59', seam='#222C42', fold='#46546A', piping='#F88457';
-  r(-9,2,18,14,navy); r(-10,5,2,10,seam); r(7,4,3,11,seam);
-  r(-7,3,14,1,fold); r(-6,6,12,1,piping);
-  // Raised collar, placket, breast pocket and clipped staff badge.
-  r(-4,2,7,2,seam); r(-3,4,5,1,seam); r(-2,5,3,2,seam);
-  r(-1,5,1,10,seam); r(0,7,1,8,fold); r(-1,6,1,2,'#A9B6C1');
-  r(2,8,4,4,seam); r(2,8,4,1,fold);
-  r(-5,4,1,3,seam); r(-4,7,1,2,seam); r(-4,8,1,1,'#C8C5BB');
-  r(-5,9,4,5,'#E8E4D7'); r(-5,10,4,1,'#B6CCD1'); r(-3,11,1,2,'#C57D65');
-  // Extend the orange piping along the sleeve up to the cuff, stopping above the paw.
-  r(-10,3,4,6,navy); r(-10,3,4,1,piping);
-  const cuffX=Math.min(-11,palmX-1);
-  let edge=-10;
-  for(let y=4;y<=palmY+2;y++) {
-    const t=Math.min(1,(y-3)/(palmY-3));
-    const x=Math.round(-10+(cuffX+10)*t);
-    r(x,y,-6-x,1,y>=palmY+2 ? seam : navy);
-    if(y<palmY) r(x,y,Math.max(1,edge-x),1,piping);
-    edge=x;
-  }
-  r(palmX-1,palmY-1,4,1,seam);
-  r(6,3,pushX-4,6,navy); r(6,3,pushX-5,1,piping);
-  r(pushX,4,2,4,piping); r(pushX-2,pushY+1,2,4,seam);
 }
 
 function drawWorker(ctx,beat,lineBeat,notes,pressReach,pressure,offsetX,avatar) {
@@ -200,128 +237,96 @@ function drawWorker(ctx,beat,lineBeat,notes,pressReach,pressure,offsetX,avatar) 
     lastBeat = release;
   }
   const coat = workerCoats[avatar]??workerCoats[0];
+  const face = workerFaces[avatar]??workerFaces[0];
   const since = beat - lastBeat;
   const until = nextBeat - beat;
   const follow = clamp(1-since/.27,0,1);
-  const windup = clamp(1-until/.44,0,1);
-  const release = until < .14 ? 1-until/.14 : follow;
-  const bob = phase(lineBeat,1)<.16 ? 1 : 0;
-  const cx = workerCat.x + offsetX + Math.round(-follow*2+windup);
+  const windup = until < .44 ? 1-until/.44 : 0;
+  const bob = Math.round(phase(lineBeat,1)<.16 ? 1 : 0);
+  const lean = Math.round(-follow*4 + windup*2);
+  const cx = workerCat.x + offsetX + lean;
   const cy = workerCat.y + bob;
-  const buttonX = 136+offsetX, capY = 70 + Math.round(pressReach*2);
   ctx.save();
   stretchCat(ctx,cx,75,pressure);
-  ctx.translate(cx,cy);
-  const r=(x,y,w,h,c=coat.body)=>rect(ctx,x,y,w,h,c);
-  // A curled tail, two close pink ears and the same off-center gaze as the desk cat.
-  const flick=phase(lineBeat,2)<.48 ? -1 : 0;
-  r(7,7,9,4); r(13,-2+flick,4,11); r(11,-4+flick,5,4);
-  r(13,3+flick,4,2,coat.paw); r(10,-3+flick,2,3,coat.paw);
-  const palmX=Math.round(-8+(STATION.handX+offsetX+7-cx+8)*release);
-  const palmY=Math.round(10+(STATION.handY+10-cy-10)*release);
-  const pushX=Math.round(9+(buttonX-cx-9)*pressReach);
-  const pushY=Math.round(4+(capY-cy-7)*pressReach);
-  drawUniform(r,palmX,palmY,pushX,pushY);
-  r(-11,-10,21,12); r(-9,-13,17,16); r(-12,-7,23,7);
-  for(const [x,side] of [[-7,1],[1,-1]]) {
-    r(x,-15,7,5); r(x+(side>0?1:3),-17,3,2);
-    r(x+(side>0?0:5),-18,2,4);
-    r(x+2,-14,3,3,coat.ear); r(x+(side>0?1:4),-15,2,3,coat.ear);
-  }
-  if(avatar===2){r(1,-13,7,6,'#716379');r(-9,-12,5,6,coat.shade);}
-  // Each mask keeps its heavy lids while the pupils follow the next carton.
-  const cycle=phase(lineBeat,8);
-  const blink=!pressure && cycle>7.72 && cycle<7.91;
-  const lid=pressure ? -8 : cycle>7.51 ? -5 : -7;
-  const eyeColor=coat.eye??'#FDEFE1';
-  for (const [index,[x,w]] of [[-12,8],[-3,10]].entries()) {
-    if(blink){r(x+1,-4,w-2,1,'#FCEDDF'); continue;}
-    const lidY=lid+coat.lids[index];
-    r(x+1,lidY-1,w-2,1,avatar===0 ? '#403A4A' : coat.shade);
-    r(x,lidY,w,-2-lidY,eyeColor); r(x+1,-2,w-2,1,eyeColor);
-    r(x+2,-1,w-4,1,eyeColor);
-    const pupilWidth=w-4-coat.pupilTrim;
-    const pupil=x+(release>.4?2:1)+Math.floor(coat.pupilTrim/2);
-    const bottom=windup>.25 ? -1 : -2;
-    r(pupil,lidY,pupilWidth,bottom-lidY-1,'#1B1820');
-    r(pupil+Math.min(1,pupilWidth-1),bottom-1,Math.max(1,pupilWidth-2),1,'#1B1820');
-  }
-  r(7,-3,2,2,coat.paw); r(-12,-2,1,1,coat.paw);
-  // One paw follows the box through release. The other taps the tabletop switch.
-  r(palmX-2,palmY,5,4); r(palmX-1,palmY+3,2,1,coat.paw);
-  r(pushX-1,pushY+1,4,5);
-  r(pushX-1,pushY+5,2,1,coat.paw);
+  // Work shirt and bib share the three large value planes of the original cat sprites.
+  rect(ctx,cx-6,cy,15,16,coat.body);
+  rect(ctx,cx-8,cy+5,19,11,coat.body);
+  if(coat.chest)rect(ctx,cx-1,cy,6,6,coat.chest);
+  rect(ctx,cx-6,cy+2,3,9,'#688472');
+  rect(ctx,cx+5,cy+2,3,9,'#688472');
+  rect(ctx,cx-7,cy+7,16,12,'#65816F');
+  rect(ctx,cx+3,cy+10,5,4,'#829680');
+  if (face) ctx.drawImage(face,Math.round(cx-face.width/2),cy-16);
+  // A folded work cap leaves the original ears and face visible.
+  rect(ctx,cx-3,cy-13,6,2,'#859887');
+  rect(ctx,cx-2,cy-14,4,1,'#9DAE98');
+  rect(ctx,cx-7,cy-11,12,1,'#6D8574');
+
+  // The last few frames of the windup drive the palm to the same anchor used by the flight.
+  let pawX = 114+offsetX+windup*5, pawY = 66+windup*2;
+  const release = until < .14 ? 1-until/.14 : follow;
+  pawX=Math.round(pawX+(STATION.handX-pawX)*release);
+  pawY=Math.round(pawY+(STATION.handY+2-pawY)*release);
+  // Two broad steps make a bent arm with a clean release silhouette.
+  rect(ctx,cx-10,cy+3,6,6,'#748E79');
+  const shoulderX = cx-5;
+  const elbowX = Math.round((pawX+cx-7)/2);
+  const elbowY = Math.min(pawY+2,cy+5);
+  rect(ctx,Math.min(shoulderX,elbowX),elbowY,Math.abs(shoulderX-elbowX),Math.max(5,cy+5-elbowY),coat.throwArm);
+  rect(ctx,Math.min(elbowX,pawX),Math.min(pawY,cy+4),Math.abs(elbowX-pawX)+3,5,coat.paw);
   ctx.restore();
-  if (until<.32) {
-    // Pick up an open carton from behind the counter, then flick it onto the lane.
-    const lift=1-until/.32;
-    drawPart(ctx,{x:STATION.handX+offsetX+6*(1-lift),y:STATION.handY+17*(1-lift),
-      tilt:CARTON.releaseTilt*lift,scale:CARTON.releaseScale*(.68+.32*lift)});
-  }
-  rect(ctx,107+offsetX,75,37-offsetX,3,'#E4C198');
-  rect(ctx,110+offsetX,78,34-offsetX,9,'#957E84');
-  rect(ctx,110+offsetX,78,34-offsetX,2,'#715E69');
-  rect(ctx,114+offsetX,82,10,3,'#CDAEAC');
-  rect(ctx,buttonX-6,73,12,2,'#534757');
-  rect(ctx,buttonX-4,capY,8,73-capY,'#B64463');
-  rect(ctx,buttonX-3,capY,6,1,'#F58CA4');
+  // Front of the handoff counter hides the staff member's lower body.
+  rect(ctx,107+offsetX,75,37-offsetX,3,'#CBC5A3');
+  rect(ctx,110+offsetX,78,34-offsetX,8,'#698273');
+
+  // The other paw controls the switch on the counter, even during a throw.
+  const buttonX = 136+offsetX;
+  const capY = 70 + Math.round(pressReach*2);
+  rect(ctx,buttonX-6,73,12,2,'#4D6759');
+  rect(ctx,buttonX-4,capY,8,73-capY,'#B94337');
+  rect(ctx,buttonX-3,capY,6,1,'#EE8A6F');
+
+  const elbow = cx+10;
+  const pressX = Math.round(elbow+(buttonX-elbow)*pressReach);
+  const pressY = Math.round(cy+1+(capY-4-cy-1)*pressReach);
+  ctx.save();
+  stretchCat(ctx,cx,75,pressure);
+  rect(ctx,cx+6,cy+6,5,6,'#748E79');
+  rect(ctx,elbow-1,pressY+2,3,cy+12-pressY,coat.pressArm);
+  rect(ctx,Math.min(elbow,pressX)-1,pressY+1,Math.abs(pressX-elbow)+3,3,coat.body);
+  rect(ctx,pressX-2,pressY,5,4,coat.paw);
+  ctx.restore();
 }
 
 function drawPart(ctx,p) {
+  const image = ceramic('rim');
+  if (!image) return;
   ctx.save();
   ctx.translate(Math.round(p.x),Math.round(p.y));
   if (p.tilt) ctx.rotate(p.tilt);
-  if (p.scale) ctx.scale(p.scale,p.scale);
-  drawCarton(ctx,0,0);
+  ctx.drawImage(image,-SEAT_FIT.pivotX,-SEAT_FIT.pivotY);
   ctx.restore();
 }
 
-function cartonTop(scale,fold=3) {
-  return FRONT_BELT_Y-(CARTON.height+flapHeights[fold]*CARTON.scale)*scale;
+function compressedY(pose,y,height) {
+  const floor = pose.baseY + FOOT;
+  return floor + (y-floor)*height;
 }
 
-function drawPackedCarton(ctx,x,scale,age,fever) {
-  const {fold,tape,label,scan}=packingPose(age);
-  ctx.save();
-  ctx.translate(x,FRONT_BELT_Y);
-  ctx.scale(1,scale);
-  drawCarton(ctx,0,-CARTON.pivotY,fold,tape);
-  ctx.restore();
-  if (!label) return;
-
-  // A moving parcel takes its own sticker and scan with it during rapid runs.
-  const labelX=Math.round(STATION.x+(x+1-STATION.x)*label);
-  const labelY=Math.round(LABEL_OUTPUT_Y+(FRONT_BELT_Y-6*scale-LABEL_OUTPUT_Y)*label);
-  drawBarcode(ctx,labelX,labelY);
-  if (label<1) {
-    const guide=fever ? '#FF8B78' : '#FFEFDB';
-    rect(ctx,labelX-7,labelY,2,1,guide); rect(ctx,labelX+6,labelY,2,1,guide);
-    rect(ctx,labelX-8,labelY-2,1,5,guide); rect(ctx,labelX+8,labelY-2,1,5,guide);
+function drawBase(ctx,pose,scale,left,right,defective=false) {
+  const x = pose.baseX, y = pose.baseY;
+  if (x+34<left || x>right) return;
+  rect(ctx,x+4,FRONT_BELT_Y,25,2,'#556F60');
+  if (scale !== 1) {
+    ctx.save();
+    ctx.translate(0,y+FOOT);
+    ctx.scale(1,scale);
+    ctx.translate(0,-y-FOOT);
   }
-  if (scan>0 && scan<1) {
-    const y=labelY-3+Math.round(6*scan);
-    const beam=fever ? '#FF5747' : '#EE4265';
-    rect(ctx,labelX-7,y,15,1,beam);
-    rect(ctx,labelX-8,y-1,2,3,beam); rect(ctx,labelX+7,y-1,2,3,beam);
-    rect(ctx,labelX-6,y-1,13,1,'#FFDFDE');
-  }
+  drawBody(ctx,x,y,defective);
+  if (pose.joined) drawPart(ctx,pose.part);
+  if (scale !== 1) ctx.restore();
 }
-
-function drawBase(ctx,note,pose,scale,left,right,still) {
-  const x=Math.round(pose.socket.x);
-  if (x+12<left || x-12>right) return;
-  if (note.defective) {
-    if (pose.sinceRelease>=0) drawBeltMouse(ctx,x,FRONT_BELT_Y,pose.sinceRelease,1,still);
-    return;
-  }
-  rect(ctx,x-9,FRONT_BELT_Y,18,2,'#655A68');
-  if (!pose.joined) {
-    drawProduct(ctx,note,x,FRONT_BELT_Y);
-    return;
-  }
-  drawPackedCarton(ctx,x,scale,pose.contactAge,note.fever);
-}
-
 function drawJoin(ctx,note,pose,age,scale,still,activeFever) {
   const fever = note.fever;
   if (fever && !activeFever) return;
@@ -334,14 +339,13 @@ function drawJoin(ctx,note,pose,age,scale,still,activeFever) {
   const center = perfect ? pose.hitX : (touchLeft+touchRight)/2;
   const width = perfect ? 25 : Math.max(3,Math.round(touchRight-touchLeft));
   const left = center-width/2;
-  const y = cartonTop(scale,packingPose(pose.contactAge).fold);
-  // Leave the opening and the tape visible between the two impact flashes.
-  if (age < .045) {
-    for (const side of [-1,1]) {
-      const edge=center+side*(perfect ? 13 : 11);
-      rect(ctx,edge-3,y-1,6,3,hot);
-      rect(ctx,edge-2,y,4,1,white);
-      rect(ctx,edge,y-2,1,5,white);
+  const y = compressedY(pose,pose.socket.y+1,scale);
+  if (age < .060) {
+    rect(ctx,left-1,y-1,width+2,perfect ? 4 : 3,hot);
+    rect(ctx,left,y,width,perfect ? 2 : 1,white);
+    for (let i=0;i<lamps;i++) {
+      const x = left + width*(i+.5)/lamps;
+      rect(ctx,x-1,y-2-i%2,2,4+i%2,white);
     }
   }
   if (still) return;
@@ -362,7 +366,7 @@ function drawJoin(ctx,note,pose,age,scale,still,activeFever) {
     const lane = (i+.5)/sparkCount;
     const dx = (lane-.5)*(perfect ? 140 : 74);
     const dy = (perfect ? 76 : 53) + i%3*21;
-    const x = left + lane*width + dx*age + (lane<.5 ? -8 : 8);
+    const x = left + lane*width + dx*age;
     const flyY = y - dy*age + 135*age*age;
     const size = perfect && age < .103 ? 3 : age < .18 ? 2 : 1;
     rect(ctx,x-1,flyY-2,size,size,i%2 ? hot : white);
@@ -376,16 +380,15 @@ function drawJoin(ctx,note,pose,age,scale,still,activeFever) {
 
 function drawFixture(ctx,grade,fever) {
   const x = STATION.x;
-  rect(ctx,x-11,FIXTURE_TOP,22,FIXTURE_BOTTOM-FIXTURE_TOP,'#4E485C');
-  rect(ctx,x-9,FIXTURE_TOP,18,3,'#968B9F');
-  rect(ctx,x-13,89,26,4,'#423A4E');
-  const contactEdge = fever ? '#D57664' : '#D7BDCB';
+  rect(ctx,x-11,FIXTURE_TOP,22,FIXTURE_BOTTOM-FIXTURE_TOP,'#496455');
+  rect(ctx,x-9,FIXTURE_TOP,18,3,'#78917A');
+  rect(ctx,x-13,89,26,4,'#3E584B');
+  const contactEdge = fever ? '#D57664' : '#9CAD96';
   rect(ctx,x-13,88,7,3,contactEdge);
   rect(ctx,x+6,88,7,3,contactEdge);
-  const lamp = fever ? '#EA765E' : grade==='perfect' ? '#83D6FF' : grade==='good' ? '#E0AD75' : '#DDA1A8';
-  rect(ctx,x-1,89,2,3,lamp);
+  const lamp = fever ? '#EA765E' : grade==='perfect' ? '#83D6FF' : grade==='good' ? '#E0AD75' : '#9F9270';
   rect(ctx,x-5,97,10,3,lamp);
-  rect(ctx,x-3,101,6,1,'#746A7D');
+  rect(ctx,x-3,101,6,1,'#607964');
 }
 
 function bakePressFrame() {
@@ -397,18 +400,18 @@ function bakePressFrame() {
   const ctx = canvas.getContext('2d');
   ctx.translate(3-left,-PRESS_BEAM_Y);
   for (const x of [left,right]) {
-    rect(ctx,x,15,7,FRONT_BELT_Y-15,'#918697');
-    rect(ctx,x,15,2,FRONT_BELT_Y-15,'#B7A9B3');
-    rect(ctx,x+5,17,2,FRONT_BELT_Y-17,'#766D80');
+    rect(ctx,x,15,7,FRONT_BELT_Y-15,'#7A9280');
+    rect(ctx,x,15,2,FRONT_BELT_Y-15,'#9EAF99');
+    rect(ctx,x+5,17,2,FRONT_BELT_Y-17,'#5E7B6B');
   }
-  rect(ctx,left-3,PRESS_BEAM_Y,right-left+13,9,'#695E75');
-  rect(ctx,left-3,PRESS_BEAM_Y,right-left+13,2,'#AFA4B4');
-  rect(ctx,left-3,21,right-left+13,2,'#4E445D');
+  rect(ctx,left-3,PRESS_BEAM_Y,right-left+13,9,'#587565');
+  rect(ctx,left-3,PRESS_BEAM_Y,right-left+13,2,'#8EA48E');
+  rect(ctx,left-3,21,right-left+13,2,'#496858');
   // Gussets beneath the beam transfer the load into the side columns.
-  rect(ctx,left+4,23,10,4,'#86798F');
-  rect(ctx,left+4,27,7,4,'#86798F');
-  rect(ctx,right-7,23,10,4,'#86798F');
-  rect(ctx,right-4,27,7,4,'#86798F');
+  rect(ctx,left+4,23,10,4,'#6B8573');
+  rect(ctx,left+4,27,7,4,'#6B8573');
+  rect(ctx,right-7,23,10,4,'#6B8573');
+  rect(ctx,right-4,27,7,4,'#6B8573');
   return canvas;
 }
 
@@ -420,8 +423,8 @@ function drawPressFrame(ctx) {
 function drawFeverBattery(ctx,time=0,charge=feverRechargeHits,rechargeHits=feverRechargeHits) {
   const x = STATION.x-44, y = PRESS_BEAM_Y+2;
   const active = time > 0;
-  rect(ctx,x,y,25,6,active ? '#71352F' : '#484155');
-  rect(ctx,x+25,y+2,2,2,active ? '#BF6754' : '#A59AA9');
+  rect(ctx,x,y,25,6,active ? '#71352F' : '#486455');
+  rect(ctx,x+25,y+2,2,2,active ? '#BF6754' : '#78917E');
   if (active) {
     const barWidth = 12;
     const filled = Math.min(barWidth,Math.ceil(time/feverSeconds*barWidth));
@@ -444,9 +447,9 @@ function drawFeverBattery(ctx,time=0,charge=feverRechargeHits,rechargeHits=fever
   const capacity = Math.floor(charge/rechargeHits*segments*3);
   for (let i=0;i<segments;i++) {
     const left = x+3+i*4;
-    rect(ctx,left,y+2,3,2,'#372F43');
+    rect(ctx,left,y+2,3,2,'#3E594B');
     const filled = clamp(capacity-i*3,0,3);
-    if (filled) rect(ctx,left,y+2,filled,2,'#E4B4BF');
+    if (filled) rect(ctx,left,y+2,filled,2,'#829A83');
   }
 }
 
@@ -534,67 +537,46 @@ function pressIndicatorGrade(visible,chart,press) {
   return pressGrade(nearest,chart);
 }
 
-function drawTapeHead(ctx,contact,reach,packing,fever) {
-  const center=STATION.x;
-  const targetX=contact?.pose.socket.x??center;
-  const rest=36;
-  const tapeY=contact ? cartonTop(contact.scale,packing.fold) : rest+8;
-  const bottom=Math.round(rest+(tapeY-rest)*reach);
-  const x=Math.round(center+(targetX-center)*reach);
-  const shaftHeight=bottom-34;
-  const sleeveHeight=Math.min(9,shaftHeight);
-
-  // The roller rides a horizontal rail. Its shoe comes down to the seam and
-  // follows a good (off-center) catch until the strip is cut.
-  rect(ctx,center-29,25,58,4,fever ? '#61313F' : '#483E54');
-  rect(ctx,center-28,25,56,1,fever ? '#B76A66' : '#A89AAC');
-  rect(ctx,x-3,27,6,shaftHeight,fever ? '#B35556' : '#84758A');
-  rect(ctx,x-1,27,2,shaftHeight,fever ? '#EA9A88' : '#B7ACBD');
-  rect(ctx,x-5,27,10,sleeveHeight,fever ? '#994D53' : '#71647D');
-  rect(ctx,x-4,27,2,sleeveHeight,fever ? '#E28375' : '#A395AA');
-  rect(ctx,x-9,bottom-7,18,6,fever ? '#A6474A' : '#514657');
-  rect(ctx,x-8,bottom-7,16,2,fever ? '#E58171' : '#BD9CAC');
-  rect(ctx,x-10,bottom-2,20,2,fever ? '#D06859' : '#907987');
-  rect(ctx,x-7,bottom-5,5,3,'#E8C48D');
-  rect(ctx,x-6,bottom-4,2,1,'#9B735E');
-  rect(ctx,x-1,bottom-2,3,2,'#DEC299');
-  if (contact && packing.tape>0 && packing.tape<1) {
-    rect(ctx,x-1,bottom-1,3,2,'#FFF1C5');
-  }
-}
-
 function drawPress(ctx,{reach,age,contact},grade,still,feverTime=0) {
   const fever = feverTime>0;
   drawFixture(ctx,grade,fever);
   const x = STATION.x;
-  const bright = fever ? '#FF8B78' : grade==='perfect' ? '#B9EDFE' : '#FFD6A8';
-  const alternate = !still && Math.floor((feverSeconds-feverTime)/feverLampStep)%2===1;
-  const leftLamp = fever ? alternate ? '#A3464F' : '#FF7968' : '#ACDECE';
-  const rightLamp = fever ? alternate ? '#FF7968' : '#A3464F' : reach>.5 ? bright : '#EA96A9';
-  const packing=packingPose(age);
-  drawTapeHead(ctx,contact,reach,packing,fever);
-  // The upper housing feeds labels as the tape roller retracts.
-  rect(ctx,x-15,14,30,15,fever ? '#A1434A' : '#464152');
-  rect(ctx,x-13,14,26,2,fever ? '#EA7666' : '#E0C2CA');
-  rect(ctx,x-14,16,28,6,fever ? '#C35D54' : '#B48D9E');
-  rect(ctx,x-13,17,26,4,fever ? '#D76556' : '#D6A6B2');
-  rect(ctx,x-11,18,7,2,'#7D626F');
-  rect(ctx,x+4,18,3,2,leftLamp); rect(ctx,x+9,18,2,2,rightLamp);
-  rect(ctx,x-11,24,22,4,'#282431');
-  rect(ctx,x-10,24,20,1,'#84778C');
-  const {label,feed}=packing;
-  if (!label || feed>0) {
-    ctx.save();
-    ctx.beginPath(); ctx.rect(x-6,24,13,6); ctx.clip();
-    drawBarcode(ctx,x,!label ? 27 : 21+6*feed);
-    ctx.restore();
+  const half = PRESS.padHalf;
+  const rimTop = STATION.lowerTop+SEAT_FIT.mountY-SEAT_FIT.padInset;
+  const surface = contact ? compressedY(contact.pose,rimTop,contact.scale) : rimTop;
+  const bottom = Math.round(pressPadY(reach,surface));
+
+  const lit = contact && reach>.75;
+  const lightColor = fever ? '#FF9A7D' : grade==='perfect' ? '#AAE8FF' : '#FFE4A4';
+  let leftLamp = '#BBCBB0', rightLamp = lit ? lightColor : '#A9956F';
+  if (fever) {
+    const alternate = Math.floor((feverSeconds-feverTime)/feverLampStep)%2===1;
+    leftLamp = still || !alternate ? '#FF7968' : '#893E3A';
+    rightLamp = still || alternate ? '#FF7968' : '#893E3A';
+  }
+  rect(ctx,x-4,28,8,bottom-34,'#496758');
+  rect(ctx,x-2,29,4,bottom-35,'#92A68E');
+  rect(ctx,x-12,16,24,4,'#8A9F89');
+  rect(ctx,x-11,20,22,11,'#3F5D4E');
+  rect(ctx,x-8,22,3,2,leftLamp);
+  rect(ctx,x+5,22,3,2,rightLamp);
+  rect(ctx,x-7,27,14,5,'#6F8B78');
+  rect(ctx,x-half+2,bottom-9,2*half-4,3,fever ? '#B05E55' : '#748F7B');
+  rect(ctx,x-half,bottom-6,2*half,6,fever ? '#934940' : '#476656');
+  rect(ctx,x-half+1,bottom-6,2*half-2,2,fever ? '#D77460' : '#8EA489');
+  const restEdge = fever ? '#EC8770' : '#BAC5A5';
+  rect(ctx,x-half,bottom-2,2*half,2,lit ? lightColor : restEdge);
+
+  if (!still && lit && age>=PRESS.drop && age<PRESS.drop+.038) {
+    rect(ctx,x-half-2,bottom-20,2,9,lightColor);
+    rect(ctx,x+half+2,bottom-24,1,11,lightColor);
+    if (grade==='perfect') rect(ctx,x-half-5,bottom-16,1,6,fever ? '#F26451' : '#73CFFC');
   }
 }
 
 // The repair bay shows the same machinery as the rhythm stage, in its native pixel grid.
 export function drawWorkshopPressPreview(canvas,part,elapsed,feverTime=0,still=false) {
   const ctx=canvas.getContext('2d');
-  ctx.imageSmoothingEnabled=false;
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.save();
   ctx.translate(0,19);
@@ -611,17 +593,16 @@ export function drawWorkshopPressPreview(canvas,part,elapsed,feverTime=0,still=f
   drawBelt(ctx,beltLeft,beltRight,FRONT_BELT_Y,0,1,frontBelt);
   ctx.restore();
 
-  const age=part==='guard' && !still ? elapsed*.75 : Infinity;
-  drawPackedCarton(ctx,STATION.x,1,age,feverTime>0);
-  const contact={pose:{socket:{x:STATION.x}},scale:1};
-  drawPress(ctx,{reach:pressStroke(age),age,contact},'miss',still,feverTime);
+  // Slow the workshop stroke down so the selected mechanical part is easy to inspect.
+  const age=part==='guard' ? elapsed/3 : Infinity;
+  drawPress(ctx,{reach:pressStroke(age),age},'miss',still,feverTime);
   ctx.restore();
 }
 
 function drawTrail(ctx,pose) {
   const {part,trail} = pose;
   if (!trail || Math.abs(trail.x - part.x) < 1) return;
-  rect(ctx,trail.x+7,trail.y-3,5,2,'#FFF2D9');
+  rect(ctx,trail.x+9,trail.y-4,6,2,'#CEDCC0');
 }
 
 // Both the song chart and the idle conveyor provide notes in beat order.
@@ -635,7 +616,7 @@ function firstNoteAt(notes,beat){
   return low;
 }
 
-function visibleAssemblies(notes,beat,chart,left,right,still,offsetX) {
+function visibleAssemblies(notes,beat,chart,left,right,waiting,still) {
   const visible=[];
   const cullHold = PRESS.hold*chart.bpm*chart.belt/60;
   const oldest = beat-Math.max(0,(right+34+cullHold-STATION.x)/chart.belt);
@@ -646,7 +627,11 @@ function visibleAssemblies(notes,beat,chart,left,right,still,offsetX) {
     const x = STATION.x+age*chart.belt;
     if (age<-1 && x+34<left) break;
     if (age>=0 && x-34>right+cullHold) continue;
-    const pose = assemblyPose(note,beat,chart,right,notes[i+1]?.beat,offsetX);
+    if (waiting) {
+      visible.push({note,pose:{baseX:x-SEAT_FIT.mountX,baseY:STATION.lowerTop},scale:1});
+      continue;
+    }
+    const pose = assemblyPose(note,beat,chart,right,notes[i+1]?.beat);
     const impactAge = pose.contactAge-PRESS.drop;
     const scale = pose.joined && !still ? assemblyHeight(impactAge,note.status==='perfect') : 1;
     visible.push({note,pose,scale,impactAge});
@@ -670,25 +655,22 @@ export function drawStage(canvas,frame,still=false,view=defaultCamera,pets={},av
   const waiting = frame.mode==='idle';
   const notes = frame.mode==='countdown' ? frame.notes.filter(n=>n.status==='pending') : frame.notes;
   const visibleNotes = frame.mode==='starting' || frame.mode==='transition' ? [] : notes;
-  const visible = visibleAssemblies(visibleNotes,beat,chart,left,right,still,view.workerOffset);
-  const finishing = visible.find(({pose})=>pose.pressing && pressStroke(pose.contactAge)>0);
-  const current = frame.pressNote && visible.find(entry=>entry.note===frame.pressNote && entry.pose.pressing);
-  // A stray tap may clear pressNote while the head is still on the last hit.
-  const contact = current ?? finishing;
+  const visible = visibleAssemblies(visibleNotes,beat,chart,left,right,waiting,still);
+  const contact = frame.pressNote && visible.find(entry=>entry.note===frame.pressNote && entry.pose.pressing);
   const pressAge = contact?.pose.contactAge ?? frame.pressAge ?? Infinity;
   const reach = pressStroke(pressAge);
-  const press = {age:contact ? pressAge : Infinity,contact,reach:still && !contact ? Number(reach>=.75) : reach};
+  const press = {age:pressAge,contact,reach:still && !contact ? Number(reach>=.75) : reach};
   let assemblies=visible;
   if (outgoing) {
     // Clear the last bodies using their original chart's motion.
     const endBeat = outgoing.beat+frame.transitionElapsed*outgoing.chart.bpm/60;
-    assemblies = visibleAssemblies(outgoing.notes,endBeat,outgoing.chart,left,right,still,view.workerOffset).concat(visible);
+    assemblies = visibleAssemblies(outgoing.notes,endBeat,outgoing.chart,left,right,false,still).concat(visible);
   }
-  drawRearBelt(ctx,visibleNotes,beat,lineBeat,chart.bpm,left,right,frame.rearPreviewFrom,still);
+  drawRearBelt(ctx,visibleNotes,beat,lineBeat,chart.bpm,left,right,frame.rearPreviewFrom);
   drawPressFrame(ctx);
   drawFeverBattery(ctx,frame.feverTime,frame.feverCharge,frame.rechargeHits);
   drawPressCat(ctx,frame.combo ?? 0,frame.catImpactAge ?? Infinity,still,pets.beam,view.beamOffset ?? 0,fever);
-  drawWorker(ctx,beat,lineBeat,visibleNotes,press.reach,pets.worker,view.workerOffset ?? 0,avatar);
+  drawWorker(ctx,beat,lineBeat,waiting ? [] : notes,press.reach,pets.worker,view.workerOffset ?? 0,avatar);
   drawBelt(ctx,left,right,FRONT_BELT_Y,beltTravel,1,frontBelt);
   if (frame.mode==='playing' && lineBeat<.6) {
     rect(ctx,75,13,12,2,phase(beat,1)<.16 ? '#FFF0A9' : '#D7CD97');
@@ -703,7 +685,7 @@ export function drawStage(canvas,frame,still=false,view=defaultCamera,pets={},av
       ctx.restore();
     }
   }
-  for (const {note,pose,scale} of assemblies) drawBase(ctx,note,pose,scale,left,right,still);
+  for (const {note,pose,scale} of assemblies) drawBase(ctx,pose,scale,left,right,note.defective);
   for (const {pose} of assemblies) {
     if (!pose.part || pose.joined || pose.discarded) continue;
     if (!still) drawTrail(ctx,pose);
@@ -714,6 +696,6 @@ export function drawStage(canvas,frame,still=false,view=defaultCamera,pets={},av
   drawPress(ctx,press,grade,still,frame.feverTime);
   for (const {note,pose,scale,impactAge} of assemblies) {
     const duration = note.status==='perfect' ? .25 : .18;
-    if (!waiting && pose.joined && impactAge>=0 && impactAge<duration) drawJoin(ctx,note,pose,impactAge,scale,still,fever);
+    if (pose.joined && impactAge>=0 && impactAge<duration) drawJoin(ctx,note,pose,impactAge,scale,still,fever);
   }
 }
